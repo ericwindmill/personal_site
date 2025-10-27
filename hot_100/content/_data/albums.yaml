@@ -1,0 +1,18 @@
+- id: radiohead
+  name: "Radiohead"
+  albums:
+    - id: ok-computer
+      title: "OK Computer"
+      release_date: "1997-05-21"
+      genre: "Alternative Rock"
+    - id: kid-a
+      title: "Kid A"
+      release_date: "2000-10-02"
+      genre: "Electronic, Art Rock"
+- id: daft-punk
+  name: "Daft Punk"
+  albums:
+    - id: discovery
+      title: "Discovery"
+      release_date: "2001-03-12"
+      genre: "French House"
