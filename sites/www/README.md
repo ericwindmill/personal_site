@@ -1,6 +1,6 @@
-# hot_100
+# www
 
-A documentation site built with Jaspr
+A new Jaspr project
 
 ## Running the project
 
