@@ -11,6 +11,9 @@ const tagline = 'Senior Developer Relations Engineer at Google, working on Dart 
 
 const location = 'San Francisco, CA';
 
+/// Swap this for a real photo (any format) in `web/images/`.
+const photo = (src: 'images/portrait-placeholder.svg', alt: 'Portrait of Eric Windmill');
+
 const summary =
     'Engineer specializing in AI evaluation infrastructure, developer tooling, '
     'and client/UI systems. I build and ship end-to-end agent benchmarking '

@@ -23,7 +23,9 @@ class CvSection extends StatelessComponent {
     css('.cv-section', [
       css('&').styles(
         padding: .symmetric(vertical: (unit * 2.4).px),
-        border: Border.only(top: BorderSide(color: colorRule, width: 1.px)),
+        border: Border.only(
+          top: BorderSide(color: colorRule, width: 1.px),
+        ),
       ),
       css('h2').styles(
         margin: .only(bottom: (unit * 1.2).px),

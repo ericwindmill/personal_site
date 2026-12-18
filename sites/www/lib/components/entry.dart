@@ -32,7 +32,9 @@ class Entry extends StatelessComponent {
     return li(classes: 'entry', [
       div(classes: 'entry-head', [
         div([
-          h3([if (titleUrl case final url?) a(href: url, [.text(title)]) else .text(title)]),
+          h3([
+            if (titleUrl case final url?) a(href: url, [.text(title)]) else .text(title),
+          ]),
           p(classes: 'entry-sub', [
             if (subtitleUrl case final url?) a(href: url, [.text(subtitle)]) else ...rich(subtitle),
             if (note case final note?) span(classes: 'entry-note', [.text(' · $note')]),
