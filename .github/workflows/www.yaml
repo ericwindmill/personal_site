@@ -1,6 +1,6 @@
 name: www
 
-# Builds and tests ericwindmill.com. Pushes to main go live, pull requests get a preview link.
+# Builds and tests ericwindmill.com. Pushes to main go live, everything else gets a preview link.
 on:
   push:
     branches: [main, jaspr]
@@ -36,11 +36,11 @@ jobs:
 
       # Skipped until the FIREBASE_PROJECT_ID variable and FIREBASE_SERVICE_ACCOUNT secret exist.
       - name: Deploy
-        if: vars.FIREBASE_PROJECT_ID != '' && (github.ref == 'refs/heads/main' || github.event_name == 'pull_request')
+        if: vars.FIREBASE_PROJECT_ID != ''
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           projectId: ${{ vars.FIREBASE_PROJECT_ID }}
-          channelId: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.number) || 'live' }}
+          channelId: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.number) || github.ref == 'refs/heads/main' && 'live' || 'preview' }}
           entryPoint: sites/www
