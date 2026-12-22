@@ -1,0 +1,95 @@
+import 'package:perfect_albums/content/album.dart';
+import 'package:perfect_albums/content/catalog.dart';
+import 'package:perfect_albums/content/wall_filter.dart';
+import 'package:test/test.dart';
+
+String _album({String artists = 'a', String tier = 'Perfect', String genres = 'Rock, R&B'}) =>
+    '---\ntitle: "1999"\nartists: [$artists]\nyear: 1982\ntier: $tier\ngenres: [$genres]\n---\n\nIt is *good*.\n';
+
+Album _named(String slug, List<String> artists) => Album.parse(slug, _album(artists: artists.join(', ')));
+
+WallAlbum _wall(String title, int year, {Tier tier = .ten, List<Genre> genres = const []}) =>
+    WallAlbum(slug: title, title: title, artist: 'Someone', year: year, tier: tier, genres: genres);
+
+void main() {
+  test('parses an album', () {
+    final album = Album.parse('1999', _album());
+    expect(album.title, '1999');
+    expect(album.tier, Tier.perfect);
+    expect(album.genres, [Genre.rock, Genre.rnb]);
+    expect(album.html, contains('<em>good</em>'));
+    expect(album.isPlaceholder, isFalse);
+  });
+
+  test('a mistake in an entry names the file and the choices', () {
+    Matcher fails(String text) => throwsA(isA<FormatException>().having((e) => e.message, 'message', contains(text)));
+    expect(() => Album.parse('x', _album(tier: 'Good')), fails('albums/x.md: "Good" is not a tier. Use 10/10'));
+    expect(() => Album.parse('x', _album(genres: 'Polka')), fails('"Polka" is not a genre'));
+    expect(() => Album.parse('x', _album().replaceFirst('year: 1982\n', '')), fails('missing "year"'));
+    expect(() => Album.parse('x', _album().replaceFirst('It is *good*.', '')), fails('write-up'));
+  });
+
+  test('a collaboration can be featured for one artist and a side pick for another', () {
+    final catalog = Catalog(
+      artists: const [
+        Artist(id: 'a', name: 'A', featured: 'solo'),
+        Artist(id: 'b', name: 'B', featured: 'together'),
+      ],
+      albums: [
+        _named('solo', ['a']),
+        _named('together', ['a', 'b']),
+      ],
+    );
+    final solo = catalog.featured.firstWhere((album) => album.slug == 'solo');
+    final together = catalog.featured.firstWhere((album) => album.slug == 'together');
+    expect(catalog.otherPicks(solo).values.single, [together]);
+    expect(catalog.otherPicks(together), isEmpty);
+  });
+
+  test('side picks stay off the wall', () {
+    final catalog = Catalog(
+      artists: const [Artist(id: 'a', name: 'A', featured: 'best')],
+      albums: [
+        _named('best', ['a']),
+        _named('other', ['a']),
+      ],
+    );
+    expect([for (final album in catalog.featured) album.slug], ['best']);
+  });
+
+  test('the real albums all load', () {
+    expect(Catalog.load().featured, isNotEmpty);
+  });
+
+  group('the wall', () {
+    final albums = [
+      _wall('The Zoo', 2001, tier: .perfect, genres: [.pop]),
+      _wall('Beta', 1980, tier: .masterpiece, genres: [.rock, .punk]),
+      _wall('Alpha', 1990),
+    ];
+    List<String> titles(WallFilter filter) => [for (final album in filter.apply(albums)) album.title];
+
+    test('sorts', () {
+      expect(titles(const WallFilter()), ['Beta', 'Alpha', 'The Zoo']);
+      expect(titles(const WallFilter(sort: .newest)), ['The Zoo', 'Alpha', 'Beta']);
+      expect(titles(const WallFilter(sort: .title)), ['Alpha', 'Beta', 'The Zoo']);
+    });
+
+    test('a tier shows every tier inside it', () {
+      expect(titles(const WallFilter(tier: .masterpiece)), ['Beta', 'The Zoo']);
+      expect(titles(const WallFilter(tier: .perfect)), ['The Zoo']);
+    });
+
+    test('shows albums in any picked genre, between the years', () {
+      expect(titles(const WallFilter(genres: {.punk, .pop})), ['Beta', 'The Zoo']);
+      expect(titles(const WallFilter(from: 1990)), ['Alpha', 'The Zoo']);
+      expect(titles(const WallFilter(from: 1981, to: 1990)), ['Alpha']);
+    });
+
+    test('survives a trip through the address', () {
+      const path = '/?tier=perfect&genre=pop,rnb&from=1990&to=2005&sort=title';
+      expect(WallFilter.fromQuery(Uri.parse(path).queryParameters).toPath(), path);
+      expect(WallFilter.fromQuery({'tier': 'huh', 'genre': 'polka', 'from': '19'}).toPath(), '/');
+    });
+  });
+}

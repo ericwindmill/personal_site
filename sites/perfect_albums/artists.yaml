@@ -1,0 +1,24 @@
+# Every artist, and the one album of theirs that goes on the wall.
+# `featured` is the album's file name in albums/, without the .md.
+
+kendrick-lamar:
+  name: Kendrick Lamar
+  featured: to-pimp-a-butterfly
+prince:
+  name: Prince
+  featured: purple-rain
+the-clash:
+  name: The Clash
+  featured: london-calling
+daft-punk:
+  name: Daft Punk
+  featured: random-access-memories
+songs-ohia:
+  name: "Songs: Ohia"
+  featured: magnolia-electric-co
+monsters-of-folk:
+  name: Monsters of Folk
+  featured: monsters-of-folk
+the-notorious-big:
+  name: The Notorious B.I.G.
+  featured: ready-to-die

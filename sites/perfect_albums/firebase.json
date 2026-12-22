@@ -1,0 +1,9 @@
+{
+  "hosting": {
+    "site": "ericwindmill-perfect-albums",
+    "public": "build/jaspr",
+    "ignore": ["**/.*", "packages/**"],
+    "cleanUrls": true,
+    "trailingSlash": false
+  }
+}
