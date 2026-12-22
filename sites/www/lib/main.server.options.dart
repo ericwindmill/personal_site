@@ -5,10 +5,15 @@
 // Generated with jaspr_builder
 
 import 'package:jaspr/server.dart';
-import 'package:www/components/cv_section.dart' as _cv_section;
-import 'package:www/components/entry.dart' as _entry;
-import 'package:www/constants/theme.dart' as _theme;
-import 'package:www/app.dart' as _app;
+import 'package:www/components/chrome.dart' as _chrome;
+import 'package:www/components/link_list.dart' as _link_list;
+import 'package:www/components/timeline.dart' as _timeline;
+import 'package:www/components/windmill.dart' as _windmill;
+import 'package:www/components/writing_list.dart' as _writing_list;
+import 'package:www/pages/home.dart' as _home;
+import 'package:www/pages/post.dart' as _post;
+import 'package:www/pages/writing.dart' as _writing;
+import 'package:www/theme.dart' as _theme;
 
 /// Default [ServerOptions] for use with your Jaspr project.
 ///
@@ -28,10 +33,36 @@ import 'package:www/app.dart' as _app;
 /// ```
 ServerOptions get defaultServerOptions => ServerOptions(
   clientId: 'main.client.dart.js',
+  clients: {
+    _timeline.Timeline: ClientTarget<_timeline.Timeline>(
+      'timeline',
+      params: __timelineTimeline,
+    ),
+    _writing_list.WritingList: ClientTarget<_writing_list.WritingList>(
+      'writing_list',
+      params: __writing_listWritingList,
+    ),
+  },
   styles: () => [
     ..._theme.styles,
-    ..._app.App.styles,
-    ..._cv_section.CvSection.styles,
-    ..._entry.Entry.styles,
+    ..._chrome.Banner.styles,
+    ..._chrome.SiteFooter.styles,
+    ..._chrome.SiteNav.styles,
+    ..._link_list.LinkList.styles,
+    ..._timeline.Timeline.styles,
+    ..._windmill.SunsetScene.styles,
+    ..._windmill.TulipRow.styles,
+    ..._writing_list.WritingList.styles,
+    ..._home.HomePage.styles,
+    ..._post.PostPage.styles,
+    ..._writing.WritingPage.styles,
   ],
 );
+
+Map<String, Object?> __timelineTimeline(_timeline.Timeline c) => {
+  'year': c.year,
+  'month': c.month,
+};
+Map<String, Object?> __writing_listWritingList(_writing_list.WritingList c) => {
+  'items': c.items.map((i) => i.toMap()).toList(),
+};

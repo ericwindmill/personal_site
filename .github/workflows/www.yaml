@@ -1,0 +1,46 @@
+name: www
+
+# Builds and tests ericwindmill.com. Pushes to main go live, pull requests get a preview link.
+on:
+  push:
+    branches: [main, jaspr]
+    paths: [sites/www/**, .github/workflows/www.yaml]
+  pull_request:
+    paths: [sites/www/**, .github/workflows/www.yaml]
+  # The work timeline is drawn up to the month the site was built.
+  schedule:
+    - cron: "0 12 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: write
+  pull-requests: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sites/www
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: 3.14.4
+      - run: dart pub get --enforce-lockfile
+      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: dart run jaspr_cli:jaspr build --sitemap-domain=https://ericwindmill.com --sitemap-exclude='404|feed'
+      - run: dart analyze
+      - run: dart test
+
+      # Skipped until the FIREBASE_PROJECT_ID variable and FIREBASE_SERVICE_ACCOUNT secret exist.
+      - name: Deploy
+        if: vars.FIREBASE_PROJECT_ID != '' && (github.ref == 'refs/heads/main' || github.event_name == 'pull_request')
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: ${{ vars.FIREBASE_PROJECT_ID }}
+          channelId: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.number) || 'live' }}
+          entryPoint: sites/www

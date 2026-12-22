@@ -1,0 +1,8 @@
+{
+  "hosting": {
+    "public": "build/jaspr",
+    "ignore": ["**/.*"],
+    "cleanUrls": true,
+    "trailingSlash": false
+  }
+}

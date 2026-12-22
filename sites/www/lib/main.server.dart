@@ -9,30 +9,26 @@ import 'package:jaspr/dom.dart';
 import 'package:jaspr/server.dart';
 
 import 'app.dart';
-import 'data/cv.dart' as cv;
+import 'content/highlight.dart';
+import 'content/site.dart';
 // This file is generated automatically by Jaspr, do not remove or edit.
 import 'main.server.options.dart';
+import 'theme.dart';
 
-const _fonts =
-    'https://fonts.googleapis.com/css2'
-    '?family=Google+Sans:wght@400;500;700'
-    '&family=Google+Sans+Display:wght@400'
-    '&family=Google+Sans+Text:wght@400;500;700'
-    '&family=Google+Sans+Mono:wght@400'
-    '&display=swap';
-
-void main() {
+Future<void> main() async {
   Jaspr.initializeApp(options: defaultServerOptions);
+  await initializeHighlighting();
 
   runApp(
     Document(
-      title: cv.name,
+      title: siteName,
       lang: 'en',
-      meta: {'description': '${cv.name} – ${cv.tagline}'},
       head: [
+        link(rel: 'icon', href: '/images/icon.svg', type: 'image/svg+xml'),
+        link(rel: 'alternate', href: '/feed.xml', type: 'application/atom+xml', attributes: {'title': siteName}),
         link(rel: 'preconnect', href: 'https://fonts.googleapis.com'),
         link(rel: 'preconnect', href: 'https://fonts.gstatic.com', attributes: {'crossorigin': ''}),
-        link(rel: 'stylesheet', href: _fonts),
+        link(rel: 'stylesheet', href: fontsUrl),
       ],
       body: const App(),
     ),

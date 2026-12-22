@@ -1,15 +1,18 @@
-# www
+# ericwindmill.com
 
-A new Jaspr project
+The main site and blog, a static [Jaspr](https://jaspr.site) app.
 
-## Running the project
+- `lib/content/`: the words. Bio in `site.dart`, jobs in `jobs.dart`, links and projects in `links.dart`.
+- `posts/`: blog posts in Markdown. See [posts/README.md](posts/README.md).
+- `lib/pages/` and `lib/components/`: the pages, with their styles next to them. Colors and fonts are in `lib/theme.dart`.
 
-Run your project using `jaspr serve`.
+## Run it
 
-The development server will be available on `http://localhost:8080`.
+    dart pub get
+    dart run jaspr_cli:jaspr serve
 
-## Building the project
+Then open http://localhost:8080. `dart run jaspr_cli:jaspr build` writes the finished site to `build/jaspr/`.
 
-Build your project using `jaspr build`.
+## Deploy
 
-The output will be located inside the `build/jaspr/` directory.
+`.github/workflows/www.yaml` builds every push and deploys `main` to Firebase Hosting.

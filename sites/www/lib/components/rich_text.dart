@@ -11,7 +11,7 @@ List<Component> rich(String source) {
   for (final m in _inline.allMatches(source)) {
     if (m.start > last) out.add(.text(source.substring(last, m.start)));
     if (m.group(1) case final label?) {
-      out.add(a(href: m.group(2)!, [.text(label)]));
+      out.add(a(href: m.group(2)!, rich(label)));
     } else if (m.group(3) case final snippet?) {
       out.add(code([.text(snippet)]));
     } else if (m.group(4) case final text?) {
