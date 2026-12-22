@@ -7,3 +7,5 @@ node_modules
 
 # Private notes and resumes. This repo is public.
 /docs/
+
+firebase-debug.log
