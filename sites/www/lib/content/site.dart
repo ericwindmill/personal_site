@@ -6,15 +6,23 @@ library;
 
 const siteName = 'Eric Windmill';
 const siteUrl = 'https://ericwindmill.com';
-const siteDescription =
-    'Eric Windmill does developer relations for Dart and Flutter at Google, and wrote Flutter in Action.';
+const siteDescription = 'Eric Windmill is a developer relations engineer at Google, and the author Flutter in Action.';
 const githubUrl = 'https://github.com/ericwindmill';
 const bookUrl = 'https://www.manning.com/books/flutter-in-action';
 
 const writingTitle = 'Writing and talks';
 
 /// Rich.
-const bio =
-    'I do developer relations for Dart and Flutter at Google, and I wrote [*Flutter in Action*]($bookUrl). '
-    'These days I mostly build the tools that measure how well AI coding agents write Flutter apps. '
-    'I’ve been shipping Flutter since before its 1.0 release.';
+const String bio =
+    '''
+I'm a developer relations engineer at Google. I've primarily worked on Dart and 
+Flutter,and more recently agentic development tooling. I enjoying writing, and wrote 
+the first published book about Flutter, [*Flutter in Action*]($bookUrl). I’ve been 
+shipping Flutter since before its 1.0 release. These days I mostly work on evals 
+for coding agents that write Flutter apps. 
+
+Outside work, I read books that fill me with exestenial dread, 
+I've rotated between San Franciso, Portland and New York every ~2 years (but no more!), 
+and ever since I can remember, I've devoured music.
+    
+''';

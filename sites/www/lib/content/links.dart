@@ -71,8 +71,8 @@ const projects = <Project>[
     about: 'How well AI agents write Flutter',
   ),
   (
-    title: 'flutter/evals',
-    url: 'https://github.com/flutter/evals',
-    about: 'Open source agent evals',
+    title: 'Howdy CLI framework',
+    url: 'https://github.com/ericwindmill/howdy',
+    about: 'A pleasant CLI framework for Dart',
   ),
 ];

@@ -19,26 +19,24 @@ const jobs = <Job>[
     role: 'Software Engineer',
     from: 2016,
     about:
-        'Built mobile apps in Flutter before its 1.0 release, along with web apps in AngularDart '
-        'and backend services in Go.',
+        'Built a low-code app generator in Flutter (before its 1.0 release) '
+        'along with web apps in AngularDart and backend services in Go.',
     color: sky,
   ),
   (
     company: 'Greenbits',
     role: 'Software Engineer',
     from: 2018,
-    about:
-        'Led the ground-up rewrite of a retail point-of-sale app for iOS in Flutter. Also built and open-sourced '
-        '[Brick](https://github.com/GetDutchie/brick), an offline-first data library for Dart and Flutter.',
+    about: 'Led the ground-up rewrite of a retail point-of-sale app for iOS in Flutter.',
     color: rose,
   ),
   (
     company: 'Discovery Inc',
-    role: 'Software Development Engineer II',
+    role: 'Software Engineer',
     from: 2020,
     about:
-        'Built backend services for the streaming infrastructure behind Discovery+, and the internal web tools '
-        'that engineering teams used to run them.',
+        'Built backend services for the streaming infrastructure behind Discovery+ (now HBO Max)'
+        'and worked on the internal web tools that product teams used to run them.',
     color: apricot,
   ),
   (
@@ -46,10 +44,12 @@ const jobs = <Job>[
     role: 'Senior Developer Relations Engineer, Dart and Flutter',
     from: 2022,
     about:
-        'I build [Flutter Bench](https://flutter.dev/flutterbench) and the '
-        '[open source evals](https://github.com/flutter/evals) that came before it. I also defined Flutter’s '
-        '[app architecture guidance](https://docs.flutter.dev/app-architecture), look after its sample apps, '
-        'and build parts of its website in Jaspr.',
+        'Recently, I worked on [Flutter Bench](https://flutter.dev/flutterbench) and the '
+        '[open source evals](https://github.com/flutter/evals) that came before it. '
+        'I defined Flutter’s recommended '
+        '[app architecture](https://docs.flutter.dev/app-architecture), '
+        'and built the [Getting Started experience](https://docs.flutter.dev/get-started)'
+        'for Dart and Flutter.',
     color: orange,
   ),
 ];
