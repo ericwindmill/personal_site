@@ -1,9 +1,9 @@
 name: www
 
-# Builds and tests ericwindmill.com. Pushes to main go live, everything else gets a preview link.
+# Builds and tests ericwindmill.com. Pushes to main go live, pull requests get a preview link.
 on:
   push:
-    branches: [main, jaspr]
+    branches: [main]
     paths: [sites/www/**, .github/workflows/www.yaml]
   pull_request:
     paths: [sites/www/**, .github/workflows/www.yaml]
