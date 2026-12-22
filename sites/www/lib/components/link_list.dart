@@ -1,8 +1,10 @@
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
+import '../content/links.dart';
 import '../content/writing_item.dart';
 import '../theme.dart';
+import 'perfect_albums_link.dart';
 
 /// Ruled rows with a large link on the left and a short note on the right.
 class LinkList extends StatelessComponent {
@@ -21,9 +23,12 @@ class LinkList extends StatelessComponent {
     return ul(classes: 'link-list', [
       for (final row in rows)
         li(key: ValueKey(row.url), [
-          a(href: row.url, [
-            if (row.isBook) em([.text(row.title)]) else .text(row.title),
-          ]),
+          if (row.url == perfectAlbumsUrl)
+            const PerfectAlbumsLink()
+          else
+            a(href: row.url, [
+              if (row.isBook) em([.text(row.title)]) else .text(row.title),
+            ]),
           span([.text(row.note)]),
         ]),
     ]);
