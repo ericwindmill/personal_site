@@ -6,6 +6,8 @@
 
 import 'package:jaspr/client.dart';
 
+import 'package:perfect_albums/components/back_link.dart'
+    deferred as _back_link;
 import 'package:perfect_albums/components/random_link.dart'
     deferred as _random_link;
 import 'package:perfect_albums/components/wall.dart' deferred as _wall;
@@ -32,6 +34,13 @@ ClientOptions get defaultClientOptions => ClientOptions(clients: _$clients);
 
 // A top-level function, so hot reload picks up added or removed clients.
 Map<String, ClientLoader> _$clients() => {
+  'back_link': ClientLoader(
+    (p) => _back_link.BackLink(),
+    loader: _back_link.loadLibrary,
+    libraryId: kDebugMode
+        ? 'package:perfect_albums/components/back_link.dart'
+        : null,
+  ),
   'random_link': ClientLoader(
     (p) => _random_link.RandomLink(
       paths: p.get<List<Object?>>('paths').cast<String>(),

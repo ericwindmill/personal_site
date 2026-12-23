@@ -6,6 +6,7 @@
 
 import 'package:jaspr/server.dart';
 import 'package:perfect_albums/components/album_view.dart' as _album_view;
+import 'package:perfect_albums/components/back_link.dart' as _back_link;
 import 'package:perfect_albums/components/chrome.dart' as _chrome;
 import 'package:perfect_albums/components/cover.dart' as _cover;
 import 'package:perfect_albums/components/icons.dart' as _icons;
@@ -42,6 +43,7 @@ import 'package:perfect_albums/theme.dart' as _theme;
 ServerOptions get defaultServerOptions => ServerOptions(
   clientId: 'main.client.dart.js',
   clients: {
+    _back_link.BackLink: ClientTarget<_back_link.BackLink>('back_link'),
     _random_link.RandomLink: ClientTarget<_random_link.RandomLink>(
       'random_link',
       params: __random_linkRandomLink,
@@ -53,6 +55,7 @@ ServerOptions get defaultServerOptions => ServerOptions(
     ..._theme.styles,
     ..._icons.iconStyles,
     ..._album_view.AlbumView.styles,
+    ..._back_link.BackLink.styles,
     ..._chrome.SiteFooter.styles,
     ..._chrome.SiteHeader.styles,
     ..._cover.Cover.styles,

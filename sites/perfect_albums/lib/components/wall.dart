@@ -9,6 +9,7 @@ import '../content/album.dart';
 import '../content/wall_filter.dart';
 import '../theme.dart';
 import 'album_view.dart';
+import 'back_link.dart';
 import 'cover.dart';
 import 'icons.dart';
 import 'scrubber.dart';
@@ -322,6 +323,7 @@ class _WallState extends State<Wall> with ViewTransitionMixin {
     // The first build has to match the pre-rendered page, so read the address right after it.
     context.binding.addPostFrameCallback(() {
       final filter = WallFilter.fromQuery(Uri.parse(web.window.location.href).queryParameters);
+      BackLink.remember(filter.toPath());
       if (filter.toPath() == '/') return;
       setState(() {
         _filter = filter;
@@ -346,6 +348,7 @@ class _WallState extends State<Wall> with ViewTransitionMixin {
   void _show(WallFilter filter) {
     if (filter.toPath() == _filter.toPath()) return;
     web.window.history.replaceState(null, '', filter.toPath());
+    BackLink.remember(filter.toPath());
     if (_isDrawerOpen) {
       // The gliding covers would be drawn on top of the drawer.
       setState(() => _filter = filter);

@@ -3,6 +3,7 @@ import 'package:jaspr/jaspr.dart';
 
 import '../content/site.dart';
 import '../theme.dart';
+import 'back_link.dart';
 import 'random_link.dart';
 import 'swell.dart';
 
@@ -16,7 +17,7 @@ class SiteHeader extends StatelessComponent {
   @override
   Component build(BuildContext context) {
     return header(classes: 'site-header gutter', [
-      a(classes: 'heavy', href: '/', [.text(siteName)]),
+      const BackLink(),
       RandomLink(paths: otherPaths),
     ]);
   }
@@ -34,11 +35,8 @@ class SiteHeader extends StatelessComponent {
           'padding-top': '20px',
         },
       ),
-      css('a').styles(raw: {'font-size': '26px', 'text-decoration': 'none'}),
-      css('a').styles(raw: {'display': 'inline-grid', 'align-content': 'center', 'min-height': '44px'}),
       css.media(narrow, [
         css('&').styles(raw: {'flex-wrap': 'nowrap', 'gap': '12px', 'padding-top': '12px'}),
-        css('a').styles(raw: {'font-size': '22px'}),
       ]),
     ]),
   ];

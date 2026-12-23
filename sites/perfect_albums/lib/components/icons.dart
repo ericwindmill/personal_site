@@ -10,6 +10,7 @@ abstract final class Icons {
     'M17 9.5h5v5h-5zM2 17h5v5H2zM9.5 17h5v5h-5zM17 17h5v5h-5z"/>',
   );
   static const list = _Icon('<path d="M3 5h18M3 12h18M3 19h18"/>');
+  static const back = _Icon('<path d="M21 12H4M11 4.5 3.5 12l7.5 7.5"/>');
   static const shuffle = _Icon(
     '<path d="M2 6h3.5c5.5 0 7 12 12.5 12h3M2 18h3.5c1.8 0 3.2-1.3 4.3-3M13.7 9c1.1-1.7 2.5-3 4.3-3h3'
     'M18 2.5 21.5 6 18 9.5M18 14.5l3.5 3.5-3.5 3.5"/>',
