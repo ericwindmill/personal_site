@@ -11,7 +11,7 @@ class AlbumPage extends StatelessComponent {
 
   final AlbumEntry album;
 
-  /// Where "Play me something" can land.
+  /// Where the shuffle button can land.
   final List<String> otherPaths;
 
   @override

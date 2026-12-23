@@ -6,7 +6,7 @@ import '../components/chrome.dart';
 class NotFoundPage extends StatelessComponent {
   const NotFoundPage({required this.paths, super.key});
 
-  /// Where "Play me something" can land.
+  /// Where the shuffle button can land.
   final List<String> paths;
 
   @override

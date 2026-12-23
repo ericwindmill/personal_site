@@ -10,7 +10,9 @@ import '../content/wall_filter.dart';
 import '../theme.dart';
 import 'album_view.dart';
 import 'cover.dart';
+import 'icons.dart';
 import 'scrubber.dart';
+import 'side_tabs.dart';
 import 'star.dart';
 import 'swell.dart';
 import 'tier_venn.dart';
@@ -29,7 +31,14 @@ class Wall extends StatefulComponent {
 
   @css
   static List<StyleRule> get styles => [
-    css('.wall-layout').styles(raw: {'display': 'grid', 'grid-template-columns': 'minmax(0, 1fr)', 'gap': '32px'}),
+    css('.wall-layout').styles(
+      raw: {
+        'display': 'grid',
+        'grid-template-columns': 'minmax(0, 1fr)',
+        'gap': '32px',
+        'padding-top': 'clamp(32px, 3.6vw, 48px)',
+      },
+    ),
 
     // One row under the introduction. On phones it is a drawer instead.
     css('.filters', [
@@ -43,7 +52,7 @@ class Wall extends StatefulComponent {
           'width': 'auto',
           'height': 'auto',
           'margin': '0',
-          'padding': '0 0 clamp(16px, 2vw, 32px)',
+          'padding': '0',
           'border': '0',
           'overflow': 'visible',
           'background': 'none',
@@ -51,11 +60,7 @@ class Wall extends StatefulComponent {
         },
       ),
       css('.venn').styles(raw: {'max-width': '300px'}),
-      css('.when').styles(raw: {'display': 'grid', 'justify-items': 'end', 'gap': '14px'}),
-      css('.sorts').styles(raw: {'display': 'grid', 'justify-items': 'end', 'gap': '2px'}),
-      css(
-        '.sorts .swell',
-      ).styles(raw: {'min-height': '32px', 'align-items': 'center', 'justify-items': 'end', 'white-space': 'nowrap'}),
+      css('.years').styles(raw: {'justify-self': 'end'}),
       css('.done').styles(raw: {'display': 'none'}),
       css.media(narrow, [
         css('&').styles(
@@ -80,10 +85,7 @@ class Wall extends StatefulComponent {
         css('&:popover-open').styles(raw: {'animation': 'drawer-in .35s cubic-bezier(.2, .8, .3, 1)'}),
         css('&::backdrop').styles(raw: {'background': 'rgb(0 0 0 / .7)'}),
         css('.genres').styles(raw: {'order': '-1'}),
-        css('.when').styles(raw: {'justify-items': 'center'}),
-        css('.years').styles(raw: {'font-size': '28px'}),
-        css('.sorts').styles(raw: {'display': 'flex', 'gap': '0 18px', 'font-size': '17px'}),
-        css('.sorts .swell').styles(raw: {'min-height': '44px'}),
+        css('.years').styles(raw: {'justify-self': 'center', 'margin-bottom': '10px', 'font-size': '28px'}),
         css('.done').styles(
           raw: {
             'position': 'sticky',
@@ -154,27 +156,90 @@ class Wall extends StatefulComponent {
         css('&').styles(raw: {'grid-template-columns': 'minmax(0, 1fr) 48px'}),
       ]),
     ]),
+    css('.divider').styles(
+      raw: {
+        'height': '1px',
+        'margin': 'clamp(32px, 4vw, 56px) $gutter 0',
+        'border': '0',
+        'background': white,
+      },
+    ),
+    // Quiet, so the filters above and the covers below stand out.
     css('.toolbar', [
-      css('&').styles(raw: {'display': 'flex', 'align-items': 'center', 'gap': '12px 32px', 'font-size': '22px'}),
-      css('.tally').styles(raw: {'display': 'flex', 'gap': '16px', 'margin-right': 'auto', 'white-space': 'nowrap'}),
-      css('.layouts').styles(raw: {'display': 'flex', 'gap': '18px'}),
-      css('.layouts button').styles(raw: {'min-height': '44px', 'align-items': 'center'}),
+      css('&').styles(
+        raw: {
+          'display': 'grid',
+          'grid-template-columns': '20% minmax(0, 1fr) 20%',
+          'align-items': 'center',
+          'gap': '8px clamp(20px, 3vw, 56px)',
+          'color': dim,
+          'font-size': '15px',
+          'white-space': 'nowrap',
+        },
+      ),
+      css('.tally').styles(raw: {'display': 'flex', 'flex-wrap': 'wrap', 'gap': '0 12px'}),
+      css('.arrange').styles(
+        raw: {'display': 'flex', 'align-items': 'center', 'justify-content': 'center', 'gap': '28px'},
+      ),
       css('.open-filters').styles(raw: {'display': 'none'}),
       css.media(narrow, [
-        css('&').styles(
-          raw: {
-            'display': 'grid',
-            'grid-template-columns': 'minmax(0, 1fr) auto',
-            'justify-items': 'start',
-            'column-gap': '12px',
-            'font-size': '18px',
-          },
-        ),
-        css('.open-filters').styles(raw: {'display': 'block', 'order': '-2'}),
-        css('.layouts').styles(raw: {'order': '-1', 'justify-self': 'end'}),
-        css('.play').styles(raw: {'justify-self': 'end', 'padding': '0 16px', 'font-size': '17px'}),
-        css('.tally').styles(raw: {'flex-wrap': 'wrap', 'gap': '0 12px', 'font-size': '16px'}),
+        css('&').styles(raw: {'grid-template-columns': 'auto minmax(0, 1fr) auto', 'column-gap': '14px'}),
+        css('.open-filters').styles(raw: {'display': 'block', 'grid-column': '1 / 3', 'font-size': '17px'}),
+        // The sorts and the switch land in different rows.
+        css('.arrange').styles(raw: {'display': 'contents'}),
+        css('.layout-switch').styles(raw: {'order': '-1', 'justify-self': 'end'}),
+        css('.open-filters').styles(raw: {'order': '-2'}),
+        css('.sorts').styles(raw: {'grid-column': '2 / 4', 'justify-self': 'end', 'gap': '16px'}),
       ]),
+    ]),
+    css('.sorts', [
+      css('&').styles(raw: {'display': 'flex', 'gap': '24px'}),
+      css('button').styles(
+        raw: {
+          'display': 'flex',
+          'align-items': 'center',
+          'gap': '5px',
+          'min-height': '44px',
+          'transition': 'color .2s',
+        },
+      ),
+      css('button:hover, button[aria-pressed=true]').styles(raw: {'color': white}),
+      css('button[aria-pressed=true]').styles(raw: {'font-weight': '600'}),
+      css('path').styles(raw: {'transition': 'opacity .2s, stroke-width .2s'}),
+      css('.ascending .down, .descending .up').styles(raw: {'opacity': '.35', 'stroke-width': '1.5'}),
+      css('.ascending .up, .descending .down').styles(raw: {'stroke-width': '3.5'}),
+    ]),
+    css('.layout-switch', [
+      css('&').styles(raw: {'display': 'grid', 'place-items': 'center', 'min-height': '44px', 'font-size': '14px'}),
+      css('.track').styles(
+        raw: {
+          'position': 'relative',
+          'display': 'grid',
+          'grid-template-columns': '32px 32px',
+          'place-items': 'center',
+          'height': '28px',
+          'border-radius': '14px',
+          'background': '#3A3A3A',
+          'color': gray,
+        },
+      ),
+      css('.track::before').styles(
+        raw: {
+          'content': '""',
+          'position': 'absolute',
+          'inset': '2px auto 2px 2px',
+          'width': '30px',
+          'border-radius': '12px',
+          'background': gray,
+          'transition': 'transform .25s cubic-bezier(.2, .8, .3, 1)',
+        },
+      ),
+      css('.icon').styles(raw: {'position': 'relative', 'transition': 'color .25s'}),
+      css('&[aria-checked=true] .track::before').styles(raw: {'transform': 'translateX(30px)'}),
+      css(
+        '&[aria-checked=false] .icon:first-child, &[aria-checked=true] .icon:last-child',
+      ).styles(raw: {'color': black}),
+      css('&:hover .track::before').styles(raw: {'background': white}),
     ]),
     css('.years', [
       css('&').styles(
@@ -303,7 +368,7 @@ class _WallState extends State<Wall> with ViewTransitionMixin {
   }
 
   /// Flicks around the wall, slower and slower, then opens where it stops.
-  Future<void> _playSomething() async {
+  Future<void> _shuffle() async {
     if (_lit != null) return;
     final shown = _filter.apply(component.albums);
     final pool = shown.isEmpty ? component.albums : shown;
@@ -338,17 +403,21 @@ class _WallState extends State<Wall> with ViewTransitionMixin {
   @override
   Component build(BuildContext context) {
     final shown = _filter.apply(component.albums);
-    return div(classes: 'wall-layout gutter', [
-      _filters(shown.length),
-      _toolbar(shown.length),
-      if (shown.isEmpty)
-        p(classes: 'nothing heavy', [.text('Nothing is that perfect.')])
-      else if (_filter.layout == .list)
-        _list(shown)
-      else
-        ul(classes: 'wall${_lit == null ? '' : ' picking'}', [
-          for (final album in shown) _tile(album),
-        ]),
+    return .fragment([
+      const hr(classes: 'divider'),
+      SideTabs(onShuffle: _shuffle),
+      div(classes: 'wall-layout gutter', [
+        _filters(shown.length),
+        _toolbar(shown.length),
+        if (shown.isEmpty)
+          p(classes: 'nothing heavy', [.text('Nothing is that perfect.')])
+        else if (_filter.layout == .list)
+          _list(shown)
+        else
+          ul(classes: 'wall${_lit == null ? '' : ' picking'}', [
+            for (final album in shown) _tile(album),
+          ]),
+      ]),
     ]);
   }
 
@@ -378,20 +447,48 @@ class _WallState extends State<Wall> with ViewTransitionMixin {
         ),
         if (_filter.isActive || _from.isNotEmpty || _to.isNotEmpty) SwellButton('Show all', onClick: _reset),
       ]),
-      button(type: .button, classes: 'pill play', onClick: _playSomething, [.text('Play me something')]),
-      div(
-        classes: 'layouts',
-        attributes: {'role': 'group', 'aria-label': 'Layout'},
-        [
-          for (final layout in WallLayout.values)
-            SwellButton(
-              layout.label,
-              isOn: layout == _filter.layout,
-              onClick: () => _show(_filter.withLayout(layout)),
-            ),
-        ],
-      ),
+      div(classes: 'arrange', [
+        div(
+          classes: 'sorts',
+          attributes: {'role': 'group', 'aria-label': 'Sort'},
+          [_sort(.oldest, 'by year'), _sort(.title, 'A to Z')],
+        ),
+        button(
+          type: .button,
+          classes: 'layout-switch',
+          attributes: {
+            'role': 'switch',
+            'aria-checked': '${_filter.layout == .list}',
+            'aria-label': 'List view',
+            'title': _filter.layout == .list ? 'Show as a grid' : 'Show as a list',
+          },
+          onClick: () => _show(_filter.withLayout(_filter.layout == .list ? .grid : .list)),
+          const [
+            span(classes: 'track', [Icons.grid, Icons.list]),
+          ],
+        ),
+      ]),
     ]);
+  }
+
+  /// Picks this way of sorting, or turns it around if it's already picked.
+  Component _sort(WallSort sort, String label) {
+    final current = _filter.sort;
+    final isOn = current.isByTitle == sort.isByTitle;
+    return button(
+      type: .button,
+      classes: !isOn ? null : (current.isReversed ? 'descending' : 'ascending'),
+      attributes: {
+        'aria-pressed': '$isOn',
+        'aria-label': isOn ? '$label: ${current.label}' : label,
+        'title': isOn ? current.label : sort.label,
+      },
+      onClick: () => _show(_filter.withSort(isOn ? current.reversed : sort)),
+      [
+        Icons.upDown,
+        span([.text(isOn && current.isByTitle ? current.label : label)]),
+      ],
+    );
   }
 
   static String _albums(int count) => count == 1 ? '1 album' : '$count albums';
@@ -409,25 +506,15 @@ class _WallState extends State<Wall> with ViewTransitionMixin {
           onPick: (tier) => _show(_filter.withTier(tier == _filter.tier ? .ten : tier)),
         ),
         _genres(),
-        div(classes: 'when', [
-          div(
-            classes: 'years',
-            attributes: {'role': 'group', 'aria-label': 'Release year'},
-            [
-              _year('From year', _from, years.reduce(min), (text) => _typeYears(from: text)),
-              span([.text('to')]),
-              _year('To year', _to, years.reduce(max), (text) => _typeYears(to: text)),
-            ],
-          ),
-          div(
-            classes: 'sorts',
-            attributes: {'role': 'group', 'aria-label': 'Sort'},
-            [
-              for (final sort in WallSort.values)
-                SwellButton(sort.label, isOn: sort == _filter.sort, onClick: () => _show(_filter.withSort(sort))),
-            ],
-          ),
-        ]),
+        div(
+          classes: 'years',
+          attributes: {'role': 'group', 'aria-label': 'Release year'},
+          [
+            _year('From year', _from, years.reduce(min), (text) => _typeYears(from: text)),
+            span([.text('to')]),
+            _year('To year', _to, years.reduce(max), (text) => _typeYears(to: text)),
+          ],
+        ),
         button(
           type: .button,
           classes: 'done',

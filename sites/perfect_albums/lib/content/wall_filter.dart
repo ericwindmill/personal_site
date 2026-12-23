@@ -3,21 +3,25 @@ import 'album.dart';
 enum WallSort {
   oldest('Oldest first'),
   newest('Newest first'),
-  title('A to Z');
+  title('A to Z'),
+  titleReversed('Z to A');
 
   const WallSort(this.label);
 
   final String label;
+
+  bool get isByTitle => this == title || this == titleReversed;
+  bool get isReversed => this == newest || this == titleReversed;
+
+  WallSort get reversed => switch (this) {
+    oldest => newest,
+    newest => oldest,
+    title => titleReversed,
+    titleReversed => title,
+  };
 }
 
-enum WallLayout {
-  grid('Grid'),
-  list('List');
-
-  const WallLayout(this.label);
-
-  final String label;
-}
+enum WallLayout { grid, list }
 
 /// A run of albums in the list that share a year or a first letter.
 typedef WallSection = ({String label, int start, int count});
@@ -47,7 +51,7 @@ class WallFilter {
 
   final Tier tier;
 
-  /// Albums in any of these show. Empty means all of them.
+  /// Albums that are all of these at once show. Empty means every album.
   final Set<Genre> genres;
   final int? from;
   final int? to;
@@ -89,12 +93,13 @@ class WallFilter {
       .oldest => byYear,
       .newest => (a, b) => byYear(b, a),
       .title => byTitle,
+      .titleReversed => (a, b) => byTitle(b, a),
     });
   }
 
   bool _shows(AlbumEntry album) =>
       tier.includes(album.tier) &&
-      (genres.isEmpty || album.genres.any(genres.contains)) &&
+      album.genres.toSet().containsAll(genres) &&
       album.year >= (from ?? album.year) &&
       album.year <= (to ?? album.year);
 
@@ -104,7 +109,7 @@ class WallFilter {
   List<WallSection> sections(List<AlbumEntry> shown) {
     final sections = <WallSection>[];
     for (final (i, album) in shown.indexed) {
-      final label = sort == .title ? _firstLetter(album) : '${album.year}';
+      final label = sort.isByTitle ? _firstLetter(album) : '${album.year}';
       if (sections.lastOrNull case (label: final last, :final start, :final count) when last == label) {
         sections.last = (label: label, start: start, count: count + 1);
       } else {

@@ -1,11 +1,12 @@
 import 'dart:math';
 
+import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
-import 'swell.dart';
+import 'icons.dart';
 
-/// "Play me something", on album pages.
+/// Opens a random album, from pages other than the wall.
 @client
 class RandomLink extends StatelessComponent {
   const RandomLink({required this.paths, super.key});
@@ -15,9 +16,12 @@ class RandomLink extends StatelessComponent {
 
   @override
   Component build(BuildContext context) {
-    return SwellButton(
-      'Play me something',
+    return button(
+      type: .button,
+      classes: 'round',
+      attributes: {'aria-label': 'Random album', 'title': 'Random album'},
       onClick: () => web.window.location.href = paths[Random().nextInt(paths.length)],
+      const [Icons.shuffle],
     );
   }
 }

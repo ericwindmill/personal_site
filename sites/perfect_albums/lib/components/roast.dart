@@ -6,8 +6,7 @@ import '../theme.dart';
 import 'panel.dart';
 import 'pixel_fire.dart';
 
-/// The line under the introduction, with a fire at its start that opens the "Roast me!" box.
-@client
+/// The tab with the fire in it, and the "Roast me!" box it opens.
 class Roast extends StatefulComponent {
   const Roast({super.key});
 
@@ -16,32 +15,22 @@ class Roast extends StatefulComponent {
 
   @css
   static List<StyleRule> get styles => [
-    css('.roast-line', [
-      css('&').styles(
+    css('.fire', [
+      css('.pixel-fire').styles(
         raw: {
-          'display': 'flex',
-          'align-items': 'center',
-          'gap': '14px',
-          'padding': 'clamp(20px, 2.6vw, 36px) $gutter clamp(20px, 2.6vw, 36px) 10px',
-        },
-      ),
-      css('&::after').styles(raw: {'content': '""', 'flex': '1', 'height': '1px', 'background': white}),
-      css('.fire').styles(
-        raw: {
-          'flex': 'none',
-          'width': '56px',
+          'width': '28px',
           'transform-origin': '50% 100%',
           // Mostly it stands and flickers. Every few seconds it hops.
           'animation': 'fire-hop 4s steps(3) infinite',
         },
       ),
-      css('.fire:hover, .fire:focus-visible').styles(raw: {'animation-duration': '1s'}),
+      css('&:hover .pixel-fire, &:focus-visible .pixel-fire').styles(raw: {'animation-duration': '1s'}),
     ]),
     css.keyframes('fire-hop', {
       '0%, 70%, 80%, 90%, 100%': const Styles(raw: {'transform': 'none'}),
-      '75%': const Styles(raw: {'transform': 'translateY(-10px) rotate(-10deg) scale(1.1)'}),
-      '85%': const Styles(raw: {'transform': 'translateY(-10px) rotate(10deg) scale(1.1)'}),
-      '95%': const Styles(raw: {'transform': 'translateY(-4px)'}),
+      '75%': const Styles(raw: {'transform': 'translateY(-4px) rotate(-10deg)'}),
+      '85%': const Styles(raw: {'transform': 'translateY(-4px) rotate(10deg)'}),
+      '95%': const Styles(raw: {'transform': 'translateY(-2px)'}),
     }),
     css('.roast', [
       css('&').styles(raw: {'width': 'min(520px, calc(100vw - 32px))'}),
@@ -77,11 +66,11 @@ class _RoastState extends State<Roast> {
 
   @override
   Component build(BuildContext context) {
-    return div(classes: 'roast-line', [
+    return .fragment([
       button(
         type: .button,
-        classes: 'fire',
-        attributes: {'popovertarget': 'roast', 'aria-label': 'Roast me!'},
+        classes: 'side-tab fire',
+        attributes: {'popovertarget': 'roast', 'aria-label': 'Roast me!', 'title': 'Roast me!'},
         const [PixelFire()],
       ),
       Panel(id: 'roast', label: 'Roast me!', classes: 'roast', [

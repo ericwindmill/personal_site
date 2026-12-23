@@ -82,6 +82,7 @@ void main() {
       expect(titles(const WallFilter()), ['Beta', 'Alpha', 'The Zoo']);
       expect(titles(const WallFilter(sort: .newest)), ['The Zoo', 'Alpha', 'Beta']);
       expect(titles(const WallFilter(sort: .title)), ['Alpha', 'Beta', 'The Zoo']);
+      expect(titles(const WallFilter(sort: .titleReversed)), ['The Zoo', 'Beta', 'Alpha']);
     });
 
     test('a tier shows every tier inside it', () {
@@ -89,8 +90,10 @@ void main() {
       expect(titles(const WallFilter(tier: .perfect)), ['The Zoo']);
     });
 
-    test('shows albums in any picked genre, between the years', () {
-      expect(titles(const WallFilter(genres: {.punk, .pop})), ['Beta', 'The Zoo']);
+    test('shows albums that are every picked genre, between the years', () {
+      expect(titles(const WallFilter(genres: {.rock})), ['Beta']);
+      expect(titles(const WallFilter(genres: {.punk, .rock})), ['Beta']);
+      expect(titles(const WallFilter(genres: {.punk, .pop})), isEmpty);
       expect(titles(const WallFilter(from: 1990)), ['Alpha', 'The Zoo']);
       expect(titles(const WallFilter(from: 1981, to: 1990)), ['Alpha']);
     });

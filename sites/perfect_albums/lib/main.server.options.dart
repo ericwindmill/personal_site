@@ -8,11 +8,13 @@ import 'package:jaspr/server.dart';
 import 'package:perfect_albums/components/album_view.dart' as _album_view;
 import 'package:perfect_albums/components/chrome.dart' as _chrome;
 import 'package:perfect_albums/components/cover.dart' as _cover;
+import 'package:perfect_albums/components/icons.dart' as _icons;
 import 'package:perfect_albums/components/panel.dart' as _panel;
 import 'package:perfect_albums/components/pixel_fire.dart' as _pixel_fire;
 import 'package:perfect_albums/components/random_link.dart' as _random_link;
 import 'package:perfect_albums/components/roast.dart' as _roast;
 import 'package:perfect_albums/components/scrubber.dart' as _scrubber;
+import 'package:perfect_albums/components/side_tabs.dart' as _side_tabs;
 import 'package:perfect_albums/components/star.dart' as _star;
 import 'package:perfect_albums/components/tier_venn.dart' as _tier_venn;
 import 'package:perfect_albums/components/wall.dart' as _wall;
@@ -44,12 +46,12 @@ ServerOptions get defaultServerOptions => ServerOptions(
       'random_link',
       params: __random_linkRandomLink,
     ),
-    _roast.Roast: ClientTarget<_roast.Roast>('roast'),
     _wall.Wall: ClientTarget<_wall.Wall>('wall', params: __wallWall),
     _wordmark.Wordmark: ClientTarget<_wordmark.Wordmark>('wordmark'),
   },
   styles: () => [
     ..._theme.styles,
+    ..._icons.iconStyles,
     ..._album_view.AlbumView.styles,
     ..._chrome.SiteFooter.styles,
     ..._chrome.SiteHeader.styles,
@@ -58,6 +60,7 @@ ServerOptions get defaultServerOptions => ServerOptions(
     ..._pixel_fire.PixelFire.styles,
     ..._roast.Roast.styles,
     ..._scrubber.Scrubber.styles,
+    ..._side_tabs.SideTabs.styles,
     ..._star.TierName.styles,
     ..._tier_venn.TierVenn.styles,
     ..._wall.Wall.styles,

@@ -10,7 +10,7 @@ import 'swell.dart';
 class SiteHeader extends StatelessComponent {
   const SiteHeader({required this.otherPaths, super.key});
 
-  /// Where "Play me something" can land.
+  /// Where the shuffle button can land.
   final List<String> otherPaths;
 
   @override
@@ -35,14 +35,10 @@ class SiteHeader extends StatelessComponent {
         },
       ),
       css('a').styles(raw: {'font-size': '26px', 'text-decoration': 'none'}),
-      css('a, button').styles(
-        raw: {'justify-items': 'end', 'display': 'inline-grid', 'align-content': 'center', 'min-height': '44px'},
-      ),
+      css('a').styles(raw: {'display': 'inline-grid', 'align-content': 'center', 'min-height': '44px'}),
       css.media(narrow, [
         css('&').styles(raw: {'flex-wrap': 'nowrap', 'gap': '12px', 'padding-top': '12px'}),
         css('a').styles(raw: {'font-size': '22px'}),
-        css('button').styles(raw: {'font-size': '17px', 'white-space': 'nowrap'}),
-        css('button::after').styles(raw: {'content': 'none'}),
       ]),
     ]),
   ];

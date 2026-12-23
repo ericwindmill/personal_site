@@ -2,7 +2,6 @@ import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
 import '../components/chrome.dart';
-import '../components/roast.dart';
 import '../components/wall.dart';
 import '../components/wordmark.dart';
 import '../content/album.dart';
@@ -20,7 +19,6 @@ class WallPage extends StatelessComponent {
       main_([
         const Wordmark(),
         p(classes: 'about gutter', [.text(about)]),
-        const Roast(),
         Wall(albums: albums),
       ]),
       const SiteFooter(),
