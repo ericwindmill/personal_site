@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:perfect_albums/content/album.dart';
 import 'package:perfect_albums/content/catalog.dart';
 import 'package:perfect_albums/content/wall_filter.dart';
@@ -8,8 +10,8 @@ String _album({String artists = 'a', String tier = 'Perfect', String genres = 'R
 
 Album _named(String slug, List<String> artists) => Album.parse(slug, _album(artists: artists.join(', ')));
 
-WallAlbum _wall(String title, int year, {Tier tier = .ten, List<Genre> genres = const []}) =>
-    WallAlbum(slug: title, title: title, artist: 'Someone', year: year, tier: tier, genres: genres);
+AlbumEntry _wall(String title, int year, {Tier tier = .ten, List<Genre> genres = const []}) =>
+    AlbumEntry(slug: title, title: title, artist: 'Someone', year: year, tier: tier, genres: genres);
 
 void main() {
   test('parses an album', () {
@@ -44,6 +46,13 @@ void main() {
     final together = catalog.featured.firstWhere((album) => album.slug == 'together');
     expect(catalog.otherPicks(solo).values.single, [together]);
     expect(catalog.otherPicks(together), isEmpty);
+  });
+
+  test('an entry survives the trip to the browser', () {
+    final entry = Catalog.load().featured.map(Catalog.load().entry).firstWhere((entry) => entry.others.isNotEmpty);
+    final copy = AlbumEntry.fromMap(jsonDecode(jsonEncode(entry.toMap())) as Map<String, dynamic>);
+    expect(copy.toMap(), entry.toMap());
+    expect(copy.others.single.albums.first.isFeatured, isFalse);
   });
 
   test('side picks stay off the wall', () {
@@ -86,8 +95,18 @@ void main() {
       expect(titles(const WallFilter(from: 1981, to: 1990)), ['Alpha']);
     });
 
+    test('marks the list by year or by letter', () {
+      List<String> labels(WallFilter filter, List<AlbumEntry> albums) => [
+        for (final section in filter.sections(filter.apply(albums)))
+          '${section.label} ${section.start} ${section.count}',
+      ];
+      final more = [...albums, _wall('An Apple', 1980), _wall('1999', 1982)];
+      expect(labels(const WallFilter(), more), ['1980 0 2', '1982 2 1', '1990 3 1', '2001 4 1']);
+      expect(labels(const WallFilter(sort: .title), more), ['# 0 1', 'A 1 2', 'B 3 1', 'Z 4 1']);
+    });
+
     test('survives a trip through the address', () {
-      const path = '/?tier=perfect&genre=pop,rnb&from=1990&to=2005&sort=title';
+      const path = '/?tier=perfect&genre=pop,rnb&from=1990&to=2005&sort=title&view=list';
       expect(WallFilter.fromQuery(Uri.parse(path).queryParameters).toPath(), path);
       expect(WallFilter.fromQuery({'tier': 'huh', 'genre': 'polka', 'from': '19'}).toPath(), '/');
     });

@@ -25,7 +25,7 @@ class App extends StatelessComponent {
           builder: (_, _) => _Page(
             path: '/',
             title: siteName,
-            child: WallPage([for (final album in catalog.featured) catalog.wallAlbum(album)]),
+            child: WallPage([for (final album in catalog.featured) catalog.entry(album)]),
           ),
         ),
         for (final album in catalog.featured)
@@ -40,7 +40,13 @@ class App extends StatelessComponent {
                 Tier.perfect => 'A perfect album from ${album.year}.',
               },
               cover: album.cover,
-              child: AlbumPage(album, catalog: catalog),
+              child: AlbumPage(
+                catalog.entry(album),
+                otherPaths: [
+                  for (final path in paths)
+                    if (path != album.path) path,
+                ],
+              ),
             ),
           ),
         // Firebase Hosting serves this file for unknown paths.

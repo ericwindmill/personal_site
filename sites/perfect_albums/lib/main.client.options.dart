@@ -46,7 +46,7 @@ Map<String, ClientLoader> _$clients() => {
       albums: p
           .get<List<Object?>>('albums')
           .cast<Map<String, dynamic>>()
-          .map((i) => _album.WallAlbum.fromMap(i))
+          .map((i) => _album.AlbumEntry.fromMap(i))
           .toList(),
     ),
     loader: _wall.loadLibrary,

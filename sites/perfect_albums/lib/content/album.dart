@@ -30,16 +30,23 @@ enum Genre {
   final String label;
 }
 
-/// What the wall needs to know about a featured album.
-class WallAlbum {
-  const WallAlbum({
+/// An album ready to show, with its artist's name and their other picks filled in.
+class AlbumEntry {
+  const AlbumEntry({
     required this.slug,
     required this.title,
     required this.artist,
     required this.year,
     required this.tier,
-    required this.genres,
+    this.genres = const [],
+    this.html = '',
+    this.tracks = const [],
+    this.links = const {},
+    this.found,
     this.cover,
+    this.isPlaceholder = false,
+    this.isFeatured = true,
+    this.others = const [],
   });
 
   final String slug;
@@ -49,21 +56,53 @@ class WallAlbum {
   final Tier tier;
   final List<Genre> genres;
 
+  /// The write-up.
+  final String html;
+  final List<String> tracks;
+
+  /// Where to listen, by name.
+  final Map<String, String> links;
+
+  /// When Eric found it: a year, or something like "college".
+  final String? found;
+
   /// The cover's path, or null while there is no image for it.
   final String? cover;
+
+  /// Whether the tier, genres and words are stand-ins until Eric writes the real ones.
+  final bool isPlaceholder;
+
+  /// Whether it's on the wall and has a page of its own.
+  final bool isFeatured;
+
+  /// The other picks of each artist whose featured album this is.
+  final List<OtherPicks> others;
 
   String get path => '/$slug';
 
   // These let the list be handed from the pre-rendered page to the client.
   @decoder
-  static WallAlbum fromMap(Map<String, dynamic> map) => WallAlbum(
+  static AlbumEntry fromMap(Map<String, dynamic> map) => AlbumEntry(
     slug: map['slug'] as String,
     title: map['title'] as String,
     artist: map['artist'] as String,
     year: map['year'] as int,
     tier: Tier.values.byName(map['tier'] as String),
     genres: [for (final name in map['genres'] as List) Genre.values.byName(name as String)],
+    html: map['html'] as String,
+    tracks: [...(map['tracks'] as List).cast<String>()],
+    links: {...(map['links'] as Map).cast<String, String>()},
+    found: map['found'] as String?,
     cover: map['cover'] as String?,
+    isPlaceholder: map['isPlaceholder'] as bool,
+    isFeatured: map['isFeatured'] as bool,
+    others: [
+      for (final group in (map['others'] as List).cast<Map>())
+        OtherPicks(
+          artist: group['artist'] as String,
+          albums: [for (final album in group['albums'] as List) fromMap((album as Map).cast<String, dynamic>())],
+        ),
+    ],
   );
 
   @encoder
@@ -74,6 +113,27 @@ class WallAlbum {
     'year': year,
     'tier': tier.name,
     'genres': [for (final genre in genres) genre.name],
+    'html': html,
+    'tracks': tracks,
+    'links': links,
+    'found': found,
     'cover': cover,
+    'isPlaceholder': isPlaceholder,
+    'isFeatured': isFeatured,
+    'others': [
+      for (final group in others)
+        {
+          'artist': group.artist,
+          'albums': [for (final album in group.albums) album.toMap()],
+        },
+    ],
   };
+}
+
+/// The albums an artist has on the list besides their featured one.
+class OtherPicks {
+  const OtherPicks({required this.artist, required this.albums});
+
+  final String artist;
+  final List<AlbumEntry> albums;
 }

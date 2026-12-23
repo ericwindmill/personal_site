@@ -10,7 +10,7 @@ import '../content/site.dart';
 class WallPage extends StatelessComponent {
   const WallPage(this.albums, {super.key});
 
-  final List<WallAlbum> albums;
+  final List<AlbumEntry> albums;
 
   @override
   Component build(BuildContext context) {

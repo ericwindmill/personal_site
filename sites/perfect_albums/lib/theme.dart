@@ -13,10 +13,10 @@ const perfectYellow = '#FFD60A';
 /// The page's left and right margin.
 const gutter = 'clamp(18px, 4vw, 56px)';
 
-// Variable in weight, width and roundness.
+// Variable in weight, and in how far the ends of strokes flare out (FLAR) and swell (VOLM).
 const fontsUrl =
     'https://fonts.googleapis.com/css2'
-    '?family=Google+Sans+Flex:wdth,wght,ROND@25..151,1..1000,100'
+    '?family=Commissioner:wght,FLAR,VOLM@100..900,0..100,0..100'
     '&display=swap';
 
 /// Below this width everything stacks.
@@ -40,12 +40,12 @@ List<StyleRule> get styles => [
       'overflow-x': 'clip',
       'background': black,
       'color': white,
-      'font': "300 20px/1.5 'Google Sans Flex', 'Arial Rounded MT Bold', Arial, sans-serif",
-      'font-variation-settings': "'ROND' 100",
+      'font': '300 20px/1.5 Commissioner, Arial, sans-serif',
+      'font-variation-settings': "'FLAR' 0, 'VOLM' 0",
     },
   ),
   css('h1, h2, h3, p, ul, ol').styles(raw: {'margin': '0'}),
-  css('h1, h2, h3, .heavy').styles(raw: {'font-weight': '1000', 'line-height': '.95', 'letter-spacing': '-.035em'}),
+  css('h1, h2, h3, .heavy').styles(raw: {'font-weight': '900', 'line-height': '.95', 'letter-spacing': '-.035em'}),
   css('ul').styles(raw: {'padding': '0', 'list-style': 'none'}),
   css('button, input').styles(
     raw: {
@@ -73,9 +73,9 @@ List<StyleRule> get styles => [
     css('& > span, &::after').styles(raw: {'grid-area': '1 / 1'}),
     css('& > span').styles(raw: {'font-weight': '300', 'transition': 'font-weight .25s'}),
     css('&::after').styles(
-      raw: {'content': 'attr(data-text) / ""', 'font-weight': '1000', 'visibility': 'hidden', 'height': '0'},
+      raw: {'content': 'attr(data-text) / ""', 'font-weight': '900', 'visibility': 'hidden', 'height': '0'},
     ),
-    css('&:hover > span, &:focus-visible > span, &[aria-pressed=true] > span').styles(raw: {'font-weight': '1000'}),
+    css('&:hover > span, &:focus-visible > span, &[aria-pressed=true] > span').styles(raw: {'font-weight': '900'}),
   ]),
 
   // Covers glide between the wall and their own page, and around the wall as it is filtered.

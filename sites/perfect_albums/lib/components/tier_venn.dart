@@ -98,10 +98,10 @@ class TierVenn extends StatelessComponent {
       ),
       css('.region:hover, .region:focus-visible', [
         css('ellipse, polygon').styles(raw: {'stroke-width': '5px'}),
-        css('text').styles(raw: {'font-weight': '1000'}),
+        css('text').styles(raw: {'font-weight': '900'}),
         css('polygon').styles(raw: {'animation': 'turn 14s linear infinite'}),
       ]),
-      css('[aria-pressed=true] text').styles(raw: {'font-weight': '1000'}),
+      css('[aria-pressed=true] text').styles(raw: {'font-weight': '900'}),
 
       // Picking a tier fills it in, along with everything inside it.
       css('&.on-masterpiece .masterpiece ellipse').styles(raw: {'fill': white}),

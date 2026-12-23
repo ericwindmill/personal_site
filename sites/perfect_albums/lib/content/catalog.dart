@@ -171,13 +171,25 @@ class Catalog {
       if (album.artistIds.contains(artist.id) && album.slug != artist.featured) album,
   ]..sort((a, b) => a.year.compareTo(b.year));
 
-  WallAlbum wallAlbum(Album album) => WallAlbum(
+  /// [album] with everything needed to show it. Other picks don't list picks of their own.
+  AlbumEntry entry(Album album, {bool withOthers = true}) => AlbumEntry(
     slug: album.slug,
     title: album.title,
     artist: artistNames(album),
     year: album.year,
     tier: album.tier,
     genres: album.genres,
+    html: album.html,
+    tracks: album.tracks,
+    links: album.links,
+    found: album.found,
     cover: album.cover,
+    isPlaceholder: album.isPlaceholder,
+    isFeatured: isFeatured(album),
+    others: [
+      if (withOthers)
+        for (final MapEntry(key: artist, value: albums) in otherPicks(album).entries)
+          OtherPicks(artist: artist.name, albums: [for (final other in albums) entry(other, withOthers: false)]),
+    ],
   );
 }

@@ -6,7 +6,7 @@ import 'package:universal_web/web.dart' as web;
 
 import '../theme.dart';
 
-/// The big "Perfect Albums". Letters near the pointer get wide, the rest make room by getting thin.
+/// The big "Perfect Albums". Letters near the pointer stay heavy and flare out, the rest go thin.
 @client
 class Wordmark extends StatefulComponent {
   const Wordmark({super.key});
@@ -17,34 +17,34 @@ class Wordmark extends StatefulComponent {
   @css
   static List<StyleRule> get styles => [
     css('.wordmark', [
-      // Each word fills a fixed width, so its outer letters stay put while the ones between them move.
+      // Each word fills a fixed width, so its outer letters stay put while the ones between them change.
       css('&').styles(
         raw: {
           'display': 'flex',
           'justify-content': 'space-between',
           'padding-top': 'clamp(28px, 4vw, 56px)',
-          'font-size': '11.6vw',
+          'font-size': '12.7vw',
           'line-height': '1',
           'letter-spacing': '0',
           'cursor': 'default',
           'user-select': 'none',
         },
       ),
-      css('.word').styles(raw: {'display': 'flex', 'justify-content': 'space-between', 'width': '47.8%'}),
-      css('.word + .word').styles(raw: {'width': '49.2%'}),
+      css('.word').styles(raw: {'display': 'flex', 'justify-content': 'space-between', 'width': '47.5%'}),
+      css('.word + .word').styles(raw: {'width': '49%'}),
       css('.letter').styles(
         raw: {
-          'transition': 'font-weight .3s ease-out, font-stretch .3s ease-out',
+          'transition': 'font-weight .3s ease-out, font-variation-settings .3s ease-out',
           'animation': 'letter-in .7s cubic-bezier(.2, .8, .3, 1) backwards',
         },
       ),
       css.media(narrow, [
-        css('&').styles(raw: {'flex-direction': 'column', 'font-size': '23vw', 'line-height': '.9'}),
+        css('&').styles(raw: {'flex-direction': 'column', 'font-size': '25vw', 'line-height': '.9'}),
         css('.word, .word + .word').styles(raw: {'width': '100%'}),
       ]),
     ]),
     css.keyframes('letter-in', {
-      'from': const Styles(raw: {'font-weight': '1', 'font-stretch': '25%'}),
+      'from': const Styles(raw: {'font-weight': '100'}),
     }),
   ];
 }
@@ -62,23 +62,25 @@ class _WordmarkState extends State<Wordmark> {
     final nearness = <double>[];
     for (var i = 0; i < letters.length; i++) {
       final box = (letters.item(i) as web.Element).getBoundingClientRect();
-      final dx = (pointer.clientX - box.left - box.width / 2) / box.height;
-      final dy = (pointer.clientY - box.top - box.height / 2) / box.height;
+      final dx = (pointer.x - box.left - box.width / 2) / box.height;
+      final dy = (pointer.y - box.top - box.height / 2) / box.height;
       nearness.add(exp(-(dx * dx + dy * dy / 4) * 1.6));
     }
     setState(() => _nearness = nearness);
   }
 
-  /// The letters of a word share its width: what one gains, the others give up.
-  Styles _shape(int letter, {required int wordStart, required int wordEnd}) {
+  Styles _shape(int letter) {
     final delay = {'animation-delay': '${letter * 35}ms'};
-    final word = _nearness?.sublist(wordStart, wordEnd);
-    if (word == null) return Styles(raw: delay);
-    final near = word[letter - wordStart];
-    final average = word.reduce((sum, value) => sum + value) / word.length;
-    final weight = 1000 - 650 * (1 - near) * word.reduce(max);
-    final width = 98 + 53 * (near - average);
-    return Styles(raw: {...delay, 'font-weight': '${weight.round()}', 'font-stretch': '${width.round()}%'});
+    final near = _nearness?[letter];
+    if (near == null) return Styles(raw: delay);
+    final flare = (100 * near).round();
+    return Styles(
+      raw: {
+        ...delay,
+        'font-weight': '${(200 + 700 * near).round()}',
+        'font-variation-settings': "'FLAR' $flare, 'VOLM' $flare",
+      },
+    );
   }
 
   @override
@@ -102,7 +104,7 @@ class _WordmarkState extends State<Wordmark> {
         for (final (i, character) in word.split('').indexed)
           span(
             classes: 'letter',
-            styles: _shape(start + i, wordStart: start, wordEnd: start + word.length),
+            styles: _shape(start + i),
             [.text(character)],
           ),
       ],

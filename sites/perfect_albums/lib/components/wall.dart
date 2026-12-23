@@ -7,7 +7,9 @@ import 'package:universal_web/web.dart' as web;
 import '../content/album.dart';
 import '../content/wall_filter.dart';
 import '../theme.dart';
+import 'album_view.dart';
 import 'cover.dart';
+import 'scrubber.dart';
 import 'star.dart';
 import 'swell.dart';
 import 'tier_venn.dart';
@@ -19,7 +21,7 @@ import 'tier_venn.dart';
 class Wall extends StatefulComponent {
   const Wall({required this.albums, super.key});
 
-  final List<WallAlbum> albums;
+  final List<AlbumEntry> albums;
 
   @override
   State<Wall> createState() => _WallState();
@@ -40,7 +42,7 @@ class Wall extends StatefulComponent {
         },
       ),
       css('li').styles(raw: {'display': 'flex', 'gap': '.26em'}),
-      css('li:not(:last-child)::after').styles(raw: {'content': '"-" / ""', 'font-weight': '1000'}),
+      css('li:not(:last-child)::after').styles(raw: {'content': '"-" / ""', 'font-weight': '900'}),
       css('.row').styles(raw: {'flex-basis': '100%'}),
       css('.row::after, .row.small, .ends-wide::after').styles(raw: {'display': 'none'}),
       css('.swell').styles(raw: {'justify-items': 'center'}),
@@ -49,7 +51,7 @@ class Wall extends StatefulComponent {
         css('.row.small, .ends-wide::after').styles(raw: {'display': 'block'}),
         css('.row.wide, .ends-small::after').styles(raw: {'display': 'none'}),
       ]),
-      css('.swell > span').styles(raw: {'font-weight': '1000', 'transition': 'font-weight .25s, color .25s'}),
+      css('.swell > span').styles(raw: {'font-weight': '900', 'transition': 'font-weight .25s, color .25s'}),
       css('&.some .swell:not([aria-pressed=true]):not(:hover) > span').styles(
         raw: {'font-weight': '200', 'color': dim},
       ),
@@ -74,6 +76,61 @@ class Wall extends StatefulComponent {
         css('.sorts button').styles(raw: {'min-height': '44px'}),
       ]),
     ]),
+    // The list needs the whole width, so its controls sit above it in a band.
+    css('.wall-layout.as-list', [
+      css('&').styles(raw: {'grid-template-columns': 'minmax(0, 1fr)', 'gap': '32px'}),
+      css('.controls').styles(
+        raw: {
+          'position': 'static',
+          'grid-template-columns': 'minmax(260px, 372px) minmax(0, 1fr)',
+          'align-content': 'center',
+          'gap': '20px clamp(28px, 5vw, 80px)',
+          'padding-bottom': '16px',
+        },
+      ),
+      css('.venn').styles(raw: {'grid-row': '1 / span 3'}),
+      css.media(narrow, [
+        css('.controls').styles(raw: {'grid-template-columns': 'minmax(0, 1fr)', 'gap': '26px'}),
+        css('.venn').styles(raw: {'grid-row': 'auto'}),
+      ]),
+    ]),
+    css('.list-layout', [
+      css('&').styles(
+        raw: {
+          'display': 'grid',
+          'grid-template-columns': 'minmax(0, 1fr) 64px',
+          'align-items': 'start',
+          // The strip goes all the way to the edge, where thumbs are.
+          'margin-right': 'calc(-1 * $gutter)',
+        },
+      ),
+      css('.list > li').styles(
+        raw: {
+          'padding': 'clamp(36px, 5vw, 72px) clamp(8px, 2vw, 32px) clamp(64px, 9vw, 128px) 0',
+          'border-top': '1px solid $white',
+          'scroll-margin-top': '-1px',
+        },
+      ),
+      css.media(narrow, [
+        css('&').styles(raw: {'grid-template-columns': 'minmax(0, 1fr) 48px'}),
+      ]),
+    ]),
+    css('.toolbar').styles(
+      raw: {
+        'grid-column': '1 / -1',
+        'display': 'flex',
+        'justify-content': 'space-between',
+        'align-items': 'baseline',
+        'font-size': '22px',
+      },
+    ),
+    css('.layouts', [
+      css('&').styles(raw: {'display': 'flex', 'gap': '18px'}),
+      css('button').styles(raw: {'min-height': '32px', 'align-items': 'center'}),
+      css.media(narrow, [
+        css('button').styles(raw: {'min-height': '44px'}),
+      ]),
+    ]),
     css('.years', [
       css('&').styles(raw: {'display': 'flex', 'align-items': 'baseline', 'gap': '.3em', 'font-size': '34px'}),
       css('label').styles(raw: {'display': 'contents'}),
@@ -81,7 +138,7 @@ class Wall extends StatefulComponent {
         raw: {
           'width': '2.6em',
           'border-bottom': '2px solid $white',
-          'font-weight': '1000',
+          'font-weight': '900',
           'letter-spacing': '-.035em',
           'text-align': 'center',
         },
@@ -99,7 +156,7 @@ class Wall extends StatefulComponent {
           'background': white,
           'color': black,
           'font-size': '22px',
-          'font-weight': '1000',
+          'font-weight': '900',
           'letter-spacing': '-.03em',
           'transition': 'letter-spacing .25s, padding .25s',
         },
@@ -137,11 +194,11 @@ class Wall extends StatefulComponent {
         raw: {'font-size': '22px', 'line-height': '1', 'font-weight': '200', 'transition': 'font-weight .45s'},
       ),
       css('a:hover .caption, a:focus-visible .caption, a.lit .caption').styles(raw: {'transform': 'none'}),
-      css('a:hover .heavy, a:focus-visible .heavy, a.lit .heavy').styles(raw: {'font-weight': '1000'}),
+      css('a:hover .heavy, a:focus-visible .heavy, a.lit .heavy').styles(raw: {'font-weight': '900'}),
       css.media(touch, [
         css('&').styles(raw: {'row-gap': '22px'}),
         css('.caption').styles(raw: {'position': 'static', 'padding': '10px 0 0', 'transform': 'none'}),
-        css('.caption .heavy').styles(raw: {'font-size': '19px', 'font-weight': '1000'}),
+        css('.caption .heavy').styles(raw: {'font-size': '19px', 'font-weight': '900'}),
       ]),
     ]),
     css('.nothing').styles(raw: {'font-size': 'clamp(34px, 5vw, 72px)'}),
@@ -156,7 +213,7 @@ class _WallState extends State<Wall> with ViewTransitionMixin {
   String _to = '';
 
   /// The album lit up while a random one is being picked.
-  WallAlbum? _lit;
+  AlbumEntry? _lit;
 
   @override
   void initState() {
@@ -190,7 +247,7 @@ class _WallState extends State<Wall> with ViewTransitionMixin {
 
   void _reset() {
     setState(() => _from = _to = '');
-    _show(WallFilter(sort: _filter.sort));
+    _show(_filter.cleared());
   }
 
   /// Flicks around the wall, slower and slower, then opens where it stops.
@@ -201,6 +258,12 @@ class _WallState extends State<Wall> with ViewTransitionMixin {
     final random = Random();
     final pick = pool[random.nextInt(pool.length)];
     final isCalm = web.window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (_filter.layout == .list && shown.isNotEmpty) {
+      web.document
+          .getElementById(pick.slug)
+          ?.scrollIntoView(web.ScrollIntoViewOptions(behavior: isCalm ? 'auto' : 'smooth'));
+      return;
+    }
     if (!isCalm && shown.length > 1) {
       for (var i = 0; i < 9; i++) {
         final others = [
@@ -242,10 +305,13 @@ class _WallState extends State<Wall> with ViewTransitionMixin {
           ],
         ],
       ),
-      div(classes: 'wall-layout gutter', [
-        _controls(shown.length),
+      div(classes: 'wall-layout gutter${_filter.layout == .list ? ' as-list' : ''}', [
+        _toolbar(shown.length),
+        _controls(),
         if (shown.isEmpty)
           p(classes: 'nothing heavy', [.text('Nothing is that perfect.')])
+        else if (_filter.layout == .list)
+          _list(shown)
         else
           ul(classes: 'wall${_lit == null ? '' : ' picking'}', [
             for (final album in shown) _tile(album),
@@ -254,7 +320,41 @@ class _WallState extends State<Wall> with ViewTransitionMixin {
     ]);
   }
 
-  Component _controls(int count) {
+  Component _list(List<AlbumEntry> shown) {
+    return div(classes: 'list-layout', [
+      ul(classes: 'list', [
+        for (final album in shown) li(key: ValueKey(album.slug), id: album.slug, [AlbumView(album, isInList: true)]),
+      ]),
+      Scrubber(albums: shown, sections: _filter.sections(shown)),
+    ]);
+  }
+
+  /// How many are showing, and the switch between layouts. In the same spot in both.
+  Component _toolbar(int count) {
+    return div(classes: 'toolbar', [
+      div(classes: 'tally', [
+        span(
+          attributes: {'role': 'status'},
+          [.text(count == 1 ? '1 album' : '$count albums')],
+        ),
+        if (_filter.isActive || _from.isNotEmpty || _to.isNotEmpty) SwellButton('Show all', onClick: _reset),
+      ]),
+      div(
+        classes: 'layouts',
+        attributes: {'role': 'group', 'aria-label': 'Layout'},
+        [
+          for (final layout in WallLayout.values)
+            SwellButton(
+              layout.label,
+              isOn: layout == _filter.layout,
+              onClick: () => _show(_filter.withLayout(layout)),
+            ),
+        ],
+      ),
+    ]);
+  }
+
+  Component _controls() {
     final years = [for (final album in component.albums) album.year];
     return div(classes: 'controls', [
       TierVenn(
@@ -279,13 +379,6 @@ class _WallState extends State<Wall> with ViewTransitionMixin {
             SwellButton(sort.label, isOn: sort == _filter.sort, onClick: () => _show(_filter.withSort(sort))),
         ],
       ),
-      div(classes: 'tally', [
-        span(
-          attributes: {'role': 'status'},
-          [.text(count == 1 ? '1 album' : '$count albums')],
-        ),
-        if (_filter.isActive || _from.isNotEmpty || _to.isNotEmpty) SwellButton('Show all', onClick: _reset),
-      ]),
       button(type: .button, classes: 'play', onClick: _playSomething, [.text('Play me something')]),
     ]);
   }
@@ -305,14 +398,14 @@ class _WallState extends State<Wall> with ViewTransitionMixin {
     );
   }
 
-  Component _tile(WallAlbum album) {
+  Component _tile(AlbumEntry album) {
     return li(
       key: ValueKey(album.slug),
       id: album.slug,
       styles: Styles(raw: {'view-transition-name': 'cover-${album.slug}'}),
       [
         a(classes: album == _lit ? 'lit' : null, href: album.path, [
-          Cover(title: album.title, src: album.cover, isNamed: true),
+          Cover(title: album.title, src: album.cover, isNamed: true, isLazy: true),
           span(classes: 'caption', [
             span(classes: 'heavy', [.text(album.title)]),
             span([.text(album.artist)]),
