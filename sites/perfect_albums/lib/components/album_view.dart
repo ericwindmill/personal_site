@@ -4,6 +4,7 @@ import 'package:jaspr/jaspr.dart';
 import '../content/album.dart';
 import '../theme.dart';
 import 'cover.dart';
+import 'panel.dart';
 import 'star.dart';
 
 /// Everything about a featured album, with its artist's other picks under the cover.
@@ -67,10 +68,10 @@ class AlbumView extends StatelessComponent {
         attributes: {'popovertarget': panel, 'aria-label': 'About ${other.title}'},
         [Cover(title: other.title, src: other.cover, isNamed: true, isLazy: isInList)],
       ),
-      div(
+      Panel(
         id: panel,
+        label: other.title,
         classes: 'pick-panel',
-        attributes: {'popover': '', 'role': 'dialog', 'aria-label': other.title},
         [
           Cover(title: other.title, src: other.cover, isNamed: true, isLazy: true),
           div([
@@ -82,17 +83,6 @@ class AlbumView extends StatelessComponent {
             // Featured for someone else, so it has a page of its own.
             if (other.isFeatured) a(href: other.path, [.text('Read more')]),
           ]),
-          button(
-            type: .button,
-            classes: 'close',
-            attributes: {'popovertarget': panel, 'popovertargetaction': 'hide', 'aria-label': 'Close'},
-            const [
-              RawText(
-                '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20">'
-                '<path d="M3 3l14 14M17 3L3 17" stroke="currentColor" stroke-width="4"/></svg>',
-              ),
-            ],
-          ),
         ],
       ),
     ]);
@@ -184,41 +174,18 @@ class AlbumView extends StatelessComponent {
       css('&:hover .cover, &:focus-visible .cover').styles(raw: {'filter': 'grayscale(0) brightness(1)'}),
     ]),
     css('.pick-panel', [
-      css('&').styles(
-        raw: {
-          'width': 'min(640px, calc(100vw - 32px))',
-          'max-height': 'calc(100dvh - 32px)',
-          'padding': '24px',
-          'border': '2px solid $white',
-          'background': black,
-          'color': white,
-        },
-      ),
       css('&:popover-open').styles(
         raw: {
           'display': 'grid',
           'grid-template-columns': '200px minmax(0, 1fr)',
           'align-items': 'start',
           'gap': '20px 24px',
-          'animation': 'panel-in .3s cubic-bezier(.2, .8, .3, 1)',
         },
       ),
-      css('&::backdrop').styles(raw: {'background': 'rgb(0 0 0 / .7)'}),
       css('h3').styles(raw: {'padding-right': '44px', 'font-size': '34px'}),
       css('.facts').styles(raw: {'margin': '12px 0', 'font-size': '17px'}),
       css('.placeholder').styles(raw: {'margin': '0 0 12px'}),
       css('.label').styles(raw: {'margin': '18px 0 4px', 'font-size': '18px'}),
-      css('.close').styles(
-        raw: {
-          'position': 'absolute',
-          'top': '10px',
-          'right': '10px',
-          'display': 'grid',
-          'place-items': 'center',
-          'width': '44px',
-          'height': '44px',
-        },
-      ),
       css.media(narrow, [
         css('&:popover-open').styles(raw: {'grid-template-columns': 'minmax(0, 1fr)'}),
         css('& > .cover').styles(raw: {'width': '140px'}),
@@ -226,9 +193,6 @@ class AlbumView extends StatelessComponent {
     ]),
     css.keyframes('title-in', {
       'from': const Styles(raw: {'font-weight': '100'}),
-    }),
-    css.keyframes('panel-in', {
-      'from': const Styles(raw: {'opacity': '0', 'transform': 'translateY(16px)'}),
     }),
   ];
 }

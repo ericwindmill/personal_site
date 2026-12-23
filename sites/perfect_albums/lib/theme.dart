@@ -7,7 +7,7 @@ const white = '#FFFFFF';
 const gray = '#D9D9D9';
 const dim = '#8F8F8F';
 
-/// The only color outside the covers. It always means "Perfect".
+/// The only color outside the covers and the fire. It always means "Perfect".
 const perfectYellow = '#FFD60A';
 
 /// The page's left and right margin.
@@ -33,7 +33,9 @@ const starPoints = '50,2 67.6,25.7 95.7,35.2 78.5,59.3 78.2,88.8 50,80 21.8,88.8
 @css
 List<StyleRule> get styles => [
   css('*, *::before, *::after').styles(raw: {'box-sizing': 'border-box', 'min-width': '0'}),
-  css('html').styles(raw: {'-webkit-text-size-adjust': '100%', 'color-scheme': 'dark'}),
+  css('html').styles(raw: {'-webkit-text-size-adjust': '100%', 'color-scheme': 'dark', 'scrollbar-width': 'none'}),
+  // For Safari before 18.2.
+  css('html::-webkit-scrollbar').styles(raw: {'display': 'none'}),
   css('body').styles(
     raw: {
       'margin': '0',
@@ -65,6 +67,24 @@ List<StyleRule> get styles => [
     raw: {'outline': '3px solid $white', 'outline-offset': '4px'},
   ),
   css('.gutter').styles(raw: {'padding-left': gutter, 'padding-right': gutter}),
+
+  css('.pill', [
+    css('&').styles(
+      raw: {
+        'justify-self': 'start',
+        'min-height': '44px',
+        'padding': '0 22px',
+        'border-radius': '22px',
+        'background': white,
+        'color': black,
+        'font-weight': '900',
+        'letter-spacing': '-.03em',
+        'white-space': 'nowrap',
+        'transition': 'letter-spacing .25s, padding .25s',
+      },
+    ),
+    css('&:hover').styles(raw: {'letter-spacing': '.01em', 'padding': '0 18px'}),
+  ]),
 
   // Links and buttons that put on weight when touched. The hidden copy holds the
   // heaviest width, so nothing around them moves.

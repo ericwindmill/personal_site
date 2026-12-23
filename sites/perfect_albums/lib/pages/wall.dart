@@ -2,10 +2,12 @@ import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
 import '../components/chrome.dart';
+import '../components/roast.dart';
 import '../components/wall.dart';
 import '../components/wordmark.dart';
 import '../content/album.dart';
 import '../content/site.dart';
+import '../theme.dart';
 
 class WallPage extends StatelessComponent {
   const WallPage(this.albums, {super.key});
@@ -17,17 +19,9 @@ class WallPage extends StatelessComponent {
     return .fragment([
       main_([
         const Wordmark(),
+        p(classes: 'about gutter', [.text(about)]),
+        const Roast(),
         Wall(albums: albums),
-        section(
-          classes: 'about gutter',
-          attributes: {'aria-labelledby': 'about'},
-          [
-            h2(id: 'about', [.text('What is this?')]),
-            div([
-              for (final paragraph in about) p([.text(paragraph)]),
-            ]),
-          ],
-        ),
       ]),
       const SiteFooter(),
     ]);
@@ -35,10 +29,13 @@ class WallPage extends StatelessComponent {
 
   @css
   static List<StyleRule> get styles => [
-    css('.about', [
-      css('&').styles(raw: {'padding-top': 'clamp(88px, 11vw, 160px)'}),
-      css('h2').styles(raw: {'font-size': 'clamp(40px, 6vw, 88px)', 'margin-bottom': '28px'}),
-      css('div').styles(raw: {'display': 'grid', 'gap': '18px', 'max-width': '32em', 'font-size': '23px'}),
-    ]),
+    css('.about').styles(
+      raw: {
+        'max-width': 'calc(38em + 2 * $gutter)',
+        'margin': '0 auto',
+        'padding-top': 'clamp(24px, 3.4vw, 48px)',
+        'font-size': 'clamp(19px, 1.7vw, 23px)',
+      },
+    ),
   ];
 }

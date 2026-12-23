@@ -14,6 +14,39 @@ class Wordmark extends StatefulComponent {
   @override
   State<Wordmark> createState() => _WordmarkState();
 
+  static const _letterCount = 13;
+
+  /// How long the opening takes, in seconds.
+  static const _introTime = 5.2;
+
+  /// The opening: a thin title waits, a swell runs along it and back, then every letter slowly grows.
+  static Map<String, Styles> _intro(int letter) {
+    const sweep = .8;
+    const swell = .3;
+    final along = letter / (_letterCount - 1);
+    final there = .8 + sweep * along;
+    final back = 1.9 + sweep * (1 - along);
+
+    String at(double seconds) => '${(seconds / _introTime * 100).toStringAsFixed(2)}%';
+    Styles shape(int weight, int flare) =>
+        Styles(raw: {'font-weight': '$weight', 'font-variation-settings': "'FLAR' $flare, 'VOLM' $flare"});
+    final thin = shape(100, 0);
+    final swollen = shape(750, 100);
+
+    return {
+      '0%, ${at(there - swell)}': thin,
+      at(there): swollen,
+      // Near the end of the line, the swell comes back before the letter has settled.
+      if (back - there < 2 * swell)
+        at((there + back) / 2): shape(400, 50)
+      else
+        '${at(there + swell)}, ${at(back - swell)}': thin,
+      at(back): swollen,
+      '${at(back + swell)}, ${at(3)}': thin,
+      '100%': shape(900, 0),
+    };
+  }
+
   @css
   static List<StyleRule> get styles => [
     css('.wordmark', [
@@ -35,7 +68,7 @@ class Wordmark extends StatefulComponent {
       css('.letter').styles(
         raw: {
           'transition': 'font-weight .3s ease-out, font-variation-settings .3s ease-out',
-          'animation': 'letter-in .7s cubic-bezier(.2, .8, .3, 1) backwards',
+          'animation': 'letter-0 ${_introTime}s ease-in-out backwards',
         },
       ),
       css.media(narrow, [
@@ -43,9 +76,7 @@ class Wordmark extends StatefulComponent {
         css('.word, .word + .word').styles(raw: {'width': '100%'}),
       ]),
     ]),
-    css.keyframes('letter-in', {
-      'from': const Styles(raw: {'font-weight': '100'}),
-    }),
+    for (var letter = 0; letter < _letterCount; letter++) css.keyframes('letter-$letter', _intro(letter)),
   ];
 }
 
@@ -70,13 +101,13 @@ class _WordmarkState extends State<Wordmark> {
   }
 
   Styles _shape(int letter) {
-    final delay = {'animation-delay': '${letter * 35}ms'};
+    final intro = {'animation-name': 'letter-$letter'};
     final near = _nearness?[letter];
-    if (near == null) return Styles(raw: delay);
+    if (near == null) return Styles(raw: intro);
     final flare = (100 * near).round();
     return Styles(
       raw: {
-        ...delay,
+        ...intro,
         'font-weight': '${(200 + 700 * near).round()}',
         'font-variation-settings': "'FLAR' $flare, 'VOLM' $flare",
       },

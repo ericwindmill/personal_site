@@ -8,7 +8,10 @@ import 'package:jaspr/server.dart';
 import 'package:perfect_albums/components/album_view.dart' as _album_view;
 import 'package:perfect_albums/components/chrome.dart' as _chrome;
 import 'package:perfect_albums/components/cover.dart' as _cover;
+import 'package:perfect_albums/components/panel.dart' as _panel;
+import 'package:perfect_albums/components/pixel_fire.dart' as _pixel_fire;
 import 'package:perfect_albums/components/random_link.dart' as _random_link;
+import 'package:perfect_albums/components/roast.dart' as _roast;
 import 'package:perfect_albums/components/scrubber.dart' as _scrubber;
 import 'package:perfect_albums/components/star.dart' as _star;
 import 'package:perfect_albums/components/tier_venn.dart' as _tier_venn;
@@ -41,6 +44,7 @@ ServerOptions get defaultServerOptions => ServerOptions(
       'random_link',
       params: __random_linkRandomLink,
     ),
+    _roast.Roast: ClientTarget<_roast.Roast>('roast'),
     _wall.Wall: ClientTarget<_wall.Wall>('wall', params: __wallWall),
     _wordmark.Wordmark: ClientTarget<_wordmark.Wordmark>('wordmark'),
   },
@@ -50,6 +54,9 @@ ServerOptions get defaultServerOptions => ServerOptions(
     ..._chrome.SiteFooter.styles,
     ..._chrome.SiteHeader.styles,
     ..._cover.Cover.styles,
+    ..._panel.Panel.styles,
+    ..._pixel_fire.PixelFire.styles,
+    ..._roast.Roast.styles,
     ..._scrubber.Scrubber.styles,
     ..._star.TierName.styles,
     ..._tier_venn.TierVenn.styles,

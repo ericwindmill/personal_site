@@ -8,6 +8,7 @@ import 'package:jaspr/client.dart';
 
 import 'package:perfect_albums/components/random_link.dart'
     deferred as _random_link;
+import 'package:perfect_albums/components/roast.dart' deferred as _roast;
 import 'package:perfect_albums/components/wall.dart' deferred as _wall;
 import 'package:perfect_albums/components/wordmark.dart' deferred as _wordmark;
 import 'package:perfect_albums/content/album.dart' as _album;
@@ -39,6 +40,13 @@ Map<String, ClientLoader> _$clients() => {
     loader: _random_link.loadLibrary,
     libraryId: kDebugMode
         ? 'package:perfect_albums/components/random_link.dart'
+        : null,
+  ),
+  'roast': ClientLoader(
+    (p) => _roast.Roast(),
+    loader: _roast.loadLibrary,
+    libraryId: kDebugMode
+        ? 'package:perfect_albums/components/roast.dart'
         : null,
   ),
   'wall': ClientLoader(

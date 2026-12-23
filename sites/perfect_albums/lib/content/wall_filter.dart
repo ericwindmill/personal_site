@@ -59,6 +59,9 @@ class WallFilter {
 
   static int? parseYear(String text) => RegExp(r'^\d{4}$').hasMatch(text) ? int.parse(text) : null;
 
+  /// How many choices are narrowing it down.
+  int get count => (tier == .ten ? 0 : 1) + genres.length + (from == null && to == null ? 0 : 1);
+
   WallFilter withTier(Tier tier) => _copy(tier: tier);
   WallFilter withSort(WallSort sort) => _copy(sort: sort);
   WallFilter withLayout(WallLayout layout) => _copy(layout: layout);

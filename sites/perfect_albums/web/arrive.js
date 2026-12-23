@@ -15,7 +15,8 @@
 
     const target = document.getElementById('perfect-star')?.getBoundingClientRect();
     const isOnScreen = target && target.bottom > 0 && target.top < innerHeight;
-    const size = target ? Math.max(target.width, target.height) / 0.92 : 200;
+    // On phones the tier filter is tucked away in a drawer, so there is no star to land on.
+    const size = target?.width ? Math.max(target.width, target.height) / 0.92 : 200;
     const x = isOnScreen ? target.left + target.width / 2 : innerWidth / 2;
     const y = isOnScreen ? target.top + target.height / 2 : innerHeight / 2;
     // The star's inner corners are about a quarter of its size from the middle.
