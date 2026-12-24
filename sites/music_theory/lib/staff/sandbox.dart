@@ -279,7 +279,6 @@ class _SandboxState extends State<Sandbox> {
   final _staff = GlobalNodeKey<web.Element>();
 
   Score _score = _start;
-  bool _usesRests = false;
   int _nextId = 100;
 
   StaffLayout? _layout;
@@ -525,7 +524,7 @@ class _SandboxState extends State<Sandbox> {
         value: drag.note.value,
         step: spot.step,
       );
-      final result = landing.apply(drag.original, note, usesRests: _usesRests);
+      final result = landing.apply(drag.original, note);
       drag
         ..landing = landing
         ..result = result.fits ? result : null
@@ -686,11 +685,6 @@ class _SandboxState extends State<Sandbox> {
             () => _score = _score.withMeter(meter),
             isPossible: _score.withMeter(meter).fits,
           ),
-      ]),
-      div(classes: 'choice', [
-        const span([.text('Rests')]),
-        choice('stay put', !_usesRests, () => _usesRests = false),
-        choice('get used up', _usesRests, () => _usesRests = true),
       ]),
       button(
         onClick: () {

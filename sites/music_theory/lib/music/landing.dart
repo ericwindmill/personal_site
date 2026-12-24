@@ -64,15 +64,15 @@ class Landing {
 
   /// The staff after [note] lands. [original] is the staff before it was picked up.
   ///
-  /// Normally moving a note leaves a rest behind, and a push moves everything after it. With [usesRests], a note that
-  /// goes in between others trades places with them, and pushes are soaked up by the rests after it.
-  Score apply(Score original, Note note, {required bool usesRests}) {
+  /// A note that moves in between others trades places with them. One that moves into a rest, or replaces another
+  /// note, leaves a rest behind.
+  Score apply(Score original, Note note) {
     final isMove = original.note(note.id) != null;
     final base = original.remove(note.id);
     return switch (kind) {
-      .replace => base.replace(over!, note, usesRests: usesRests),
-      .insert when isMove && usesRests => original.reorder(note, start),
-      _ => base.insert(note.at(start), usesRests: usesRests),
+      .replace => base.replace(over!, note),
+      .insert when isMove => original.reorder(note, start),
+      _ => base.insert(note.at(start)),
     };
   }
 }

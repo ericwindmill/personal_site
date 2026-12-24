@@ -101,31 +101,25 @@ class Score {
   /// Takes a note out. Nothing else moves, so its time is left empty.
   Score remove(int id) => withNotes(notes.where((note) => note.id != id));
 
-  /// Puts [added] at its start. When it needs more room than is empty there, everything after it moves later by the
-  /// difference.
-  ///
-  /// With [usesRests], notes only move as far as they have to, so the rests after it shrink before the end of the
-  /// music moves.
-  Score insert(Note added, {bool usesRests = false}) {
-    final later = notes.where((note) => note.start >= added.start);
-    final push = later.isEmpty ? 0 : max(0, added.end - later.first.start);
+  /// Puts [added] at its start. When it needs more room than is empty there, the notes after it move later, but only
+  /// as far as they have to. The rests between them get used up before the end of the music moves.
+  Score insert(Note added) {
     final result = [added];
     var free = added.end;
     for (final note in notes) {
-      final start = switch (note.start) {
-        final start when start < added.start => start,
-        final start when usesRests => max(start, free),
-        final start => start + push,
-      };
-      result.add(note.at(start));
-      if (note.start >= added.start) free = start + note.value.ticks;
+      if (note.start < added.start) {
+        result.add(note);
+      } else {
+        final pushed = note.at(max(note.start, free));
+        result.add(pushed);
+        free = pushed.end;
+      }
     }
     return withNotes(result);
   }
 
   /// Puts [added] where the note [id] starts, in its place.
-  Score replace(int id, Note added, {bool usesRests = false}) =>
-      remove(id).insert(added.at(note(id)!.start), usesRests: usesRests);
+  Score replace(int id, Note added) => remove(id).insert(added.at(note(id)!.start));
 
   /// Moves [moved] to the gap at [gap], and the notes it passes slide over to fill the space it left. Everything
   /// outside of that stretch stays put.

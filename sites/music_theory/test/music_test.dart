@@ -27,7 +27,7 @@ void main() {
   });
 
   group('editing', () {
-    test('an insert pushes everything after it later', () {
+    test('an insert pushes the notes after it later', () {
       expect(starts(line([q, q, q]).insert(added(.half, 2))), {0: 0, 99: 2, 1: 6, 2: 8});
     });
 
@@ -47,11 +47,10 @@ void main() {
       expect(starts(line([q, q, q]).replace(1, added(.half))), {0: 0, 99: 2, 2: 6});
     });
 
-    test('rests can soak up a push', () {
+    test('rests get used up by a push', () {
       final score = line([q, null, q, q, null, q]);
-      expect(starts(score.insert(added(.half, 4), usesRests: true)), {0: 0, 99: 4, 2: 8, 3: 10, 5: 12});
-      expect(starts(score.insert(added(q, 4), usesRests: true)), {0: 0, 99: 4, 2: 6, 3: 8, 5: 10});
-      expect(starts(score.insert(added(q, 4))), {0: 0, 99: 4, 2: 6, 3: 8, 5: 12});
+      expect(starts(score.insert(added(.half, 4))), {0: 0, 99: 4, 2: 8, 3: 10, 5: 12});
+      expect(starts(score.insert(added(q, 4))), {0: 0, 99: 4, 2: 6, 3: 8, 5: 10});
     });
 
     test('going past the last bar is noticed', () {
@@ -66,6 +65,14 @@ void main() {
       expect(starts(score.reorder(score.notes[3], 2)), {0: 0, 3: 2, 1: 4, 2: 6});
       expect(starts(score.reorder(score.notes[1], 4)), starts(score));
     });
+  });
+
+  test('a moved note trades places with notes, and leaves a rest when it goes into one', () {
+    final score = line([q, q, q, null, null]);
+    Map<int, int> drop(double at) =>
+        starts(Landing.find(score.remove(0), at: at, value: q, home: 0).apply(score, score.notes[0]));
+    expect(drop(3), {1: 0, 0: 2, 2: 4});
+    expect(drop(8), {1: 2, 2: 4, 0: 8});
   });
 
   group('engraving', () {
@@ -121,45 +128,43 @@ void main() {
   test('no series of drops breaks a bar', () {
     final random = Random(7);
     for (final meter in Meter.values) {
-      for (final usesRests in [true, false]) {
-        var score = Score(meter: meter);
-        for (var id = 0; id < 3000; id++) {
-          final moved = score.notes.isNotEmpty && random.nextBool()
-              ? score.notes[random.nextInt(score.notes.length)]
-              : null;
-          final value = moved?.value ?? NoteValue.values[random.nextInt(NoteValue.values.length)];
-          final note = Note(id: moved?.id ?? id, start: 0, value: value, step: random.nextInt(17) - 4);
-          final base = score.remove(note.id);
-          final at = random.nextDouble() * score.capacity;
-          var landing = Landing.find(base, at: at, value: value, home: moved?.start);
-          if (random.nextInt(3) == 0) {
-            landing = Landing.find(base, at: at, value: value, home: moved?.start, replacing: landing.over);
-          }
-          final next = landing.apply(score, note, usesRests: usesRests);
-
-          for (var i = 1; i < next.notes.length; i++) {
-            expect(next.notes[i].start, greaterThanOrEqualTo(next.notes[i - 1].end), reason: '$next');
-          }
-          final replaced = landing.kind == .replace ? 1 : 0;
-          expect(next.notes.length, base.notes.length + 1 - replaced);
-          if (!next.fits) {
-            if (random.nextBool()) score = base;
-            continue;
-          }
-          score = next;
-
-          // Every bar adds up, and nothing crosses a bar line.
-          final engraving = Engraving(score);
-          final perBar = List.filled(score.bars, 0);
-          for (final (start, ticks) in [
-            for (final piece in engraving.pieces) (piece.start, piece.value.ticks),
-            for (final rest in engraving.rests) (rest.start, rest.isWholeBar ? meter.ticks : rest.value.ticks),
-          ]) {
-            expect(start ~/ meter.ticks, (start + ticks - 1) ~/ meter.ticks);
-            perBar[start ~/ meter.ticks] += ticks;
-          }
-          expect(perBar, everyElement(meter.ticks));
+      var score = Score(meter: meter);
+      for (var id = 0; id < 3000; id++) {
+        final moved = score.notes.isNotEmpty && random.nextBool()
+            ? score.notes[random.nextInt(score.notes.length)]
+            : null;
+        final value = moved?.value ?? NoteValue.values[random.nextInt(NoteValue.values.length)];
+        final note = Note(id: moved?.id ?? id, start: 0, value: value, step: random.nextInt(17) - 4);
+        final base = score.remove(note.id);
+        final at = random.nextDouble() * score.capacity;
+        var landing = Landing.find(base, at: at, value: value, home: moved?.start);
+        if (random.nextInt(3) == 0) {
+          landing = Landing.find(base, at: at, value: value, home: moved?.start, replacing: landing.over);
         }
+        final next = landing.apply(score, note);
+
+        for (var i = 1; i < next.notes.length; i++) {
+          expect(next.notes[i].start, greaterThanOrEqualTo(next.notes[i - 1].end), reason: '$next');
+        }
+        final replaced = landing.kind == .replace ? 1 : 0;
+        expect(next.notes.length, base.notes.length + 1 - replaced);
+        if (!next.fits) {
+          if (random.nextBool()) score = base;
+          continue;
+        }
+        score = next;
+
+        // Every bar adds up, and nothing crosses a bar line.
+        final engraving = Engraving(score);
+        final perBar = List.filled(score.bars, 0);
+        for (final (start, ticks) in [
+          for (final piece in engraving.pieces) (piece.start, piece.value.ticks),
+          for (final rest in engraving.rests) (rest.start, rest.isWholeBar ? meter.ticks : rest.value.ticks),
+        ]) {
+          expect(start ~/ meter.ticks, (start + ticks - 1) ~/ meter.ticks);
+          perBar[start ~/ meter.ticks] += ticks;
+        }
+        expect(perBar, everyElement(meter.ticks));
       }
     }
   });
