@@ -1,0 +1,447 @@
+import 'dart:math';
+
+import 'package:flutter/painting.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
+
+import '../music/engraving.dart';
+import '../music/landing.dart';
+import '../music/score.dart';
+import 'layout.dart';
+
+/// Where a [Piece] is on screen right now, on its way to where it belongs.
+class Sprite {
+  Sprite(this.at, this.tip);
+
+  /// The middle of the note head.
+  Offset at;
+
+  /// Where the stem ends, from the head. Up is negative.
+  double tip;
+
+  Offset toAt = Offset.zero;
+  double toTip = 0;
+  Offset _speed = Offset.zero;
+  double _tipSpeed = 0;
+
+  void jump() {
+    at = toAt;
+    tip = toTip;
+    _speed = Offset.zero;
+    _tipSpeed = 0;
+  }
+
+  /// Springs towards the target. Returns whether it is still moving.
+  bool step(double seconds) {
+    const stiffness = 620.0;
+    const damping = 42.0;
+    // In small steps, so a slow frame can't make the spring fly off.
+    for (var left = seconds; left > 0; left -= .004) {
+      final dt = min(left, .004);
+      _speed += ((toAt - at) * stiffness - _speed * damping) * dt;
+      _tipSpeed += ((toTip - tip) * stiffness - _tipSpeed * damping) * dt;
+      at += _speed * dt;
+      tip += _tipSpeed * dt;
+    }
+    final isMoving = (toAt - at).distance > .1 || (toTip - tip).abs() > .1 || _speed.distance > 4;
+    if (!isMoving) jump();
+    return isMoving;
+  }
+}
+
+/// A note in the hand.
+class Drag {
+  Drag._({
+    required this.original,
+    required this.note,
+    required this.isNew,
+    required this.at,
+    required this.grab,
+    required this.pieceOffset,
+  }) : base = original.remove(note.id),
+       _start = at - grab;
+
+  /// The staff when the note was picked up, and that staff without it.
+  final Score original;
+  final Score base;
+  final bool isNew;
+  Note note;
+
+  /// The middle of the held note's head, and how far that is from the pointer.
+  Offset at;
+  final Offset grab;
+  final Offset _start;
+
+  /// How far into the note the grabbed symbol was, when it was tied. Forgotten once the note leaves its place.
+  int pieceOffset;
+
+  /// False until the pointer has gone far enough to be sure this isn't a tap.
+  bool hasMoved = false;
+
+  /// Null while the note is off the staff.
+  Landing? landing;
+
+  /// The staff if the note was dropped now. Null when the drop would be refused.
+  Score? result;
+  Set<int> overflowing = const {};
+
+  /// Seconds the note has been held still over another. Null when it isn't over one, or already replaces it.
+  double? held;
+  Offset _holdAt = Offset.zero;
+  int? _replacing;
+
+  bool get isRefused => landing != null && result == null;
+}
+
+/// The music on the staff, what is in the hand, and where everything is on its way to.
+///
+/// Listeners hear about changes to the music and the drag. [frames] also ticks for every frame that something moves,
+/// and is what the painters follow.
+class StaffController extends ChangeNotifier {
+  StaffController(TickerProvider vsync) {
+    _ticker = vsync.createTicker(_tick);
+  }
+
+  /// How long to hold a note over another to replace it, in seconds.
+  static const holdTime = .5;
+
+  /// How far a held note can wobble and still count as held still.
+  static const _holdSlack = 7.0;
+
+  static const _fadeTime = .2;
+
+  static final start = Score(
+    meter: .fourFour,
+    notes: [
+      for (final (id, (start, value, step)) in const <(int, NoteValue, int)>[
+        (0, .quarter, -2),
+        (2, .quarter, 0),
+        (4, .half, 2),
+        (8, .eighth, 3),
+        (9, .eighth, 2),
+        (10, .quarter, 0),
+        (14, .half, 5),
+      ].indexed)
+        Note(id: id, start: start, value: value, step: step),
+    ],
+  );
+
+  final frames = _Frames();
+  late final Ticker _ticker;
+  Duration _lastTick = .zero;
+
+  /// Skips the springs for people who ask for less motion.
+  bool prefersStill = false;
+
+  Score get score => _score;
+  Score _score = start;
+
+  Drag? get drag => _drag;
+  Drag? _drag;
+  int _nextId = 100;
+
+  StaffLayout get layout => _layout!;
+  StaffLayout? _layout;
+  double _width = 0;
+
+  Engraving get engraving => _engraving;
+  late Engraving _engraving;
+
+  Sprite sprite(Piece piece) => _sprites[piece.key]!;
+  final Map<String, Sprite> _sprites = {};
+
+  /// The last note that was let go off the staff, while it fades, and how far along that is.
+  ({NoteValue value, Offset at, double progress})? gone;
+
+  /// How visible each rest is, from 0 to 1. New ones fade in.
+  double restFade(Rest rest) => _rests[_restKey(rest)] ?? 1;
+  final Map<(int, NoteValue, bool), double> _rests = {};
+
+  (int, NoteValue, bool) _restKey(Rest rest) => (rest.start, rest.value, rest.isWholeBar);
+
+  /// How visible the beats in each bar are. They only show during a drag.
+  double countsFade = 0;
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    frames.dispose();
+    super.dispose();
+  }
+
+  /// The staff to draw: a preview of the drop while there is something in the hand.
+  Score get shown => switch (_drag) {
+    Drag(hasMoved: true, :final landing, :final result, :final base, :final original) =>
+      landing == null ? base : result ?? original,
+    _ => _score,
+  };
+
+  bool isHeld(int id) => _drag != null && _drag!.hasMoved && _drag!.note.id == id;
+
+  bool canUse(Meter meter) => _score.withMeter(meter).fits;
+
+  void setMeter(Meter meter) => _reset(_score.withMeter(meter));
+
+  void startOver() => _reset(start);
+
+  void _reset(Score score) {
+    _score = score;
+    _drag = null;
+    _relayout();
+    notifyListeners();
+  }
+
+  /// Fits the staff to a width. Safe to call while building.
+  void resize(double width) {
+    if (width == _width) return;
+    _width = width;
+    _relayout();
+  }
+
+  void _relayout() {
+    _layout = StaffLayout.fit(_width, meter: _score.meter, bars: _score.bars);
+    _place();
+    for (final sprite in _sprites.values) {
+      sprite.jump();
+    }
+  }
+
+  /// Tells every symbol where it belongs. The ticker moves them there.
+  void _place() {
+    final engraving = _engraving = Engraving(shown);
+    final s = layout.space;
+
+    final tips = <String, double>{};
+    for (final (first, second) in engraving.beams) {
+      final (a, b) = (first.note.step, second.note.step);
+      // The note furthest from the middle line decides which way both stems go.
+      final sign = (a + b) / 2 < 4 ? -1 : 1;
+      final row = layout.rowOf(first.start);
+      final (yA, yB) = (layout.y(a, row), layout.y(b, row));
+      var (tipA, tipB) = (yA + sign * 3.3 * s, yB + sign * 3.3 * s);
+      // Beams only lean a little. The shorter stem grows to make up for it.
+      final lean = .6 * s;
+      if ((tipA - tipB).abs() > lean) {
+        if ((tipA - tipB) * sign > 0) {
+          tipB = tipA - sign * lean;
+        } else {
+          tipA = tipB - sign * lean;
+        }
+      }
+      tips[first.key] = tipA - yA;
+      tips[second.key] = tipB - yB;
+    }
+
+    final stale = {..._sprites.keys};
+    for (final piece in engraving.pieces) {
+      stale.remove(piece.key);
+      final at = Offset(layout.x(piece.start), layout.y(piece.note.step, layout.rowOf(piece.start)));
+      final tip = tips[piece.key] ?? stemTip(piece.note.step, s);
+      final isNew = !_sprites.containsKey(piece.key);
+      // A note that splits at a bar line grows its second half out of the first.
+      final parent = piece.index == 0 ? null : _sprites['${piece.note.id}/${piece.index - 1}'];
+      final sprite = _sprites[piece.key] ??= Sprite(parent?.at ?? at, parent?.tip ?? tip);
+      sprite
+        ..toAt = at
+        ..toTip = tip;
+      // The ghost shows the exact landing, so it never lags behind the hand.
+      if (isHeld(piece.note.id) || (isNew && parent == null) || prefersStill) sprite.jump();
+    }
+    stale.forEach(_sprites.remove);
+
+    final rests = {for (final rest in engraving.rests) _restKey(rest)};
+    _rests.removeWhere((key, _) => !rests.contains(key));
+    for (final key in rests) {
+      _rests.putIfAbsent(key, () => prefersStill ? 1 : 0);
+    }
+    _wake();
+  }
+
+  void _wake() {
+    frames.tick();
+    if (_ticker.isActive) return;
+    _lastTick = .zero;
+    _ticker.start();
+  }
+
+  void _tick(Duration elapsed) {
+    final seconds = (elapsed - _lastTick).inMicroseconds / Duration.microsecondsPerSecond;
+    _lastTick = elapsed;
+    var isMoving = false;
+
+    for (final sprite in _sprites.values) {
+      if (sprite.step(min(seconds, .05))) isMoving = true;
+    }
+    for (final MapEntry(:key, :value) in _rests.entries) {
+      if (value >= 1) continue;
+      _rests[key] = min(1, value + seconds / _fadeTime);
+      isMoving = true;
+    }
+    if (gone case final fading?) {
+      final progress = fading.progress + seconds / _fadeTime;
+      gone = progress >= 1 ? null : (value: fading.value, at: fading.at, progress: progress);
+      isMoving = true;
+    }
+    final countsTo = _drag?.hasMoved ?? false ? 1.0 : 0.0;
+    if (countsFade != countsTo) {
+      final change = seconds / _fadeTime;
+      countsFade = countsFade < countsTo ? min(1, countsFade + change) : max(0, countsFade - change);
+      isMoving = true;
+    }
+    if (_drag case final drag? when drag.held != null) {
+      isMoving = true;
+      drag.held = drag.held! + seconds;
+      if (drag.held! >= holdTime) {
+        drag
+          .._replacing = drag.landing?.over
+          ..held = null;
+        _aim(drag);
+      }
+    }
+
+    if (!isMoving) _ticker.stop();
+    frames.tick();
+  }
+
+  // Dragging. Every point is measured from the top left of the staff.
+
+  /// The symbol that pressing at [point] would take hold of.
+  Piece? pieceAt(Offset point) {
+    final reach = Size(max(layout.slot, 3 * layout.space), 6 * layout.space);
+    Piece? nearest;
+    // The areas overlap when notes are close together, so go by the nearest head.
+    for (final piece in _engraving.pieces) {
+      final from = sprite(piece).at - point;
+      if (from.dx.abs() > reach.width / 2 || from.dy.abs() > reach.height / 2) continue;
+      if (nearest == null || from.distance < (sprite(nearest).at - point).distance) nearest = piece;
+    }
+    return nearest;
+  }
+
+  /// Takes hold of a note on the staff. Returns whether there was one, and a free hand.
+  bool pickUp(Offset point) {
+    if (_drag != null) return false;
+    final piece = pieceAt(point);
+    if (piece == null) return false;
+    final at = sprite(piece).at;
+    _drag = Drag._(
+      original: _score,
+      note: piece.note,
+      isNew: false,
+      at: at,
+      grab: at - point,
+      pieceOffset: piece.start - piece.note.start,
+    );
+    return true;
+  }
+
+  /// Takes hold of a new note.
+  bool pickNew(NoteValue value, Offset point, {required bool isTouch}) {
+    if (_drag != null) return false;
+    // Held above a finger, so it can be seen.
+    final grab = isTouch ? const Offset(0, -46) : Offset.zero;
+    _drag = Drag._(
+      original: _score,
+      note: Note(id: _nextId++, start: 0, value: value, step: 0),
+      isNew: true,
+      at: point + grab,
+      grab: grab,
+      pieceOffset: 0,
+    );
+    return true;
+  }
+
+  void moveTo(Offset point) {
+    final drag = _drag;
+    if (drag == null) return;
+    drag.at = point + drag.grab;
+    if (!drag.hasMoved) {
+      if ((point - drag._start).distance < 4) return;
+      drag.hasMoved = true;
+      gone = null;
+    }
+    _aim(drag);
+  }
+
+  /// Works out what dropping here would do.
+  void _aim(Drag drag) {
+    final spot = layout.locate(drag.at.dx, drag.at.dy);
+    final home = drag.isNew ? null : drag.note.start;
+    if (spot == null) {
+      drag
+        ..landing = null
+        ..result = null
+        ..overflowing = const {};
+    } else {
+      if (home != null && (spot.at - drag.pieceOffset - home).abs() > .75) drag.pieceOffset = 0;
+      final landing = Landing.find(
+        drag.base,
+        at: spot.at - drag.pieceOffset,
+        value: drag.note.value,
+        home: home,
+        replacing: drag._replacing,
+      );
+      final note = drag.note = Note(
+        id: drag.note.id,
+        start: drag.note.start,
+        value: drag.note.value,
+        step: spot.step,
+      );
+      final result = landing.apply(drag.original, note);
+      drag
+        ..landing = landing
+        ..result = result.fits ? result : null
+        ..overflowing = result.overflowing;
+    }
+    _watchHold(drag);
+    _place();
+    notifyListeners();
+  }
+
+  /// Holding still over a note turns an insert into a replace.
+  void _watchHold(Drag drag) {
+    final over = drag.landing?.over;
+    if (over == null) {
+      drag
+        ..held = null
+        .._replacing = null;
+      return;
+    }
+    if (drag._replacing == over) return;
+    drag._replacing = null;
+    if (drag.held != null && (drag.at - drag._holdAt).distance <= _holdSlack) return;
+    drag
+      .._holdAt = drag.at
+      ..held = 0;
+  }
+
+  void drop() {
+    if (_drag?.hasMoved ?? false) _score = shown;
+    _letGo();
+  }
+
+  /// Puts everything back.
+  void cancel() => _letGo();
+
+  void _letGo() {
+    final drag = _drag;
+    _drag = null;
+    if (drag == null || !drag.hasMoved) return;
+    if (_score.note(drag.note.id) == null) gone = (value: drag.note.value, at: drag.at, progress: 0);
+    _place();
+    // It springs from the hand to its place.
+    if (!prefersStill) _sprites['${drag.note.id}/0']?.at = drag.at;
+    notifyListeners();
+  }
+}
+
+class _Frames extends ChangeNotifier {
+  void tick() => notifyListeners();
+}
+
+/// Where the stem of a note on its own ends, from its head. Up is negative.
+double stemTip(int step, double space) {
+  // Notes far off the staff have stems that reach its middle line.
+  final length = max(3.5, (step - 4).abs() / 2) * space;
+  return step < 4 ? -length : length;
+}
