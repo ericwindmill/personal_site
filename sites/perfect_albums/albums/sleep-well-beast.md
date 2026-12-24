@@ -6,3 +6,5 @@ tier: 10/10
 genres: [Rock]
 placeholder: true # The tier and genres are stand-ins. Delete this line once they are real.
 ---
+
+Unpopular opinion: This is The Nationals best album. And they have like 5 or 6 GREAT albums.

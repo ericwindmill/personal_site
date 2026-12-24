@@ -7,6 +7,10 @@ genres: [Hip Hop]
 placeholder: true # The tier, genres and words are stand-ins. Delete this line once they are real.
 ---
 
-[The write-up goes here. A featured album gets anywhere from a few sentences to a few paragraphs, in Markdown.]
+Kendrick Lamar is probably my favorite songwriter, and certainly my favorite living one. 
+I could've put nearly any Kendrick album here, and I thought about putting all his LPs on 
+the list. He's the most consistent artist I know of. He's released ~10 albums, depending
+what you count as a "Kendrick Lamar" "album", and literally all of them are among 
+my favorite albums of all time.
 
-[This second paragraph is here to show how a longer one sits on the page.]
+And TBAP is his opus.

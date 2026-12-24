@@ -4,5 +4,7 @@ artists: [brand-new]
 year: 2006
 tier: 10/10
 genres: [Rock]
-placeholder: true # The tier and genres are stand-ins. Delete this line once they are real.
 ---
+
+The whole album 'trope' is the rise and fall of intensity. Soft parts followed by extremely loud parts. And 
+it just works.

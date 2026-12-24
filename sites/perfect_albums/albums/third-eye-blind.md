@@ -4,5 +4,7 @@ artists: [third-eye-blind]
 year: 1997
 tier: 10/10
 genres: [Rock]
-placeholder: true # The tier and genres are stand-ins. Delete this line once they are real.
 ---
+
+Its kind of astonishing how many well known pop-rock songs
+are on this one album. And they're all great. 
