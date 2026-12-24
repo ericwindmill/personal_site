@@ -28,6 +28,7 @@ class Album {
     required this.links,
     required this.html,
     required this.isPlaceholder,
+    this.isHidden = false,
     this.found,
     this.cover,
   });
@@ -50,11 +51,16 @@ class Album {
       final YamlList values => [for (final value in values) '$value'],
       _ => throw FormatException('$file: "$name" needs to be a list, like [one, two]'),
     };
+    bool flag(String name) => switch (front[name]) {
+      null => false,
+      final bool value => value,
+      final value => throw FormatException('$file: "$name" is "$value". Use true or false'),
+    };
+    // Capitals don't matter.
     T oneOf<T>(String name, String text, Map<String, T> options) =>
-        options[text] ?? (throw FormatException('$file: "$text" is not a $name. Use ${options.keys.join(', ')}'));
+        options.map((label, option) => MapEntry(label.toLowerCase(), option))[text.toLowerCase()] ??
+        (throw FormatException('$file: "$text" is not a $name. Use ${options.keys.join(', ')}'));
 
-    final writeUp = match!.group(2)!.trim();
-    if (writeUp.isEmpty) throw FormatException('$file needs a write-up under the front matter');
     final artistIds = list('artists');
     if (artistIds.isEmpty) throw FormatException('$file is missing "artists"');
     final links = front['links'];
@@ -71,8 +77,9 @@ class Album {
       ],
       tracks: list('tracks'),
       links: {for (final entry in (links ?? const {}).entries) '${entry.key}': '${entry.value}'},
-      html: markdownToHtml(writeUp, extensionSet: ExtensionSet.gitHubWeb),
-      isPlaceholder: front['placeholder'] == true,
+      html: markdownToHtml(match!.group(2)!.trim(), extensionSet: ExtensionSet.gitHubWeb).trim(),
+      isPlaceholder: flag('placeholder'),
+      isHidden: flag('hidden'),
       found: optional('found'),
       cover: cover,
     );
@@ -88,10 +95,15 @@ class Album {
 
   /// Where to listen, by name.
   final Map<String, String> links;
+
+  /// The write-up, which can be empty.
   final String html;
 
   /// Whether the tier, genres and words are stand-ins until Eric writes the real ones.
   final bool isPlaceholder;
+
+  /// Whether to leave it off the site, for when an opinion changes.
+  final bool isHidden;
 
   /// When Eric found it: a year, or something like "college".
   final String? found;
@@ -149,10 +161,11 @@ class Catalog {
   final Map<String, Album> _albums;
   final Map<String, Artist> _artists;
 
-  /// The albums on the wall. An album can be featured for one artist and a side pick for another.
+  /// The albums on the wall. A hidden one takes its artist's other picks with it, since they're shown on its page.
+  /// An album can be featured for one artist and a side pick for another.
   late final List<Album> featured = [
     for (final album in _albums.values)
-      if (isFeatured(album)) album,
+      if (isFeatured(album) && !album.isHidden) album,
   ]..sort((a, b) => a.year.compareTo(b.year));
 
   bool isFeatured(Album album) => album.artistIds.any((id) => _artists[id]!.featured == album.slug);
@@ -168,7 +181,7 @@ class Catalog {
 
   List<Album> _othersBy(Artist artist) => [
     for (final album in _albums.values)
-      if (album.artistIds.contains(artist.id) && album.slug != artist.featured) album,
+      if (album.artistIds.contains(artist.id) && album.slug != artist.featured && !album.isHidden) album,
   ]..sort((a, b) => a.year.compareTo(b.year));
 
   /// [album] with everything needed to show it. Other picks don't list picks of their own.

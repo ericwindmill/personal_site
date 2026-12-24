@@ -17,12 +17,17 @@ tracks: ["Track", "Track"]     # optional, one to three
 found: "college"               # optional, when you found it
 links:                         # optional
   Spotify: https://…
+hidden: true                   # optional, takes the album off the site
 ---
 
 The write-up, in Markdown. A few sentences to a few paragraphs, or one to two sentences if it isn't featured.
+It can stay blank until you get to it.
 ```
 
 A mistake, such as a tier that doesn't exist, stops the build with a message naming the file. Fields the site doesn't
 know, such as credits, are ignored.
+
+`hidden: true` keeps an album in this folder but off the site. Hiding an artist's featured album hides their others too,
+since those are shown on its page. To keep them, name a different featured album in `artists.yaml`.
 
 `placeholder: true` marks an entry whose tier, genres and words are stand-ins. Delete the line once they're real.

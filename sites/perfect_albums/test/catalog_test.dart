@@ -28,7 +28,32 @@ void main() {
     expect(() => Album.parse('x', _album(tier: 'Good')), fails('albums/x.md: "Good" is not a tier. Use 10/10'));
     expect(() => Album.parse('x', _album(genres: 'Polka')), fails('"Polka" is not a genre'));
     expect(() => Album.parse('x', _album().replaceFirst('year: 1982\n', '')), fails('missing "year"'));
-    expect(() => Album.parse('x', _album().replaceFirst('It is *good*.', '')), fails('write-up'));
+    expect(() => Album.parse('x', _album().replaceFirst('year:', 'hidden: yep\nyear:')), fails('Use true or false'));
+  });
+
+  test('capitals and a missing write-up are fine', () {
+    final album = Album.parse('x', _album(tier: 'perfect', genres: 'rock').replaceFirst('It is *good*.', ''));
+    expect(album.tier, Tier.perfect);
+    expect(album.genres, [Genre.rock]);
+    expect(album.html, isEmpty);
+  });
+
+  test('hidden albums show up nowhere', () {
+    Album hidden(String slug, String artist) =>
+        Album.parse(slug, _album(artists: artist).replaceFirst('year:', 'hidden: true\nyear:'));
+    final catalog = Catalog(
+      artists: const [
+        Artist(id: 'a', name: 'A', featured: 'best'),
+        Artist(id: 'b', name: 'B', featured: 'gone'),
+      ],
+      albums: [
+        _named('best', ['a']),
+        hidden('other', 'a'),
+        hidden('gone', 'b'),
+      ],
+    );
+    expect([for (final album in catalog.featured) album.slug], ['best']);
+    expect(catalog.otherPicks(catalog.featured.single), isEmpty);
   });
 
   test('a collaboration can be featured for one artist and a side pick for another', () {

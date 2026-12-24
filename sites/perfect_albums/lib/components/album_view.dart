@@ -39,7 +39,7 @@ class AlbumView extends StatelessComponent {
         _facts(album),
         if (album.isPlaceholder)
           p(classes: 'placeholder', [.text('Placeholder: the tier, genres and words here aren’t real yet')]),
-        div(classes: 'write-up', [RawText(album.html)]),
+        if (album.html.isNotEmpty) div(classes: 'write-up', [RawText(album.html)]),
         if (album.tracks.isNotEmpty) _tracks(album, 'Standout tracks'),
         if (album.links.isNotEmpty)
           div(classes: 'listen', [
@@ -78,7 +78,7 @@ class AlbumView extends StatelessComponent {
             h3([.text(other.title)]),
             _facts(other),
             if (other.isPlaceholder) p(classes: 'placeholder', [.text('Placeholder')]),
-            div(classes: 'write-up', [RawText(other.html)]),
+            if (other.html.isNotEmpty) div(classes: 'write-up', [RawText(other.html)]),
             if (other.tracks.isNotEmpty) _tracks(other, 'Favorite tracks'),
             // Featured for someone else, so it has a page of its own.
             if (other.isFeatured) a(href: other.path, [.text('Read more')]),
