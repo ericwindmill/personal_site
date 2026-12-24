@@ -185,12 +185,12 @@ class Wall extends StatefulComponent {
       css('.open-filters').styles(raw: {'display': 'none'}),
       css.media(narrow, [
         css('&').styles(raw: {'grid-template-columns': 'auto minmax(0, 1fr) auto', 'column-gap': '14px'}),
-        css('.open-filters').styles(raw: {'display': 'block', 'grid-column': '1 / 3', 'font-size': '17px'}),
+        css('.open-filters').styles(raw: {'display': 'block', 'order': '-3', 'font-size': '17px'}),
         // The sorts and the switch land in different rows.
         css('.arrange').styles(raw: {'display': 'contents'}),
-        css('.layout-switch').styles(raw: {'order': '-1', 'justify-self': 'end'}),
-        css('.open-filters').styles(raw: {'order': '-2'}),
-        css('.sorts').styles(raw: {'grid-column': '2 / 4', 'justify-self': 'end', 'gap': '16px'}),
+        css('.tally').styles(raw: {'order': '-2'}),
+        css('.layout-switch').styles(raw: {'order': '-1'}),
+        css('.sorts').styles(raw: {'grid-column': '1 / -1', 'gap': '24px'}),
       ]),
     ]),
     css('.sorts', [
@@ -454,7 +454,7 @@ class _WallState extends State<Wall> with ViewTransitionMixin {
         div(
           classes: 'sorts',
           attributes: {'role': 'group', 'aria-label': 'Sort'},
-          [_sort(.oldest, 'by year'), _sort(.title, 'A to Z')],
+          [for (final field in SortField.values) _sort(field)],
         ),
         button(
           type: .button,
@@ -475,21 +475,22 @@ class _WallState extends State<Wall> with ViewTransitionMixin {
   }
 
   /// Picks this way of sorting, or turns it around if it's already picked.
-  Component _sort(WallSort sort, String label) {
+  Component _sort(SortField field) {
     final current = _filter.sort;
-    final isOn = current.isByTitle == sort.isByTitle;
+    final isOn = current.field == field;
+    final next = isOn ? current.reversed : WallSort.by(field);
     return button(
       type: .button,
       classes: !isOn ? null : (current.isReversed ? 'descending' : 'ascending'),
       attributes: {
         'aria-pressed': '$isOn',
-        'aria-label': isOn ? '$label: ${current.label}' : label,
-        'title': isOn ? current.label : sort.label,
+        'aria-label': isOn ? '${field.label}: ${current.label}' : field.label,
+        'title': isOn ? current.label : next.label,
       },
-      onClick: () => _show(_filter.withSort(isOn ? current.reversed : sort)),
+      onClick: () => _show(_filter.withSort(next)),
       [
         Icons.upDown,
-        span([.text(isOn && current.isByTitle ? current.label : label)]),
+        span([.text(isOn && field == .title ? current.label : field.label)]),
       ],
     );
   }

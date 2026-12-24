@@ -16,7 +16,7 @@ class Scrubber extends StatefulComponent {
   /// What the list shows, in order. Each one's element has its slug as the id.
   final List<AlbumEntry> albums;
 
-  /// The years or letters to mark along the strip.
+  /// The years, letters or tiers to mark along the strip.
   final List<WallSection> sections;
 
   @override
@@ -91,7 +91,7 @@ class Scrubber extends StatefulComponent {
             'transition': 'opacity .15s, transform .15s',
           },
         ),
-        css('.heavy').styles(raw: {'font-size': '44px', 'line-height': '.9'}),
+        css('.heavy').styles(raw: {'font-size': 'min(44px, 9vw)', 'line-height': '.9'}),
       ]),
       css('&.held .bubble').styles(raw: {'opacity': '1', 'transform': 'translate(0, -50%)'}),
       css.media(touch, [
@@ -170,7 +170,7 @@ class _ScrubberState extends State<Scrubber> {
 
   void _letGo(web.Event _) => setState(() => _isHeld = false);
 
-  /// Arrows go album by album, and Page Up and Page Down go year by year or letter by letter.
+  /// Arrows go album by album, and Page Up and Page Down go section by section.
   void _press(web.Event event) {
     final section = _section(_current);
     final target = switch ((event as web.KeyboardEvent).key) {
@@ -233,7 +233,7 @@ class _ScrubberState extends State<Scrubber> {
               key: ValueKey(mark.start),
               classes: 'mark${mark == section ? ' on' : ''}',
               styles: Styles(raw: {'top': _top((lastSpelledOut = mark.start.toDouble()).toInt())}),
-              [.text(mark.label)],
+              [.text(mark.mark)],
             )
           else
             span(

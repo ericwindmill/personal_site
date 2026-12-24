@@ -1,30 +1,40 @@
 import 'album.dart';
 
-enum WallSort {
-  oldest('Oldest first'),
-  newest('Newest first'),
+enum SortField {
+  year('by year'),
   title('A to Z'),
-  titleReversed('Z to A');
+  tier('by tier');
 
-  const WallSort(this.label);
+  const SortField(this.label);
 
   final String label;
+}
 
-  bool get isByTitle => this == title || this == titleReversed;
-  bool get isReversed => this == newest || this == titleReversed;
+enum WallSort {
+  oldest(.year, 'Oldest first'),
+  newest(.year, 'Newest first', isReversed: true),
+  title(.title, 'A to Z'),
+  titleReversed(.title, 'Z to A', isReversed: true),
+  tier(.tier, 'Perfect first'),
+  tierReversed(.tier, 'Perfect last', isReversed: true);
 
-  WallSort get reversed => switch (this) {
-    oldest => newest,
-    newest => oldest,
-    title => titleReversed,
-    titleReversed => title,
-  };
+  const WallSort(this.field, this.label, {this.isReversed = false});
+
+  /// The way a field is sorted until it's turned around.
+  factory WallSort.by(SortField field) => values.firstWhere((sort) => sort.field == field && !sort.isReversed);
+
+  final SortField field;
+  final String label;
+  final bool isReversed;
+
+  WallSort get reversed => values.firstWhere((sort) => sort.field == field && sort.isReversed != isReversed);
 }
 
 enum WallLayout { grid, list }
 
-/// A run of albums in the list that share a year or a first letter.
-typedef WallSection = ({String label, int start, int count});
+/// A run of albums in the list that share a year, a first letter or a tier.
+/// The mark is a label short enough for the strip beside the list.
+typedef WallSection = ({String label, String mark, int start, int count});
 
 /// Which albums the wall shows, in what order, and how they're laid out. Kept in the page's address so a view can be shared.
 class WallFilter {
@@ -94,6 +104,9 @@ class WallFilter {
       .newest => (a, b) => byYear(b, a),
       .title => byTitle,
       .titleReversed => (a, b) => byTitle(b, a),
+      // Oldest first inside each tier, whichever way the tiers go.
+      .tier => (a, b) => a.tier == b.tier ? byYear(a, b) : b.tier.index.compareTo(a.tier.index),
+      .tierReversed => (a, b) => a.tier == b.tier ? byYear(a, b) : a.tier.index.compareTo(b.tier.index),
     });
   }
 
@@ -109,11 +122,22 @@ class WallFilter {
   List<WallSection> sections(List<AlbumEntry> shown) {
     final sections = <WallSection>[];
     for (final (i, album) in shown.indexed) {
-      final label = sort.isByTitle ? _firstLetter(album) : '${album.year}';
-      if (sections.lastOrNull case (label: final last, :final start, :final count) when last == label) {
-        sections.last = (label: label, start: start, count: count + 1);
+      final label = switch (sort.field) {
+        .year => '${album.year}',
+        .title => _firstLetter(album),
+        .tier => album.tier.label,
+      };
+      if (sections.lastOrNull case final last? when last.label == label) {
+        sections.last = (label: label, mark: last.mark, start: last.start, count: last.count + 1);
       } else {
-        sections.add((label: label, start: i, count: 1));
+        final mark = sort.field != .tier
+            ? label
+            : switch (album.tier) {
+                .ten => '10',
+                .masterpiece => 'M',
+                .perfect => '★',
+              };
+        sections.add((label: label, mark: mark, start: i, count: 1));
       }
     }
     return sections;

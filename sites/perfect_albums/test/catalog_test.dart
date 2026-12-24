@@ -85,6 +85,13 @@ void main() {
       expect(titles(const WallFilter(sort: .titleReversed)), ['The Zoo', 'Beta', 'Alpha']);
     });
 
+    test('sorts by tier, oldest first inside each one', () {
+      final more = [...albums, _wall('Early', 1970, tier: .perfect)];
+      List<String> sorted(WallSort sort) => [for (final album in WallFilter(sort: sort).apply(more)) album.title];
+      expect(sorted(.tier), ['Early', 'The Zoo', 'Beta', 'Alpha']);
+      expect(sorted(.tierReversed), ['Alpha', 'Beta', 'Early', 'The Zoo']);
+    });
+
     test('a tier shows every tier inside it', () {
       expect(titles(const WallFilter(tier: .masterpiece)), ['Beta', 'The Zoo']);
       expect(titles(const WallFilter(tier: .perfect)), ['The Zoo']);
@@ -98,7 +105,7 @@ void main() {
       expect(titles(const WallFilter(from: 1981, to: 1990)), ['Alpha']);
     });
 
-    test('marks the list by year or by letter', () {
+    test('marks the list by year, letter or tier', () {
       List<String> labels(WallFilter filter, List<AlbumEntry> albums) => [
         for (final section in filter.sections(filter.apply(albums)))
           '${section.label} ${section.start} ${section.count}',
@@ -106,6 +113,7 @@ void main() {
       final more = [...albums, _wall('An Apple', 1980), _wall('1999', 1982)];
       expect(labels(const WallFilter(), more), ['1980 0 2', '1982 2 1', '1990 3 1', '2001 4 1']);
       expect(labels(const WallFilter(sort: .title), more), ['# 0 1', 'A 1 2', 'B 3 1', 'Z 4 1']);
+      expect(labels(const WallFilter(sort: .tier), more), ['Perfect 0 1', 'Masterpiece 1 1', '10/10 2 3']);
     });
 
     test('survives a trip through the address', () {
