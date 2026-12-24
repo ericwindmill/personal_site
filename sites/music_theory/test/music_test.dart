@@ -3,7 +3,7 @@ import 'dart:math';
 import 'package:music_theory/music/engraving.dart';
 import 'package:music_theory/music/landing.dart';
 import 'package:music_theory/music/score.dart';
-import 'package:test/test.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 /// Notes one after another. A null leaves a quarter rest.
 Score line(List<NoteValue?> values, {Meter meter = .fourFour, int bars = 4}) {
@@ -24,6 +24,10 @@ void main() {
 
   test('names pitches', () {
     expect([-4, -2, 0, 2, 4, 5, 8, 12].map(pitchName), ['A3', 'C4', 'E4', 'G4', 'B4', 'C5', 'F5', 'C6']);
+  });
+
+  test('numbers pitches', () {
+    expect([-4, -2, 0, 1, 2, 5, 12].map(midiPitch), [57, 60, 64, 65, 67, 72, 84]);
   });
 
   group('editing', () {

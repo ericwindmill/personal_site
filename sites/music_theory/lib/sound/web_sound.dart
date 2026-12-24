@@ -1,0 +1,119 @@
+import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:web/web.dart' hide Float32List;
+
+import 'sound.dart';
+
+Sound createSound() => WebSound();
+
+/// Sound through the browser's own audio system, which keeps the time away from the page. SoLoud also runs in browsers,
+/// but it prepares its sound on the page's thread there, which left small clicks in the music.
+class WebSound implements Sound {
+  /// Middle of the staff's range, so no note is stretched far from the original.
+  static const _recordedMidi = 72;
+  static const _volume = .4;
+  static const _release = .06;
+
+  AudioContext? _context;
+  late final AudioBuffer _pluck;
+  _Line? _line;
+
+  @override
+  Future<void> start() async {
+    if (_context != null) return;
+    final context = _context = AudioContext();
+    _pluck = context.createBuffer(1, (context.sampleRate * 3.2).round(), context.sampleRate)
+      ..copyToChannel(_drawPluck(context.sampleRate).toJS, 0);
+
+    // Browsers keep a page silent until it is touched, and phones silence it again after a call or a locked screen.
+    final wake = ((Event _) {
+      if (context.state != 'running') context.resume();
+    }).toJS;
+    for (final event in ['pointerup', 'touchend', 'click', 'keydown']) {
+      window.addEventListener(event, wake, true.toJS);
+    }
+  }
+
+  @override
+  void playNote(int midi) => _play([(midi: midi, at: .zero, length: const Duration(milliseconds: 700))], delay: 0);
+
+  @override
+  // A moment to get everything queued before the first note is due.
+  void playLine(List<Tone> line) => _play(line, delay: .1);
+
+  void _play(List<Tone> tones, {required double delay}) {
+    stop();
+    final context = _context;
+    if (context == null) return;
+    final start = context.currentTime + delay;
+    final output = context.createGain()..connect(context.destination);
+    final sources = <AudioBufferSourceNode>[];
+    for (final tone in tones) {
+      final from = start + _seconds(tone.at);
+      final to = from + _seconds(tone.length);
+      // Fades out at the end, because a sudden stop clicks.
+      final fade = context.createGain()..connect(output);
+      fade.gain
+        ..setValueAtTime(_volume, from)
+        ..setValueAtTime(_volume, max(from, to - _release))
+        ..linearRampToValueAtTime(0, to);
+      sources.add(
+        context.createBufferSource()
+          ..buffer = _pluck
+          ..playbackRate.value = pow(2, (tone.midi - _recordedMidi) / 12).toDouble()
+          ..connect(fade)
+          ..start(from)
+          ..stop(to),
+      );
+    }
+    _line = (start: start, output: output, sources: sources);
+  }
+
+  @override
+  Duration? get position {
+    final (context, line) = (_context, _line);
+    if (context == null || line == null) return null;
+    // How long sound takes to get from the browser to the speaker. Older versions of Safari don't say.
+    final delay = (context as JSObject).getProperty<JSNumber?>('outputLatency'.toJS)?.toDartDouble ?? 0;
+    return Duration(microseconds: ((context.currentTime - delay - line.start) * 1e6).round());
+  }
+
+  @override
+  void stop() {
+    final (context, line) = (_context, _line);
+    if (context == null || line == null) return;
+    _line = null;
+    final now = context.currentTime;
+    line.output.gain.setTargetAtTime(0, now, .008);
+    for (final source in line.sources) {
+      source.stop(now + .06);
+    }
+  }
+
+  static double _seconds(Duration duration) => duration.inMicroseconds / Duration.microsecondsPerSecond;
+
+  /// A plucked string of sorts: a stack of overtones, where the higher ones fade sooner.
+  static Float32List _drawPluck(double sampleRate) {
+    final samples = Float32List((sampleRate * 3.2).round());
+    final pitch = 440 * pow(2, (_recordedMidi - 69) / 12);
+    for (var overtone = 1; overtone <= 6; overtone++) {
+      final turn = 2 * pi * pitch * overtone / sampleRate;
+      final level = .55 / pow(overtone, 1.4);
+      for (var i = 0; i < samples.length; i++) {
+        final seconds = i / sampleRate;
+        samples[i] += level * sin(turn * i) * exp(-seconds * (1.1 + overtone * .9));
+      }
+    }
+    // Eases in over a few milliseconds, because starting at full strength clicks.
+    final attack = (sampleRate * .004).round();
+    for (var i = 0; i < attack; i++) {
+      samples[i] *= i / attack;
+    }
+    return samples;
+  }
+}
+
+typedef _Line = ({double start, GainNode output, List<AudioBufferSourceNode> sources});

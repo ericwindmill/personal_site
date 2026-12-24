@@ -3,10 +3,33 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:music_theory/main.dart';
 import 'package:music_theory/music/score.dart';
+import 'package:music_theory/sound/sound.dart';
 import 'package:music_theory/staff/controller.dart';
 import 'package:music_theory/staff/painters.dart';
 
+/// Keeps what was played, and a clock the tests can move.
+class FakeSound implements Sound {
+  final notes = <int>[];
+  List<Tone>? line;
+
+  @override
+  Duration position = .zero;
+
+  @override
+  Future<void> start() async {}
+
+  @override
+  void playNote(int midi) => notes.add(midi);
+
+  @override
+  void playLine(List<Tone> line) => this.line = line;
+
+  @override
+  void stop() => line = null;
+}
+
 void main() {
+  late FakeSound sound;
   late StaffController controller;
   late Offset origin;
 
@@ -14,7 +37,7 @@ void main() {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(const MusicTheoryApp());
+    await tester.pumpWidget(MusicTheoryApp(sound: sound = FakeSound()));
     await tester.pumpAndSettle();
     final staff = find.byWidgetPredicate((widget) => widget is CustomPaint && widget.painter is MusicPainter);
     controller = (tester.widget<CustomPaint>(staff).painter! as MusicPainter).controller;
@@ -68,6 +91,54 @@ void main() {
     await gesture.up();
     await tester.pumpAndSettle();
     expect(starts(), {...before}..remove(1));
+  });
+
+  testWidgets('a note plays when it lands, and when it is tapped', (tester) async {
+    await open(tester);
+    final gesture = await drag(tester, source(tester, .quarter), head(1));
+    expect(sound.notes, isEmpty);
+    await gesture.up();
+    await tester.pumpAndSettle();
+    await tester.tapAt(head(0));
+    expect(sound.notes, [64, 60]);
+
+    final removing = await drag(tester, head(0), source(tester, .half));
+    await removing.up();
+    await tester.pumpAndSettle();
+    expect(sound.notes, hasLength(2));
+  });
+
+  testWidgets('playing follows the audio clock to the end of the last bar', (tester) async {
+    await open(tester);
+    await tester.tap(find.text('Play'));
+    await tester.pump();
+    expect(sound.line!.first, (midi: 60, at: Duration.zero, length: const Duration(microseconds: 666667)));
+    expect(sound.line!.last.at, const Duration(microseconds: 4666667));
+
+    for (var i = 1; i <= 60; i++) {
+      sound.position = Duration(milliseconds: i * 50);
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    // Three seconds is four and a half beats.
+    expect(controller.playhead, closeTo(9, .3));
+    // Three bars of four beats take eight seconds.
+    sound.position = const Duration(milliseconds: 8010);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(controller.isPlaying, isFalse);
+    expect(find.text('Play'), findsOneWidget);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('picking up a note stops the music', (tester) async {
+    await open(tester);
+    await tester.tap(find.text('Play'));
+    await tester.pump(const Duration(milliseconds: 100));
+    final gesture = await tester.startGesture(head(1));
+    expect(controller.isPlaying, isFalse);
+    expect(sound.line, isNull);
+    await gesture.up();
+    await tester.pumpAndSettle();
   });
 
   testWidgets('a cancelled drag puts everything back', (tester) async {

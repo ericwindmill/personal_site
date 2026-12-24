@@ -187,6 +187,12 @@ class MusicPainter extends CustomPainter {
       _paintLanding(canvas, landing, note, isRefused ? bad : accent);
     }
 
+    if (controller.playhead case final playhead? when playhead < controller.score.capacity) {
+      final row = _layout.rowOf(playhead.floor());
+      final x = _layout.xAt(playhead);
+      canvas.drawLine(Offset(x, _layout.y(11, row)), Offset(x, _layout.y(-3, row)), _stroke(accent, 2));
+    }
+
     // Beams and ties are drawn between wherever their notes are in this frame, so they never come loose.
     final beamed = <String>{};
     for (final (a, b) in engraving.beams) {
@@ -205,7 +211,9 @@ class MusicPainter extends CustomPainter {
     for (final piece in engraving.pieces) {
       final sprite = controller.sprite(piece);
       final step = piece.note.step;
-      final color = _color(piece.note.id);
+      final playhead = controller.playhead;
+      final isSounding = playhead != null && playhead >= piece.start && playhead < piece.start + piece.value.ticks;
+      final color = isSounding ? accent : _color(piece.note.id);
       canvas.save();
       canvas.translate(sprite.at.dx, sprite.at.dy);
       // Ledger lines, measured from the head.

@@ -7,6 +7,7 @@ import 'package:flutter/scheduler.dart';
 import '../music/engraving.dart';
 import '../music/landing.dart';
 import '../music/score.dart';
+import '../sound/sound.dart';
 import 'layout.dart';
 
 /// Where a [Piece] is on screen right now, on its way to where it belongs.
@@ -98,9 +99,15 @@ class Drag {
 /// Listeners hear about changes to the music and the drag. [frames] also ticks for every frame that something moves,
 /// and is what the painters follow.
 class StaffController extends ChangeNotifier {
-  StaffController(TickerProvider vsync) {
+  StaffController(TickerProvider vsync, this.sound) {
     _ticker = vsync.createTicker(_tick);
+    sound.start();
   }
+
+  final Sound sound;
+
+  static const beatsPerMinute = 90;
+  static const _secondsPerTick = 60 / beatsPerMinute / ticksPerBeat;
 
   /// How long to hold a note over another to replace it, in seconds.
   static const holdTime = .5;
@@ -159,11 +166,18 @@ class StaffController extends ChangeNotifier {
 
   (int, NoteValue, bool) _restKey(Rest rest) => (rest.start, rest.value, rest.isWholeBar);
 
+  /// Where the music is while it plays, in ticks. Null when it doesn't.
+  double? get playhead => _playSeconds == null ? null : max(0, _playSeconds! / _secondsPerTick);
+  double? _playSeconds;
+
+  bool get isPlaying => _playSeconds != null;
+
   /// How visible the beats in each bar are. They only show during a drag.
   double countsFade = 0;
 
   @override
   void dispose() {
+    sound.stop();
     _ticker.dispose();
     frames.dispose();
     super.dispose();
@@ -185,10 +199,45 @@ class StaffController extends ChangeNotifier {
   void startOver() => _reset(start);
 
   void _reset(Score score) {
+    stop();
     _score = score;
     _drag = null;
     _relayout();
     notifyListeners();
+  }
+
+  /// Plays from the start to the end of the last bar with a note in it.
+  void play() {
+    if (_score.notes.isEmpty) return;
+    Duration time(int ticks) => Duration(microseconds: (ticks * _secondsPerTick * 1e6).round());
+    sound.playLine([
+      for (final note in _score.notes)
+        (midi: midiPitch(note.step), at: time(note.start), length: time(note.value.ticks)),
+    ]);
+    _playSeconds = 0;
+    _wake();
+    notifyListeners();
+  }
+
+  void stop() {
+    if (!isPlaying) return;
+    sound.stop();
+    _playSeconds = null;
+    _wake();
+    notifyListeners();
+  }
+
+  /// Follows the audio clock. That one moves in small jumps, so this moves evenly and leans towards it.
+  void _followSound(double seconds) {
+    var now = _playSeconds! + seconds;
+    if (sound.position case final position?) {
+      final behind = position.inMicroseconds / Duration.microsecondsPerSecond - now;
+      now += behind.abs() > .15 ? behind : behind * min(1, seconds * 5);
+    }
+    _playSeconds = now;
+    final perBar = _score.meter.ticks;
+    final end = (_score.length / perBar).ceil() * perBar;
+    if (now >= end * _secondsPerTick) stop();
   }
 
   /// Fits the staff to a width. Safe to call while building.
@@ -299,6 +348,11 @@ class StaffController extends ChangeNotifier {
       }
     }
 
+    if (isPlaying) {
+      isMoving = true;
+      _followSound(seconds);
+    }
+
     if (!isMoving) _ticker.stop();
     frames.tick();
   }
@@ -323,6 +377,7 @@ class StaffController extends ChangeNotifier {
     if (_drag != null) return false;
     final piece = pieceAt(point);
     if (piece == null) return false;
+    stop();
     final at = sprite(piece).at;
     _drag = Drag._(
       original: _score,
@@ -338,6 +393,7 @@ class StaffController extends ChangeNotifier {
   /// Takes hold of a new note.
   bool pickNew(NoteValue value, Offset point, {required bool isTouch}) {
     if (_drag != null) return false;
+    stop();
     // Held above a finger, so it can be seen.
     final grab = isTouch ? const Offset(0, -46) : Offset.zero;
     _drag = Drag._(
@@ -416,8 +472,11 @@ class StaffController extends ChangeNotifier {
   }
 
   void drop() {
-    if (_drag?.hasMoved ?? false) _score = shown;
+    final drag = _drag;
+    if (drag?.hasMoved ?? false) _score = shown;
     _letGo();
+    // Tapping a note plays it too.
+    if (_score.note(drag?.note.id ?? -1) case final note?) sound.playNote(midiPitch(note.step));
   }
 
   /// Puts everything back.

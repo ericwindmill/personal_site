@@ -61,6 +61,12 @@ class Note {
   String toString() => '$id:$name@$start+${value.ticks}';
 }
 
+/// The number of a step's pitch in MIDI, where middle C is 60 and every half step is one.
+int midiPitch(int step) {
+  final fromC4 = step + 2;
+  return 60 + 12 * (fromC4 / 7).floor() + const [0, 2, 4, 5, 7, 9, 11][fromC4 % 7];
+}
+
 String pitchName(int step) {
   // The bottom line is E4, two steps above C4.
   final fromC4 = step + 2;

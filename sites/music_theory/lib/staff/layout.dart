@@ -56,6 +56,15 @@ class StaffLayout {
 
   /// The middle of a note head.
   double x(int tick) => barLeft(tick ~/ meter.ticks) + _barPad * space + tick % meter.ticks * slot;
+
+  /// Where the music is at a moment between ticks. It moves on to the next note, or to the end of the row.
+  double xAt(double time) {
+    final tick = time.floor();
+    final isRowEnd = (tick + 1) % (meter.ticks * barsPerRow) == 0;
+    final next = isRowEnd ? barLeft(tick ~/ meter.ticks) + barWidth : x(tick + 1);
+    return x(tick) + (next - x(tick)) * (time - tick);
+  }
+
   double y(int step, int row) => row * rowHeight + (_above + (8 - step) / 2) * space;
 
   /// The time and pitch at a point, or null when it is off the staff.

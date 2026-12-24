@@ -1,23 +1,29 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'sound/sound.dart';
 import 'staff/sandbox.dart';
 
-void main() => runApp(const MusicTheoryApp());
+void main() => runApp(MusicTheoryApp(sound: Sound()));
 
 class MusicTheoryApp extends StatelessWidget {
-  const MusicTheoryApp({super.key});
+  const MusicTheoryApp({required this.sound, super.key});
+
+  final Sound sound;
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Playable staff, in Flutter',
+      title: 'Playable staff',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         fontFamily: 'Roboto',
         colorScheme: ColorScheme.fromSeed(seedColor: ink, primary: ink),
         splashFactory: NoSplash.splashFactory,
       ),
-      home: const Scaffold(backgroundColor: Colors.white, body: Sandbox()),
+      home: Scaffold(
+        backgroundColor: Colors.white,
+        body: Sandbox(sound: sound),
+      ),
     );
   }
 }
