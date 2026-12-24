@@ -296,7 +296,8 @@ class Wall extends StatefulComponent {
         css('.caption .heavy').styles(raw: {'font-size': '19px', 'font-weight': '900'}),
       ]),
     ]),
-    css('.nothing').styles(raw: {'font-size': 'clamp(34px, 5vw, 72px)'}),
+    css('.nothing .heavy').styles(raw: {'font-size': 'clamp(34px, 5vw, 72px)'}),
+    css('.nothing .pill').styles(raw: {'margin-top': '24px'}),
   ];
 }
 
@@ -413,7 +414,10 @@ class _WallState extends State<Wall> with ViewTransitionMixin {
         _filters(shown.length),
         _toolbar(shown.length),
         if (shown.isEmpty)
-          p(classes: 'nothing heavy', [.text('Nothing is that perfect.')])
+          div(classes: 'nothing', [
+            p(classes: 'heavy', [.text('Nothing is that perfect.')]),
+            button(type: .button, classes: 'pill', onClick: _reset, [.text('Show all albums')]),
+          ])
         else if (_filter.layout == .list)
           _list(shown)
         else

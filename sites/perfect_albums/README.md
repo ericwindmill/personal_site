@@ -18,3 +18,8 @@ Then open http://localhost:8080. Add `#star` to the address to see the star wipe
 ## Deploy
 
 `.github/workflows/perfect_albums.yaml` builds every pull request and deploys `main` to Firebase Hosting.
+
+Roasts are saved in Cloud Firestore, in the `roasts` collection. `firestore.rules` lets anyone add one and nobody read
+them, except in the Firebase console. The workflow doesn't deploy the rules, so after changing them run:
+
+    firebase deploy --only firestore:rules --project ericwindmill-site
