@@ -10,14 +10,19 @@ class StaffLayout {
   StaffLayout._(this.meter, this.bars, this.barsPerRow, this.space, this.slot);
 
   factory StaffLayout.fit(double width, {required Meter meter, required int bars}) {
-    final space = width < 600 ? 9.5 : 11.0;
+    // Five, seven or nine pixels of the art, which has notes in just those sizes.
+    final space = width < 580
+        ? 10.0
+        : width < 960
+        ? 14.0
+        : 18.0;
     late double slot;
     // As many bars to a row as leave room for a finger or a mouse. Measured with 4/4, so rows don't change with
     // the time signature.
     for (final perRow in [bars, 2, 1]) {
       final room = width - _lead * space - perRow * _barPad * space - 2;
       slot = room / (perRow * Meter.fourFour.ticks);
-      if (slot >= 26 || perRow == 1) return StaffLayout._(meter, bars, perRow, space, min(slot, 40));
+      if (slot >= 1.9 * space || perRow == 1) return StaffLayout._(meter, bars, perRow, space, min(slot, 4 * space));
     }
     throw StateError('unreachable');
   }
@@ -27,8 +32,10 @@ class StaffLayout {
 
   /// From a bar line to the first note after it, in spaces.
   static const _barPad = 1.7;
-  static const _above = 3.4;
-  static const _below = 4.6;
+
+  /// Phones get tighter rows, so the staff and the notes to drag fit on the screen together.
+  double get _above => space < 14 ? 2.6 : 3;
+  double get _below => space < 14 ? 3.6 : 3.8;
 
   static const lowestStep = -4;
   static const highestStep = 12;
@@ -46,7 +53,9 @@ class StaffLayout {
   int get rows => (bars / barsPerRow).ceil();
   double get lead => _lead * space;
   double get barWidth => _barPad * space + meter.ticks * slot;
-  double get rowHeight => (_above + 4 + _below) * space;
+
+  /// A whole number of pixels, like [space], so every row is drawn the same.
+  double get rowHeight => ((_above + 4 + _below) * space / 2).round() * 2;
   double get width => lead + barsPerRow * barWidth;
   double get height => rows * rowHeight;
 
@@ -65,7 +74,8 @@ class StaffLayout {
     return x(tick) + (next - x(tick)) * (time - tick);
   }
 
-  double y(int step, int row) => row * rowHeight + (_above + (8 - step) / 2) * space;
+  /// The middle of a line or a space. Lines are one pixel of the art thick, so that is one to the side of its edge.
+  double y(int step, int row) => row * rowHeight + (_above + (8 - step) / 2) * space + 1;
 
   /// The time and pitch at a point, or null when it is off the staff.
   ({double at, int step})? locate(double x, double y) {

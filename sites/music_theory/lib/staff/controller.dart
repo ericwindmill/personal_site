@@ -4,6 +4,7 @@ import 'package:flutter/painting.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../look/trail.dart';
 import '../music/engraving.dart';
 import '../music/landing.dart';
 import '../music/score.dart';
@@ -94,6 +95,29 @@ class Drag {
   bool get isRefused => landing != null && result == null;
 }
 
+/// The star, away from its own place. It follows the music while that plays.
+class Flight {
+  Flight(this.at) : _goal = at;
+
+  Offset at;
+  Offset _goal;
+  Offset _speed = Offset.zero;
+
+  void step(double seconds, Offset goal) {
+    // Moving along with the goal, rather than chasing it, keeps the star right above the beat.
+    final change = goal - _goal;
+    final pace = change.distance < 60 && seconds > 0 ? change / seconds : Offset.zero;
+    _goal = goal;
+    for (var left = seconds; left > 0; left -= .004) {
+      final dt = min(left, .004);
+      _speed += ((goal - at) * 260 - (_speed - pace) * 31) * dt;
+      at += _speed * dt;
+    }
+  }
+
+  bool get hasArrived => (_goal - at).distance < 2 && _speed.distance < 40;
+}
+
 /// The music on the staff, what is in the hand, and where everything is on its way to.
 ///
 /// Listeners hear about changes to the music and the drag. [frames] also ticks for every frame that something moves,
@@ -116,6 +140,9 @@ class StaffController extends ChangeNotifier {
   static const _holdSlack = 7.0;
 
   static const _fadeTime = .2;
+
+  /// How long a note that was thrown away streaks across the sky.
+  static const _goneTime = .6;
 
   static final start = Score(
     meter: .fourFour,
@@ -157,7 +184,7 @@ class StaffController extends ChangeNotifier {
   Sprite sprite(Piece piece) => _sprites[piece.key]!;
   final Map<String, Sprite> _sprites = {};
 
-  /// The last note that was let go off the staff, while it fades, and how far along that is.
+  /// The last note that was let go off the staff. It turns into a shooting star, and this is how far along that is.
   ({NoteValue value, Offset at, double progress})? gone;
 
   /// How visible each rest is, from 0 to 1. New ones fade in.
@@ -171,6 +198,22 @@ class StaffController extends ChangeNotifier {
   double? _playSeconds;
 
   bool get isPlaying => _playSeconds != null;
+
+  /// The star while it is away from its place. Null when it is there.
+  Flight? flight;
+  final flightTrail = Trail(1.7);
+  final dragTrail = Trail(.4);
+
+  /// The star's own place, from the top left of the staff.
+  Offset Function()? home;
+
+  /// Where the star flies while the music plays: above the staff, hopping on every beat.
+  Offset get _overMusic {
+    final time = min(playhead!, _score.capacity - .01);
+    final s = layout.space;
+    final hop = prefersStill ? 0 : 5 * sin(time / ticksPerBeat % 1 * pi);
+    return Offset(layout.xAt(time), layout.y(8, layout.rowOf(time.floor())) - max(24, 2.8 * s) - hop);
+  }
 
   /// How visible the beats in each bar are. They only show during a drag.
   double countsFade = 0;
@@ -327,7 +370,7 @@ class StaffController extends ChangeNotifier {
       isMoving = true;
     }
     if (gone case final fading?) {
-      final progress = fading.progress + seconds / _fadeTime;
+      final progress = fading.progress + seconds / _goneTime;
       gone = progress >= 1 ? null : (value: fading.value, at: fading.at, progress: progress);
       isMoving = true;
     }
@@ -352,9 +395,27 @@ class StaffController extends ChangeNotifier {
       isMoving = true;
       _followSound(seconds);
     }
+    if (_moveStar(seconds)) isMoving = true;
+    dragTrail.step(seconds, (_drag?.hasMoved ?? false) && !prefersStill ? _drag!.at : null);
+    if (!dragTrail.isEmpty) isMoving = true;
 
     if (!isMoving) _ticker.stop();
     frames.tick();
+  }
+
+  /// Returns whether the star or its tail is still moving.
+  bool _moveStar(double seconds) {
+    final home = this.home?.call();
+    if (home == null) return false;
+    if (isPlaying) {
+      final flight = this.flight ??= Flight(home);
+      prefersStill ? flight.at = _overMusic : flight.step(min(seconds, .05), _overMusic);
+    } else if (flight case final flight?) {
+      flight.step(min(seconds, .05), home);
+      if (prefersStill || flight.hasArrived) this.flight = null;
+    }
+    flightTrail.step(seconds, prefersStill ? null : flight?.at);
+    return flight != null || !flightTrail.isEmpty;
   }
 
   // Dragging. Every point is measured from the top left of the staff.
@@ -486,7 +547,9 @@ class StaffController extends ChangeNotifier {
     final drag = _drag;
     _drag = null;
     if (drag == null || !drag.hasMoved) return;
-    if (_score.note(drag.note.id) == null) gone = (value: drag.note.value, at: drag.at, progress: 0);
+    if (_score.note(drag.note.id) == null && !prefersStill) {
+      gone = (value: drag.note.value, at: drag.at, progress: 0);
+    }
     _place();
     // It springs from the hand to its place.
     if (!prefersStill) _sprites['${drag.note.id}/0']?.at = drag.at;

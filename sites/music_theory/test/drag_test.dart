@@ -1,6 +1,8 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:music_theory/look/art.dart';
 import 'package:music_theory/main.dart';
 import 'package:music_theory/music/score.dart';
 import 'package:music_theory/sound/sound.dart';
@@ -29,6 +31,9 @@ class FakeSound implements Sound {
 }
 
 void main() {
+  setUpAll(() => (FontLoader('Jersey 15')..addFont(rootBundle.load('fonts/Jersey15-Regular.woff2'))).load());
+
+  late Art art;
   late FakeSound sound;
   late StaffController controller;
   late Offset origin;
@@ -37,7 +42,8 @@ void main() {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MusicTheoryApp(sound: sound = FakeSound()));
+    art = (await tester.runAsync(Art.load))!;
+    await tester.pumpWidget(MusicTheoryApp(art: art, sound: sound = FakeSound()));
     await tester.pumpAndSettle();
     final staff = find.byWidgetPredicate((widget) => widget is CustomPaint && widget.painter is MusicPainter);
     controller = (tester.widget<CustomPaint>(staff).painter! as MusicPainter).controller;
@@ -78,7 +84,7 @@ void main() {
     for (var i = 0; i < 40; i++) {
       await tester.pump(const Duration(milliseconds: 16));
     }
-    expect(find.textContaining('replaces E4'), findsOneWidget);
+    expect(find.textContaining('replaces E.'), findsOneWidget);
     await gesture.up();
     await tester.pumpAndSettle();
     expect(starts(), {0: 0, 100: 2, 2: 4, 3: 8, 4: 9, 5: 10, 6: 14});
@@ -128,6 +134,30 @@ void main() {
     expect(controller.isPlaying, isFalse);
     expect(find.text('Play'), findsOneWidget);
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('the star names the note in the hand', (tester) async {
+    await open(tester);
+    // From G, on the second line, up to the middle one.
+    final gesture = await drag(tester, head(2), head(2) - Offset(0, controller.layout.space));
+    expect(find.textContaining('That’s B, on the middle line.'), findsOneWidget);
+    await gesture.up();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('the star follows the music and flies home', (tester) async {
+    await open(tester);
+    expect(controller.flight, isNull);
+    await tester.tap(find.text('Play'));
+    for (var i = 1; i <= 60; i++) {
+      sound.position = Duration(milliseconds: i * 16);
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(controller.flight!.at.dx, closeTo(controller.layout.xAt(controller.playhead!), 12));
+    expect(controller.flight!.at.dy, lessThan(controller.layout.y(8, 0)));
+    await tester.tap(find.text('Stop'));
+    await tester.pumpAndSettle();
+    expect(controller.flight, isNull);
   });
 
   testWidgets('picking up a note stops the music', (tester) async {

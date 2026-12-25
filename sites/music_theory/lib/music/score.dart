@@ -48,6 +48,9 @@ class Note {
   /// Such as "G4".
   String get name => pitchName(step);
 
+  /// Such as "G".
+  String get letter => name[0];
+
   Note at(int start) => Note(id: id, start: start, value: value, step: step);
 
   @override
@@ -71,6 +74,18 @@ String pitchName(int step) {
   // The bottom line is E4, two steps above C4.
   final fromC4 = step + 2;
   return '${'CDEFGAB'[fromC4 % 7]}${4 + (fromC4 / 7).floor()}';
+}
+
+/// Where a step is on the staff, such as "on the middle line".
+String placeName(int step) {
+  const names = ['bottom', 'second', 'middle', 'fourth', 'top'];
+  if (step < -1) return 'below the staff';
+  if (step == -1) return 'just below the staff';
+  if (step > 9) return 'above the staff';
+  if (step == 9) return 'just above the staff';
+  return step.isEven
+      ? 'on the ${names[step ~/ 2]} line'
+      : 'in the ${const ['first', 'second', 'third', 'top'][step ~/ 2]} space';
 }
 
 /// One line of music: notes in order that never overlap.
