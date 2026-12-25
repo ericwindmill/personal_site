@@ -19,12 +19,14 @@ songs-ohia:
 monsters-of-folk:
   name: Monsters of Folk
   featured: monsters-of-folk
+  hidden: true
 the-notorious-big:
   name: The Notorious B.I.G.
   featured: ready-to-die
 spiritualized:
   name: Spiritualized
   featured: and-nothing-hurt
+  hidden: true
 against-me:
   name: "Against Me!"
   featured: reinventing-axl-rose
@@ -58,6 +60,7 @@ hiss-golden-messenger:
 fruit-bats:
   name: Fruit Bats
   featured: tripper
+  hidden: true
 the-national:
   name: The National
   featured: sleep-well-beast
@@ -73,6 +76,7 @@ robyn:
 rodriguez:
   name: Rodriguez
   featured: cold-fact
+  hideen: true
 lucero:
   name: Lucero
   featured: 1372-overton-park

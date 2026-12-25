@@ -5,7 +5,7 @@ package-lock.json
 node_modules
 .DS_Store
 
-# Private notes and resumes. This repo is public.
+# Private notes. This repo is public.
 /docs/
 
 firebase-debug.log
