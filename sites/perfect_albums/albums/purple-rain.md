@@ -4,6 +4,7 @@ artists: [prince]
 year: 1984
 tier: Perfect
 genres: [Pop, R&B, Rock]
+hidden: true
 placeholder: true # The tier, genres and words are stand-ins. Delete this line once they are real.
 ---
 

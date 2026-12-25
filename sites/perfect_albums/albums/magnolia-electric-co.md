@@ -4,6 +4,7 @@ artists: [songs-ohia]
 year: 2003
 tier: Masterpiece
 genres: [Rock, Country]
+hidden: true
 placeholder: true # The tier, genres and words are stand-ins. Delete this line once they are real.
 ---
 

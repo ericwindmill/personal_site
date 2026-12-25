@@ -18,7 +18,9 @@ class WallPage extends StatelessComponent {
     return .fragment([
       main_([
         const Wordmark(),
-        p(classes: 'about gutter', [.text(about)]),
+        div(classes: 'about gutter', [
+          for (final paragraph in about.split(RegExp(r'\n\s*\n'))) p([.text(paragraph)]),
+        ]),
         Wall(albums: albums),
       ]),
       const SiteFooter(),
@@ -35,5 +37,6 @@ class WallPage extends StatelessComponent {
         'font-size': 'clamp(19px, 1.7vw, 23px)',
       },
     ),
+    css('.about p + p').styles(raw: {'margin-top': '1em'}),
   ];
 }

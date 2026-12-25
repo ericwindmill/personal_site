@@ -27,7 +27,8 @@ It can stay blank until you get to it.
 A mistake, such as a tier that doesn't exist, stops the build with a message naming the file. Fields the site doesn't
 know, such as credits, are ignored.
 
-`hidden: true` keeps an album in this folder but off the site. Hiding an artist's featured album hides their others too,
-since those are shown on its page. To keep them, name a different featured album in `artists.yaml`.
+`hidden: true` keeps an album in this folder but off the site. While an artist's featured album is hidden, their best
+other one takes its place on the wall. To hide everything by an artist, put `hidden: true` under their name in
+`artists.yaml`.
 
 `placeholder: true` marks an entry whose tier, genres and words are stand-ins. Delete the line once they're real.

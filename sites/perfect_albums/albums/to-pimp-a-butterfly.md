@@ -4,6 +4,7 @@ artists: [kendrick-lamar]
 year: 2015
 tier: Perfect
 genres: [Hip Hop]
+hidden: true
 placeholder: true # The tier, genres and words are stand-ins. Delete this line once they are real.
 ---
 

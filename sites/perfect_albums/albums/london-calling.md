@@ -9,6 +9,7 @@ found: "[when you found it]"
 links:
   Spotify: https://open.spotify.com/search/London%20Calling%20The%20Clash
   Apple Music: https://music.apple.com/us/search?term=London%20Calling%20The%20Clash
+hidden: true
 placeholder: true # The tier, genres and words are stand-ins. Delete this line once they are real.
 ---
 

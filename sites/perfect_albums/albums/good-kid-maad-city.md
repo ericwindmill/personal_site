@@ -5,6 +5,7 @@ year: 2012
 tier: Masterpiece
 genres: [Hip Hop]
 tracks: ["[Favorite track]"]
+hidden: true
 placeholder: true # The tier, genres and words are stand-ins. Delete this line once they are real.
 ---
 

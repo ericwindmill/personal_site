@@ -4,6 +4,7 @@ artists: [monsters-of-folk]
 year: 2009
 tier: 10/10
 genres: [Rock, Country]
+hidden: true
 placeholder: true # The tier, genres and words are stand-ins. Delete this line once they are real.
 ---
 

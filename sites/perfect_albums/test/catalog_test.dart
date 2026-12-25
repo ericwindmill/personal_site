@@ -74,11 +74,37 @@ void main() {
   });
 
   test('an entry survives the trip to the browser', () {
-    final entry = Catalog.load().featured.map(Catalog.load().entry).firstWhere((entry) => entry.others.isNotEmpty);
+    final catalog = Catalog(
+      artists: const [Artist(id: 'a', name: 'A', featured: 'best')],
+      albums: [
+        _named('best', ['a']),
+        _named('other', ['a']),
+      ],
+    );
+    final entry = catalog.entry(catalog.featured.single);
     final copy = AlbumEntry.fromMap(jsonDecode(jsonEncode(entry.toMap())) as Map<String, dynamic>);
     expect(copy.toMap(), entry.toMap());
     expect(copy.others.single.albums.first.isFeatured, isFalse);
   });
+
+  test('another album stands in for a hidden featured one', () {
+    final catalog = Catalog(
+      artists: const [
+        Artist(id: 'a', name: 'A', featured: 'gone'),
+        Artist(id: 'b', name: 'B', featured: 'b', isHidden: true),
+      ],
+      albums: [
+        Album.parse('gone', _album().replaceFirst('year:', 'hidden: true\nyear:')),
+        Album.parse('good', _album(tier: '10/10')),
+        Album.parse('better', _album(tier: 'Masterpiece')),
+        _named('b', ['b']),
+      ],
+    );
+    expect([for (final album in catalog.featured) album.slug], ['better']);
+    expect([for (final album in catalog.otherPicks(catalog.featured.single).values.single) album.slug], ['good']);
+  });
+
+  test('the real list has no mistakes', () => expect(Catalog.load().featured, isNotEmpty));
 
   test('side picks stay off the wall', () {
     final catalog = Catalog(
