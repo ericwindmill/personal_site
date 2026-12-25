@@ -35,6 +35,7 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
   final _page = GlobalKey();
   final _staff = GlobalKey();
   final _star = GlobalKey();
+  final _buttonsKey = GlobalKey();
   final _isOverNote = ValueNotifier(false);
 
   @override
@@ -123,6 +124,15 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
     );
   }
 
+  void _toggleButtons() {
+    _controller.toggleButtons();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_buttonsKey.currentContext case final buttons?) {
+        Scrollable.ensureVisible(buttons, alignmentPolicy: .keepVisibleAtEnd);
+      }
+    });
+  }
+
   static const _smallTop = 8.0;
   static const _smallBottom = 6.0;
 
@@ -141,15 +151,37 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
     const optionsHeight = 44.0;
     const starHeight = 62.0;
     const gap = 6.0;
-    final star = SizedBox(key: _star, width: isSmall ? 92 : 160, height: isSmall ? starHeight : 124);
+    final star = live(
+      () => Semantics(
+        button: true,
+        label: '${_controller.hasButtons ? 'Hide' : 'Show'} buttons to move and remove notes',
+        onTap: _toggleButtons,
+        excludeSemantics: true,
+        child: GestureDetector(
+          behavior: .opaque,
+          onTap: _toggleButtons,
+          child: SizedBox(key: _star, width: isSmall ? 92 : 160, height: isSmall ? starHeight : 124),
+        ),
+      ),
+    );
     final bubble = live(() => _controller.isPlaying ? _progress(isSmall ? 20 : 26) : _bubble(isSmall ? 18 : 24));
     final hints = live(
-      () => _controller.showsSelection
-          ? Padding(
+      () => Column(
+        crossAxisAlignment: .start,
+        children: [
+          if (_controller.hasButtons)
+            Padding(
+              key: _buttonsKey,
+              padding: const .only(top: 10),
+              child: NoteButtons(_controller, fontSize: isSmall ? 20 : 24),
+            ),
+          if (_controller.selectionShown.value)
+            Padding(
               padding: const .only(top: 14),
               child: KeyHints(fontSize: isSmall ? 18 : 21),
-            )
-          : const SizedBox(),
+            ),
+        ],
+      ),
     );
     Widget staff([double room = double.infinity]) => LayoutBuilder(
       builder: (_, constraints) {
@@ -366,7 +398,9 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
       if (_controller.outcome case final outcome?) return outcome.text;
       if (!_controller.showsSelection) return 'Drag a note onto the staff, or move the ones that are there.';
       final note = _controller.selected;
-      if (note == null) return 'The staff is empty. Press 1 to 6 to add a note.';
+      if (note == null) {
+        return 'The staff is empty. ${_controller.hasButtons ? 'Tap a box' : 'Press 1 to 6'} to add a note.';
+      }
       return 'That’s ${note.letter}, ${placeName(note.step)}. ${_sentence(_controller.score.timeName(note.start))}';
     }
     final landing = drag.landing;
@@ -396,7 +430,8 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
       label:
           'Staff in ${_controller.score.meter.beats}/4 with ${count == 1 ? '1 note' : '$count notes'}. '
           'Left and right choose a note, and up and down change its pitch. Shift with left or right moves it. '
-          '1 to 6 set its length. Enter adds a note after it, Delete removes it, and Space plays.',
+          '1 to 6 set its length. Enter adds a note after it, Delete removes it, and Space plays. '
+          'The star after the staff shows buttons that do the same.',
       child: MouseRegion(
         onHover: (event) => _isOverNote.value = _controller.pieceAt(event.localPosition) != null,
         child: ValueListenableBuilder(
@@ -443,7 +478,7 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
       widget.art,
       isSmall: isSmall,
       showsKey: showsKey,
-      onAdd: () => _controller.add(value),
+      onAdd: () => _controller.hasButtons ? _controller.press(() => _controller.add(value)) : _controller.add(value),
       key: ValueKey(value),
     ),
   );

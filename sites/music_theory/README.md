@@ -17,6 +17,9 @@ site, because it is meant to grow into a learning app for phones as well.
 Tab goes to the staff. There, left and right choose a note, up and down change its pitch, Shift with left or right moves
 it, 1 to 6 set its length, Enter adds one after it, Delete removes it, and Space plays. Escape lets go of a dragged note.
 
+The star shows and hides buttons that do the same, for people who can't drag and have no keyboard, such as with a screen
+reader on a phone. While they show, a tap on a box adds a note.
+
 ## The pictures
 
 Everything is drawn on a grid of 2 by 2 pixels. The star, the clouds and the parts of the notes are drawn by code in

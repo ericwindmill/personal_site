@@ -262,7 +262,12 @@ class StaffController extends ChangeNotifier {
 
   /// Whether to mark the selected note. Only for people who use keys, because a hand shows where it is.
   final selectionShown = ValueNotifier(false);
-  bool get showsSelection => selectionShown.value;
+  bool get showsSelection => selectionShown.value || hasButtons && _drag == null;
+
+  /// Whether there are buttons for everything a drag does. They are for people who can't drag, such as with a screen
+  /// reader on a phone.
+  bool get hasButtons => _hasButtons;
+  bool _hasButtons = false;
 
   /// What came of the last key, when there is something to say about it.
   ({String text, bool isTrouble})? get outcome => _outcome;
@@ -479,6 +484,40 @@ class StaffController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void toggleButtons() {
+    _hasButtons = !_hasButtons;
+    _outcome = null;
+    announce?.call(
+      _hasButtons
+          ? 'Buttons to move and remove notes are at the end of the page. ${_describeSelected()}'
+          : 'Buttons hidden.',
+    );
+    frames.tick();
+    notifyListeners();
+  }
+
+  /// Sets the pitch of a note from its slider. What comes next could be the buttons.
+  void slide(int id, int steps) {
+    _hasButtons = true;
+    focusOn(id);
+    changePitch(steps);
+  }
+
+  /// Does what a button says. The focus stays with the button, so it can be pressed again.
+  void press(VoidCallback action) {
+    _isPressed = true;
+    action();
+    _isPressed = false;
+  }
+
+  bool _isPressed = false;
+
+  String _describeSelected() => switch (selected) {
+    final note? =>
+      'Selected: ${note.value.label}, ${_score.timeName(note.start)}, ${note.letter}, ${placeName(note.step)}.',
+    null => 'The staff is empty.',
+  };
+
   /// Selects the note before or after this one.
   void selectNext({required bool later}) {
     final from = selected;
@@ -488,6 +527,8 @@ class StaffController extends ChangeNotifier {
       return _finish(from, later ? 'That’s the last note.' : 'That’s the first note.', isTrouble: true);
     }
     _finish(_score.notes[index], null, isHeard: true);
+    // Otherwise the focus moves to the note, and that reads it out.
+    if (_isPressed) announce?.call(_describeSelected());
   }
 
   void changePitch(int steps) {
@@ -498,8 +539,8 @@ class StaffController extends ChangeNotifier {
       return _finish(from, 'That’s as ${steps > 0 ? 'high' : 'low'} as it goes.', isTrouble: true);
     }
     final note = Note(id: from.id, start: from.start, value: from.value, step: step);
-    // Screen readers already read the new pitch, because it is the value of what they are on.
-    _change(_score.remove(from.id).insert(note), note, null);
+    // On the note itself, screen readers already read the new pitch, because it is the value of the slider.
+    _change(_score.remove(from.id).insert(note), note, _isPressed ? 'Now ${note.letter}, ${placeName(step)}.' : null);
   }
 
   void moveInTime({required bool later}) {
@@ -565,7 +606,7 @@ class StaffController extends ChangeNotifier {
   void _finish(Note? note, String? text, {bool isTrouble = false, bool isHeard = false}) {
     stop();
     _selected = note?.id ?? -1;
-    hasFocus = selectionShown.value = true;
+    hasFocus = selectionShown.value = !_isPressed;
     _outcome = text == null ? null : (text: text, isTrouble: isTrouble);
     if (text != null) announce?.call(text);
     if (isHeard && note != null) sound.playNote(midiPitch(note.step));
@@ -698,6 +739,11 @@ class StaffController extends ChangeNotifier {
 
   void drop() {
     final drag = _drag;
+    // For people who don't drag, a tap on a box is enough.
+    if (drag != null && drag.isNew && !drag.hasMoved && hasButtons) {
+      _drag = null;
+      return press(() => add(drag.note.value));
+    }
     if (drag?.hasMoved ?? false) _score = shown;
     // Tapping a note plays it too. Before anything else, so the sound is as close to the hand as it can be.
     if (_score.note(drag?.note.id ?? -1) case final note?) {

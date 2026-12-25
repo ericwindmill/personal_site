@@ -16,8 +16,8 @@ void main() {
   late StaffController controller;
   late FakeSound sound;
 
-  Future<void> open(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1200, 800);
+  Future<void> open(WidgetTester tester, {Size size = const Size(1200, 800)}) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final art = (await tester.runAsync(Art.load))!;
@@ -189,5 +189,72 @@ void main() {
     await tester.pumpAndSettle();
     expect(messages.last, 'Added an eighth note at bar 1, beat 3.');
     semantics.dispose();
+  });
+
+  testWidgets('on a phone, a screen reader can do everything with buttons', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await open(tester, size: const Size(390, 664));
+    final messages = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockDecodedMessageHandler(SystemChannels.accessibility, (message) async {
+      final event = message! as Map<Object?, Object?>;
+      if (event['type'] == 'announce') messages.add((event['data']! as Map<Object?, Object?>)['message']! as String);
+      return null;
+    });
+    Future<void> activate(String label) async {
+      tester.semantics.performAction(find.semantics.byLabel(label), SemanticsAction.tap);
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.semantics.byLabel('Move later'), findsNothing);
+    await activate('Show buttons to move and remove notes');
+    expect(messages.last, contains('Selected: quarter note, bar 1, beat 1, C, below the staff.'));
+    expect(tester.getRect(find.text('Lower')).bottom, lessThan(664));
+
+    await activate('Next note');
+    expect(messages.last, 'Selected: quarter note, bar 1, beat 2, E, on the bottom line.');
+    await activate('Move earlier');
+    expect((note(0)!.start, note(1)!.start), (2, 0));
+    await activate('Move later');
+    expect((note(0)!.start, note(1)!.start), (0, 2));
+    // The focus stays with the button.
+    expect(controller.hasFocus, isFalse);
+    await activate('Move higher');
+    expect(note(1)!.name, 'F4');
+    expect(messages.last, 'Now F, in the first space.');
+    await activate('Remove note');
+    expect(note(1), isNull);
+    expect(messages.last, 'Removed F.');
+    await activate('Add a half note');
+    expect(controller.score.notes, hasLength(7));
+
+    await activate('Hide buttons to move and remove notes');
+    expect(find.semantics.byLabel('Move later'), findsNothing);
+    semantics.dispose();
+  });
+
+  testWidgets('sliding a note picks it for the buttons', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await open(tester, size: const Size(390, 664));
+    tester.semantics.performAction(find.semantics.byLabel('half note, bar 1, beat 3'), SemanticsAction.increase);
+    await tester.pumpAndSettle();
+    tester.semantics.performAction(find.semantics.byLabel('Remove note'), SemanticsAction.tap);
+    await tester.pumpAndSettle();
+    expect(note(2), isNull);
+    semantics.dispose();
+  });
+
+  testWidgets('a tap on a box adds a note only while the buttons show', (tester) async {
+    await open(tester);
+    await tester.tap(find.text('Half'));
+    await tester.pumpAndSettle();
+    expect(controller.score.notes, hasLength(7));
+    controller.toggleButtons();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Half'));
+    await tester.pumpAndSettle();
+    expect(controller.score.notes, hasLength(8));
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
+    expect(controller.score.notes, hasLength(7));
   });
 }

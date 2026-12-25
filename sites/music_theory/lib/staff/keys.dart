@@ -116,10 +116,6 @@ class StaffKeys extends StatelessWidget {
     final isHighest = note.step == StaffLayout.highestStep;
     final isLowest = note.step == StaffLayout.lowestStep;
     String pitch(int step) => '${pitchName(step)[0]}, ${placeName(step)}';
-    void change(int steps) {
-      controller.focusOn(note.id);
-      controller.changePitch(steps);
-    }
 
     return Semantics(
       slider: true,
@@ -127,8 +123,8 @@ class StaffKeys extends StatelessWidget {
       value: pitch(note.step),
       increasedValue: isHighest ? null : pitch(note.step + 1),
       decreasedValue: isLowest ? null : pitch(note.step - 1),
-      onIncrease: isHighest ? null : () => change(1),
-      onDecrease: isLowest ? null : () => change(-1),
+      onIncrease: isHighest ? null : () => controller.slide(note.id, 1),
+      onDecrease: isLowest ? null : () => controller.slide(note.id, -1),
       focusable: true,
       focused: focus.hasPrimaryFocus,
       onFocus: focus.requestFocus,
@@ -201,6 +197,62 @@ class _StopState extends State<_Stop> {
     },
     child: widget.semantics(_focus),
   );
+}
+
+/// Buttons for everything a drag does to a note.
+class NoteButtons extends StatelessWidget {
+  const NoteButtons(this.controller, {required this.fontSize, super.key});
+
+  final StaffController controller;
+  final double fontSize;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget button(String text, String label, VoidCallback action) => Expanded(
+      child: Semantics(
+        label: label,
+        button: true,
+        enabled: controller.selected != null,
+        onTap: controller.selected == null ? null : () => controller.press(action),
+        excludeSemantics: true,
+        child: PixelButton(
+          text,
+          fontSize: fontSize,
+          onPressed: controller.selected == null ? null : () => controller.press(action),
+        ),
+      ),
+    );
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      label: 'Change the selected note',
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560),
+        child: Column(
+          spacing: 6,
+          children: [
+            Row(
+              spacing: 6,
+              children: [
+                button('Previous', 'Previous note', () => controller.selectNext(later: false)),
+                button('Next', 'Next note', () => controller.selectNext(later: true)),
+                button('Remove', 'Remove note', controller.removeSelected),
+              ],
+            ),
+            Row(
+              spacing: 6,
+              children: [
+                button('Earlier', 'Move earlier', () => controller.moveInTime(later: false)),
+                button('Later', 'Move later', () => controller.moveInTime(later: true)),
+                button('Higher', 'Move higher', () => controller.changePitch(1)),
+                button('Lower', 'Move lower', () => controller.changePitch(-1)),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// What each key does, for as long as someone uses them. Screen readers get this from the staff itself.
