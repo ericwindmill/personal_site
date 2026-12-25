@@ -71,6 +71,11 @@ const projects = <Project>[
     about: 'How well AI agents write Flutter',
   ),
   (
+    title: 'Staff Board',
+    url: 'https://staff-board.ericwindmill.com',
+    about: 'A music staff to play with',
+  ),
+  (
     title: 'Howdy CLI framework',
     url: 'https://github.com/ericwindmill/howdy',
     about: 'A pleasant CLI framework for Dart',
