@@ -11,6 +11,12 @@ import 'grab.dart';
 import 'keys.dart';
 import 'painters.dart';
 
+/// How the page is arranged.
+enum _Shape { phone, sideways, tablet, computer }
+
+/// How tall the boxes with notes are on a phone.
+const _smallBoxHeight = 78.0;
+
 /// A staff to play with: drag notes on, off and around.
 class Sandbox extends StatefulWidget {
   const Sandbox({required this.art, required this.sound, super.key});
@@ -69,7 +75,16 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final isNarrow = MediaQuery.widthOf(context) < 600;
+    final screen = MediaQuery.sizeOf(context);
+    final shape = screen.height < 480 && screen.width > 1.2 * screen.height
+        ? _Shape.sideways
+        : screen.width < 600
+        ? _Shape.phone
+        // Tablets have the sizes of a computer, but no room for everything side by side.
+        : screen.width < 960
+        ? _Shape.tablet
+        : _Shape.computer;
+    final isSmall = shape == .phone || shape == .sideways;
     return LayoutBuilder(
       builder: (_, constraints) => SingleChildScrollView(
         child: ConstrainedBox(
@@ -88,18 +103,28 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 1208),
                   child: Padding(
-                    padding: isNarrow ? const .fromLTRB(14, 10, 14, 6) : const .fromLTRB(24, 20, 24, 20),
-                    child: _content(isNarrow: isNarrow),
+                    padding: isSmall
+                        ? const .fromLTRB(14, _smallTop, 14, _smallBottom)
+                        : const .fromLTRB(24, 20, 24, 20),
+                    child: _content(
+                      shape,
+                      constraints.maxHeight - MediaQuery.paddingOf(context).vertical - _smallTop - _smallBottom,
+                    ),
                   ),
                 ),
               ),
-              _overlay(AbovePainter(_controller, widget.art, _staffOffset)),
+              _overlay(
+                AbovePainter(_controller, widget.art, _staffOffset, isSmall: isSmall, isLow: shape == .sideways),
+              ),
             ],
           ),
         ),
       ),
     );
   }
+
+  static const _smallTop = 8.0;
+  static const _smallBottom = 6.0;
 
   Widget _overlay(CustomPainter painter) => Positioned.fill(
     child: IgnorePointer(
@@ -107,161 +132,198 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
     ),
   );
 
-  Widget _content({required bool isNarrow}) {
-    // Tablets have the sizes of a computer, but no room for everything side by side.
-    final isStacked = MediaQuery.widthOf(context) < 960;
-    final star = SizedBox(key: _star, width: isNarrow ? 96 : 160, height: isNarrow ? 72 : 124);
-    final bubble = ListenableBuilder(
-      listenable: _controller,
-      builder: (_, _) => _controller.isPlaying ? _progress(isNarrow ? 20 : 26) : _bubble(isNarrow ? 19 : 24),
+  /// Everything but the background. [height] is what a phone has room for without scrolling.
+  Widget _content(_Shape shape, double height) {
+    final isSmall = shape == .phone || shape == .sideways;
+    Widget live(Widget Function() build) => ListenableBuilder(listenable: _controller, builder: (_, _) => build());
+
+    // Exact sizes on phones, so the staff can take all that is left, and stays put when the star says more.
+    const optionsHeight = 44.0;
+    const starHeight = 62.0;
+    const gap = 6.0;
+    final star = SizedBox(key: _star, width: isSmall ? 92 : 160, height: isSmall ? starHeight : 124);
+    final bubble = live(() => _controller.isPlaying ? _progress(isSmall ? 20 : 26) : _bubble(isSmall ? 18 : 24));
+    final hints = live(
+      () => _controller.showsSelection
+          ? Padding(
+              padding: const .only(top: 14),
+              child: KeyHints(fontSize: isSmall ? 18 : 21),
+            )
+          : const SizedBox(),
     );
+    Widget staff([double room = double.infinity]) => LayoutBuilder(
+      builder: (_, constraints) {
+        _controller.resize(Size(constraints.maxWidth, room));
+        return live(_drawStaff);
+      },
+    );
+
     return Column(
       crossAxisAlignment: .start,
-      children: [
-        ListenableBuilder(
-          listenable: _controller,
-          builder: (_, _) => _options(isNarrow: isNarrow),
-        ),
-        SizedBox(height: isNarrow ? 6 : 14),
-        ListenableBuilder(
-          listenable: _controller,
-          builder: (_, child) => AnimatedOpacity(
-            // Makes way for the star.
-            opacity: _controller.isPlaying ? 0 : 1,
-            duration: Duration(milliseconds: _controller.prefersStill ? 0 : 200),
-            child: child,
+      children: switch (shape) {
+        .sideways => [
+          Row(
+            crossAxisAlignment: .start,
+            spacing: 14,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: .start,
+                  children: [
+                    SizedBox(
+                      height: starHeight,
+                      child: Row(
+                        spacing: 12,
+                        children: [
+                          live(() => _meters(isSmall: true)),
+                          // The smallest phones have no room for words here.
+                          Expanded(
+                            child: LayoutBuilder(
+                              builder: (_, constraints) => constraints.maxWidth < 150 ? const SizedBox() : bubble,
+                            ),
+                          ),
+                          star,
+                        ],
+                      ),
+                    ),
+                    staff(height - starHeight),
+                  ],
+                ),
+              ),
+              SizedBox(
+                width: 180,
+                child: Column(
+                  spacing: 14,
+                  children: [
+                    live(() => _buttons(isSmall: true)),
+                    _palette(isSmall: true, perRow: 3),
+                  ],
+                ),
+              ),
+            ],
           ),
-          child: _key(isNarrow: isNarrow),
-        ),
-        LayoutBuilder(
-          builder: (_, constraints) {
-            _controller.resize(constraints.maxWidth);
-            return ListenableBuilder(listenable: _controller, builder: (_, _) => _drawStaff());
-          },
-        ),
-        if (isStacked) ...[
+          hints,
+        ],
+        .phone => [
+          SizedBox(
+            height: optionsHeight,
+            child: live(() => _options(shape)),
+          ),
+          const SizedBox(height: gap),
+          staff(height - optionsHeight - starHeight - _smallBoxHeight - 2 * gap),
+          SizedBox(
+            height: starHeight,
+            child: Row(
+              children: [
+                Expanded(child: bubble),
+                star,
+              ],
+            ),
+          ),
+          const SizedBox(height: gap),
+          _palette(isSmall: true),
+          hints,
+        ],
+        .tablet => [
+          live(() => _options(shape)),
+          const SizedBox(height: 46),
+          staff(),
           Row(
             children: [
               Expanded(child: bubble),
               star,
             ],
           ),
-          SizedBox(height: isNarrow ? 6 : 14),
-          _palette(isNarrow: isNarrow),
-        ] else
+          const SizedBox(height: 14),
+          _palette(isSmall: false),
+          hints,
+        ],
+        .computer => [
+          live(() => _options(shape)),
+          const SizedBox(height: 46),
+          staff(),
           Row(
             children: [
-              Expanded(flex: 5, child: _palette(isNarrow: false)),
+              Expanded(flex: 5, child: _palette(isSmall: false)),
               const SizedBox(width: 24),
               Expanded(flex: 2, child: bubble),
               star,
             ],
           ),
-        ListenableBuilder(
-          listenable: _controller,
-          builder: (_, _) => _controller.showsSelection
-              ? Padding(
-                  padding: const .only(top: 14),
-                  child: KeyHints(fontSize: isNarrow ? 18 : 21),
-                )
-              : const SizedBox(),
-        ),
-      ],
+          hints,
+        ],
+      },
     );
   }
 
-  Widget _options({required bool isNarrow}) {
-    final size = isNarrow ? 21.0 : 24.0;
-    // Shrinks rather than runs off the side, for people who read with large letters.
-    Widget group(Alignment side, List<Widget> children) => FittedBox(
-      fit: .scaleDown,
-      alignment: side,
-      child: Row(spacing: 6, children: children),
-    );
+  // These shrink rather than run off the side, for people who read with large letters.
 
-    return Row(
-      mainAxisAlignment: .spaceBetween,
+  Widget _options(_Shape shape) => Row(
+    mainAxisAlignment: .spaceBetween,
+    spacing: 6,
+    children: [
+      Flexible(
+        child: _meters(isSmall: shape == .phone, hasTitle: MediaQuery.widthOf(context) >= 720),
+      ),
+      Flexible(child: _buttons(isSmall: shape == .phone)),
+    ],
+  );
+
+  Widget _meters({required bool isSmall, bool hasTitle = false}) => FittedBox(
+    fit: .scaleDown,
+    alignment: .centerLeft,
+    child: Row(
       spacing: 6,
       children: [
-        Flexible(
-          child: group(.centerLeft, [
-            if (!isNarrow && MediaQuery.widthOf(context) >= 720)
-              Padding(
-                padding: const .only(right: 14),
-                child: Semantics(
-                  headingLevel: 1,
-                  child: const Text(
-                    'Make a tune',
-                    style: TextStyle(fontSize: 48, height: 1, color: cream),
-                  ),
-                ),
-              ),
-            for (final meter in Meter.values)
-              Semantics(
-                selected: _controller.score.meter == meter,
-                child: PixelButton(
-                  '${meter.beats}/4',
-                  fontSize: size,
-                  colors: _controller.score.meter == meter ? pickedBox : quietBox,
-                  onPressed: _controller.canUse(meter) ? () => _controller.setMeter(meter) : null,
-                ),
-              ),
-          ]),
-        ),
-        Flexible(
-          child: group(.centerRight, [
-            PixelButton('Start over', fontSize: size, onPressed: _controller.startOver),
-            // Wide enough for either word, so nothing moves when they change places.
-            SizedBox(
-              width: isNarrow ? 66 : 100,
-              child: PixelButton(
-                _controller.isPlaying ? 'Stop' : 'Play',
-                fontSize: size,
-                colors: goldBox,
-                onPressed: _controller.isPlaying
-                    ? _controller.stop
-                    : _controller.score.notes.isEmpty
-                    ? null
-                    : _controller.play,
+        if (hasTitle)
+          Padding(
+            padding: const .only(right: 14),
+            child: Semantics(
+              headingLevel: 1,
+              child: const Text(
+                'Make a tune',
+                style: TextStyle(fontSize: 48, height: 1, color: cream),
               ),
             ),
-          ]),
-        ),
+          ),
+        for (final meter in Meter.values)
+          Semantics(
+            selected: _controller.score.meter == meter,
+            child: PixelButton(
+              '${meter.beats}/4',
+              fontSize: isSmall ? 21 : 24,
+              colors: _controller.score.meter == meter ? pickedBox : quietBox,
+              onPressed: _controller.canUse(meter) ? () => _controller.setMeter(meter) : null,
+            ),
+          ),
       ],
-    );
-  }
+    ),
+  );
 
-  /// Which color is which letter.
-  Widget _key({required bool isNarrow}) {
-    return Semantics(
-      label: 'Every letter has its own color',
-      excludeSemantics: true,
-      child: Center(
-        child: FittedBox(
-          fit: .scaleDown,
-          child: Row(
-            spacing: isNarrow ? 8 : 32,
-            children: [
-              for (var letter = 0; letter < 7; letter++)
-                Row(
-                  spacing: 5,
-                  children: [
-                    CustomPaint(
-                      size: Size.square(isNarrow ? 28 : 40),
-                      painter: KeyStarPainter(letter, widget.art, isSmall: isNarrow),
-                    ),
-                    Text(
-                      'CDEFGAB'[letter],
-                      style: TextStyle(fontSize: isNarrow ? 21 : 26, height: 1, color: letterColor(letter)),
-                    ),
-                  ],
-                ),
-            ],
+  Widget _buttons({required bool isSmall}) => FittedBox(
+    fit: .scaleDown,
+    alignment: .centerRight,
+    child: Row(
+      spacing: 6,
+      children: [
+        PixelButton('Start over', fontSize: isSmall ? 21 : 24, onPressed: _controller.startOver),
+        // Wide enough for either word, so nothing moves when they change places.
+        SizedBox(
+          width: isSmall ? 66 : 100,
+          child: PixelButton(
+            _controller.isPlaying ? 'Stop' : 'Play',
+            fontSize: isSmall ? 21 : 24,
+            colors: goldBox,
+            onPressed: _controller.isPlaying
+                ? _controller.stop
+                : _controller.score.notes.isEmpty
+                ? null
+                : _controller.play,
           ),
         ),
-      ),
-    );
-  }
+      ],
+    ),
+  );
 
   /// What the star has to say.
   Widget _bubble(double size) {
@@ -374,34 +436,41 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
     return _keys = StaffKeys(_controller);
   }
 
-  Widget _source(NoteValue value, {required bool isNarrow}) => ValueListenableBuilder(
+  Widget _source(NoteValue value, {required bool isSmall}) => ValueListenableBuilder(
     valueListenable: _controller.selectionShown,
     builder: (_, showsKey, _) => _Source(
       value,
       widget.art,
-      isNarrow: isNarrow,
+      isSmall: isSmall,
       showsKey: showsKey,
       onAdd: () => _controller.add(value),
       key: ValueKey(value),
     ),
   );
 
-  Widget _palette({required bool isNarrow}) {
+  Widget _palette({required bool isSmall, int perRow = 6}) {
+    final gap = isSmall ? 5.0 : 10.0;
     return Stack(
       children: [
-        Row(
-          spacing: isNarrow ? 5 : 10,
+        Column(
+          spacing: gap,
           children: [
-            for (final value in NoteValue.values)
-              Expanded(
-                child: MouseRegion(
-                  cursor: SystemMouseCursors.grab,
-                  child: _grab(
-                    onGrab: (event) =>
-                        _controller.pickNew(value, _onStaff(event.position), isTouch: event.kind == .touch),
-                    child: _source(value, isNarrow: isNarrow),
-                  ),
-                ),
+            for (var first = 0; first < NoteValue.values.length; first += perRow)
+              Row(
+                spacing: gap,
+                children: [
+                  for (final value in NoteValue.values.skip(first).take(perRow))
+                    Expanded(
+                      child: MouseRegion(
+                        cursor: SystemMouseCursors.grab,
+                        child: _grab(
+                          onGrab: (event) =>
+                              _controller.pickNew(value, _onStaff(event.position), isTouch: event.kind == .touch),
+                          child: _source(value, isSmall: isSmall),
+                        ),
+                      ),
+                    ),
+                ],
               ),
           ],
         ),
@@ -418,7 +487,7 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
                   child: Center(
                     child: Text(
                       'Drop here to remove',
-                      style: TextStyle(fontSize: isNarrow ? 22 : 26, height: 1, color: cream),
+                      style: TextStyle(fontSize: isSmall ? 22 : 26, height: 1, color: cream),
                     ),
                   ),
                 );
@@ -436,7 +505,7 @@ class _Source extends StatefulWidget {
   const _Source(
     this.value,
     this.art, {
-    required this.isNarrow,
+    required this.isSmall,
     required this.showsKey,
     required this.onAdd,
     super.key,
@@ -444,7 +513,7 @@ class _Source extends StatefulWidget {
 
   final NoteValue value;
   final Art art;
-  final bool isNarrow;
+  final bool isSmall;
 
   /// Whether to show the key that sets this length.
   final bool showsKey;
@@ -459,8 +528,8 @@ class _SourceState extends State<_Source> {
 
   @override
   Widget build(BuildContext context) {
-    final _Source(:value, :art, :isNarrow, :onAdd) = widget;
-    final space = isNarrow ? 10.0 : 14.0;
+    final _Source(:value, :art, :isSmall, :onAdd) = widget;
+    final space = isSmall ? 10.0 : 14.0;
     final name = value.label.replaceFirst(' note', '');
     return FocusableActionDetector(
       includeFocusSemantics: false,
@@ -484,29 +553,29 @@ class _SourceState extends State<_Source> {
           child: CustomPaint(
             painter: PixelBox(noteBox, focused: _isFocused),
             child: SizedBox(
-              height: isNarrow ? 82 : 124,
+              height: isSmall ? _smallBoxHeight : 124,
               child: Stack(
                 fit: .expand,
                 children: [
                   if (widget.showsKey)
                     Positioned(
-                      left: isNarrow ? 6 : 9,
-                      top: isNarrow ? 4 : 7,
+                      left: isSmall ? 6 : 9,
+                      top: isSmall ? 4 : 7,
                       child: Text(
                         '${value.index + 1}',
-                        style: TextStyle(fontSize: isNarrow ? 16 : 21, height: 1, color: gold),
+                        style: TextStyle(fontSize: isSmall ? 16 : 21, height: 1, color: gold),
                       ),
                     ),
                   Column(
                     children: [
-                      SizedBox(height: isNarrow ? 4 : 14),
+                      SizedBox(height: isSmall ? 4 : 14),
                       CustomPaint(size: Size(3 * space, 4.2 * space), painter: NoteIconPainter(value, art, space)),
                       Expanded(
                         child: Center(
                           child: Text(
                             '${name[0].toUpperCase()}${name.substring(1)}',
                             textAlign: .center,
-                            style: TextStyle(fontSize: isNarrow ? 16 : 21, height: .85, color: cream),
+                            style: TextStyle(fontSize: isSmall ? 16 : 21, height: .85, color: cream),
                           ),
                         ),
                       ),

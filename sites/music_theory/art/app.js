@@ -8,7 +8,7 @@ const trim=(p,cx,cy)=>{let a=p.w,b=p.h,c=0,e=0;for(let y=0;y<p.h;y++)for(let x=0
 const EIGHTH='M-.3 -.33C.1 -.2 .3 -.35 .42 -.55L0 1L.16 1L.68 -.85L.56 -.85C.4 -.6 .1 -.4 -.12 -.55z',QUARTER='M-.3 -1.5L.4 -.6C.05 -.2 .05 0 .5 .65C-.1 .4 -.35 .75 .1 1.4C-.75 .95 -.65 .2 0 .3L-.45 -.35C0 -.7 0 -1 -.3 -1.5z';
 const DIGIT={4:['fill','M.15 .08L.6 .08L.6 1.15L.95 1.15L.95 1.5L.6 1.5L.6 1.92L.2 1.92L.2 1.5L-.95 1.5L-.95 1.15zM.2 .62L-.38 1.15L.2 1.15z'],3:['stroke','M-.7 .5C-.55 .15 .62 .1 .58 .55C.55 .92 .1 .95 -.2 .95C.2 .95 .72 1 .7 1.42C.66 1.9 -.6 1.88 -.75 1.45'],2:['stroke','M-.7 .6C-.65 .12 .68 .1 .62 .62C.55 1.1 -.45 1.25 -.7 1.72L.82 1.72']};
 function sheet(){const out={},N=80,at=(s,cx,cy,f)=>g=>{g.translate(cx,cy);g.scale(s,s);f(g)};
- for(const s of[5,7,9]){
+ for(const s of[5,6,7,9]){
   const add=(name,cy,f,edge=true)=>{out[`${name}.${s}`]=trim(mask(N,N,at(s,40.5,cy,f)),40.5,cy);if(edge)out[`${name}.edge.${s}`]=trim(mask(N,N,at(s,40.5,cy,f),1),40.5,cy)};
   // Heads are drawn twice: on a line their middle is the middle of a pixel, and in a space it can be between two.
   for(const[where,cy]of[['line',40.5],['space',40]]){const e=(g,w,h,r)=>{g.beginPath();g.ellipse(0,0,w,h,r,0,7);g.fill()},hole=g=>{g.globalCompositeOperation='destination-out'};
@@ -19,8 +19,7 @@ function sheet(){const out={},N=80,at=(s,cx,cy,f)=>g=>{g.translate(cx,cy);g.scal
   for(const n of[2,3,4])add('digit'+n,40,g=>{g.lineWidth=.4;DIGIT[n][0]=='fill'?g.fill(new Path2D(DIGIT[n][1]),'evenodd'):g.stroke(new Path2D(DIGIT[n][1]))});
   const r=Math.round(s*2.6),w=r*2+1,d=new Uint8ClampedArray(w*w*4);for(let y=0;y<w;y++)for(let x=0;x<w;x++){const q=Math.hypot(x-r,y-r)/r;if(q<1){const a=Math.max(0,Math.round((1-q)**2*7+bay(x,y)*.9)/7)*.75;d.set([255,255,255,a*255],(y*w+x)*4)}}out[`glow.${s}`]={w,h:w,d,x:r+.5,y:r+.5}}
  const star=(name,r,pose,rot)=>out[name]=trim(cutScene(r*6,r*6,sc=>buddy(sc,r*3,r*3,r,{pose,glow:0,rot,out:'#1a0c24'})),r*3,r*3);
- star('teach.9',30,'teach',0);star('teach.5',17,'teach',0);star('fly.9',18,'fly',.12);star('fly.7',14,'fly',.12);star('fly.5',10,'fly',.12);
- for(const[n,r]of[[9,11],[5,8]])for(let i=0;i<7;i++)out[`key${i}.${n}`]=trim(cutScene(40,40,sc=>sc.star(20,20,r,{key:.5,cols:[.45,0,.3,.6].map((t,k)=>mix(hex(PITCH[i]),k?[255,255,255]:[60,30,80],t)),out:'#120c26'})),20.5,20.5);
+ star('teach.9',30,'teach',0);star('teach.5',17,'teach',0);star('fly.9',18,'fly',.12);star('fly.7',14,'fly',.12);star('fly.6',12,'fly',.12);star('fly.5',10,'fly',.12);
  out.comet=trim(cutScene(40,40,sc=>sc.star(20,20,6,{key:.5,cols:R(['#ffd159','#ffe894','#fffbe0']),out:'#fffbe0'})),20.5,20.5);
  // Shelves, tallest first.
  const W=256,names=Object.keys(out).sort((a,b)=>out[b].h-out[a].h);let x=0,y=0,row=0;for(const n of names){const p=out[n];if(x+p.w>W){x=0;y+=row+1;row=0}p.left=x;p.top=y;x+=p.w+1;row=Math.max(row,p.h)}

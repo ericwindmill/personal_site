@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../look/art.dart';
+import '../look/box.dart';
 import '../look/colors.dart';
 import '../look/trail.dart';
 import '../music/engraving.dart';
@@ -153,6 +154,7 @@ class MusicPainter extends CustomPainter {
       _paintRest(canvas, rest);
     }
     if (controller.drag case Drag(hasMoved: true, :final landing?, :final isRefused, :final note)) {
+      _paintPitch(canvas, landing, note.step);
       _paintLanding(canvas, landing, note, isRefused ? bad : gold);
     }
     if (controller.isPlaying) _paintConstellation(canvas);
@@ -300,6 +302,17 @@ class MusicPainter extends CustomPainter {
       ..draw(canvas, '$name.${_size(s)}', Offset(x, y), tint: restColor, opacity: fade);
   }
 
+  /// Lights up the line or the space the note is on, all the way across, so it shows on both sides of a finger.
+  void _paintPitch(Canvas canvas, Landing landing, int step) {
+    final row = _layout.rowOf(min(landing.start, controller.score.capacity - 1));
+    final y = _layout.y(step, row);
+    final right = snap(_layout.lead + _layout.barsIn(row) * _layout.barWidth);
+    final color = pitchColor(step);
+    final reach = step.isEven ? 2 * pixel + 1 : _layout.space / 2 - 1;
+    canvas.drawRect(Rect.fromLTRB(0, y - reach, right, y + reach), flat(color.withValues(alpha: .32)));
+    if (step.isEven) canvas.drawRect(Rect.fromLTRB(0, y - 1, right, y + 1), flat(color));
+  }
+
   /// A dashed line for an insert, and a tint over what gets filled or replaced.
   void _paintLanding(Canvas canvas, Landing landing, Note note, Color color) {
     if (landing.kind == .home || landing.start >= controller.score.capacity) return;
@@ -386,7 +399,13 @@ class TailPainter extends _PagePainter {
 
 /// The star, the note in the hand, and one that was just thrown away.
 class AbovePainter extends _PagePainter {
-  AbovePainter(super.controller, super.art, super.staffOffset);
+  AbovePainter(super.controller, super.art, super.staffOffset, {required this.isSmall, required this.isLow});
+
+  /// Whether the star has little room.
+  final bool isSmall;
+
+  /// Whether the star talks right above the staff. Names stay out of its way.
+  final bool isLow;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -395,12 +414,44 @@ class AbovePainter extends _PagePainter {
     if (controller.flight case final flight?) {
       art.draw(canvas, 'fly.${_size(s)}', flight.at);
     } else if (controller.home?.call() case final home?) {
-      art.draw(canvas, s < 14 ? 'teach.5' : 'teach.9', home);
+      art.draw(canvas, isSmall ? 'teach.5' : 'teach.9', home);
     }
     if (controller.gone case final gone?) _paintShootingStar(canvas, gone.at, gone.progress);
 
-    final drag = controller.drag;
-    if (drag == null || !drag.hasMoved) return;
+    if (controller.drag case final drag? when drag.hasMoved) _paintHeld(canvas, drag);
+    if (controller.named case final named?) _paintName(canvas, size, named);
+  }
+
+  /// The letter of a note on a tag above it, clear of a finger.
+  void _paintName(Canvas canvas, Size size, ({int step, Offset at, double opacity}) named) {
+    final s = controller.layout.space;
+    final color = pitchColor(named.step);
+    final tag = s < 18 ? const Size(36, 40) : const Size(44, 48);
+    final origin = staffOffset();
+    var at = named.at - Offset(0, 3.5 * s + tag.height / 2 + 8);
+    // Where there is no room above, it makes way to the side.
+    final short = tag.height / 2 + (isLow ? origin.dy - 6 : 4) - (at.dy + origin.dy);
+    if (short > 0) {
+      final side = named.at.dx + origin.dx < size.width - 90 ? 1 : -1;
+      at += Offset(side * min(3 * short, tag.width / 2 + s + 12), short);
+    }
+    final box = Rect.fromCenter(center: at, width: tag.width, height: tag.height);
+    canvas
+      ..saveLayer(box.inflate(4 * pixel), Paint()..color = Color.fromRGBO(0, 0, 0, named.opacity))
+      ..translate(snap(box.left), snap(box.top));
+    const PixelBox((fill: sky, edge: sky, line: null)).paintOn(canvas, (Offset.zero & tag).inflate(pixel));
+    PixelBox((fill: color, edge: Color.lerp(color, sky, .45)!, line: null)).paint(canvas, tag);
+    _text(
+      canvas,
+      'CDEFGAB'[(named.step + 2) % 7],
+      Offset(tag.width / 2, tag.height / 2 - 2),
+      TextStyle(fontFamily: 'Jersey 15', fontSize: tag.height * .85, height: 1, color: darkInk),
+    );
+    canvas.restore();
+  }
+
+  void _paintHeld(Canvas canvas, Drag drag) {
+    final s = controller.layout.space;
     final isOff = drag.landing == null;
     final shape = _NoteShape(drag.note.value, drag.at, space: s, tip: drag.note.step < 4 ? -3.5 * s : 3.5 * s);
     shape
@@ -460,7 +511,7 @@ class SkyPainter extends CustomPainter {
         canvas.drawRect(at & const Size.square(pixel), flat(color.withValues(alpha: light)));
       }
     }
-    final clouds = size.width < 600 ? art.smallClouds : art.clouds;
+    final clouds = size.width < 600 || size.height < 480 ? art.smallClouds : art.clouds;
     final (width, height) = (clouds.width * pixel, clouds.height * pixel);
     final paint = Paint()
       ..filterQuality = .none
@@ -496,21 +547,6 @@ class NoteIconPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(NoteIconPainter oldDelegate) => oldDelegate.value != value || oldDelegate.space != space;
-}
-
-/// One of the seven stars that show which color is which letter.
-class KeyStarPainter extends CustomPainter {
-  const KeyStarPainter(this.letter, this.art, {required this.isSmall});
-
-  final int letter;
-  final Art art;
-  final bool isSmall;
-
-  @override
-  void paint(Canvas canvas, Size size) => art.draw(canvas, 'key$letter.${isSmall ? 5 : 9}', size.center(.zero));
-
-  @override
-  bool shouldRepaint(KeyStarPainter oldDelegate) => oldDelegate.isSmall != isSmall;
 }
 
 /// Ticks counted in beats, such as "2.5".

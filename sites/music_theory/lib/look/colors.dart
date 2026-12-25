@@ -19,9 +19,6 @@ const _pitches = [
   Color(0xFFDCA0FF),
 ];
 
-/// The color of a letter, counted from C.
-Color letterColor(int letter) => _pitches[letter];
-
 /// The color of a note on the staff. The bottom line is E, two letters after C.
 Color pitchColor(int step) => _pitches[(step + 2) % 7];
 

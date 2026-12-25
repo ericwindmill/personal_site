@@ -7,24 +7,36 @@ import '../music/score.dart';
 /// Every bar is the same width and every eighth has its own fixed spot in it, so a place depends only on this and
 /// never on the other notes.
 class StaffLayout {
-  StaffLayout._(this.meter, this.bars, this.barsPerRow, this.space, this.slot);
+  StaffLayout._(this.meter, this.bars, this.barsPerRow, this.space, this.slot, double height) {
+    // Room that is left over goes between the rows, up to a point.
+    final tight = (_tightAbove + 4 + _tightBelow) * space;
+    final spare = (min(height / rows, 10.8 * space) - tight).clamp(0, double.infinity);
+    // Whole pixels of the art, like [space], so every row is drawn the same.
+    _above = ((_tightAbove * space + spare / 2) / 2).floor() * 2;
+    rowHeight = ((tight + spare) / 2).floor() * 2;
+  }
 
-  factory StaffLayout.fit(double width, {required Meter meter, required int bars}) {
-    // Five, seven or nine pixels of the art, which has notes in just those sizes.
-    final space = width < 580
-        ? 10.0
-        : width < 960
-        ? 14.0
-        : 18.0;
-    late double slot;
-    // As many bars to a row as leave room for a finger or a mouse. Measured with 4/4, so rows don't change with
-    // the time signature.
-    for (final perRow in [bars, 2, 1]) {
-      final room = width - _lead * space - perRow * _barPad * space - 2;
-      slot = room / (perRow * Meter.fourFour.ticks);
-      if (slot >= 1.9 * space || perRow == 1) return StaffLayout._(meter, bars, perRow, space, min(slot, 4 * space));
+  /// The largest staff that fits. When none does, the smallest, and the page scrolls.
+  factory StaffLayout.fit(double width, {required Meter meter, required int bars, double height = double.infinity}) {
+    // Whole pixels of the art, which has notes in just these sizes.
+    final sizes = [if (width >= 960) 18.0, if (width >= 580 || height.isFinite) 14.0, 12.0, 10.0];
+    StaffLayout? layout;
+    // How far apart eighths are, in spaces: enough for a finger, or else just enough to tell them apart. That is only
+    // for low and wide places, where more rows would be worse.
+    for (final apart in [1.9, if (width > 1.2 * height) 1.5]) {
+      for (final space in sizes) {
+        // Measured with 4/4, so rows don't change with the time signature.
+        for (final perRow in [bars, 2, 1]) {
+          final room = width - _lead * space - perRow * _barPad * space - 2;
+          final slot = room / (perRow * Meter.fourFour.ticks);
+          if (slot < apart * space && perRow > 1) continue;
+          layout = StaffLayout._(meter, bars, perRow, space, min(slot, 4 * space), height);
+          if (slot >= apart * space && layout.height <= height) return layout;
+          break;
+        }
+      }
     }
-    throw StateError('unreachable');
+    return layout!;
   }
 
   /// Room for the clef and time signature, in spaces.
@@ -33,9 +45,14 @@ class StaffLayout {
   /// From a bar line to the first note after it, in spaces.
   static const _barPad = 1.7;
 
-  /// Phones get tighter rows, so the staff and the notes to drag fit on the screen together.
-  double get _above => space < 14 ? 2.6 : 3;
-  double get _below => space < 14 ? 3.6 : 3.8;
+  /// The least room above and below a staff, in spaces.
+  static const _tightAbove = 2.2;
+  static const _tightBelow = 3.2;
+
+  /// From the top of a row to its highest line.
+  late final double _above;
+
+  late final double rowHeight;
 
   static const lowestStep = -4;
   static const highestStep = 12;
@@ -54,8 +71,6 @@ class StaffLayout {
   double get lead => _lead * space;
   double get barWidth => _barPad * space + meter.ticks * slot;
 
-  /// A whole number of pixels, like [space], so every row is drawn the same.
-  double get rowHeight => ((_above + 4 + _below) * space / 2).round() * 2;
   double get width => lead + barsPerRow * barWidth;
   double get height => rows * rowHeight;
 
@@ -75,7 +90,7 @@ class StaffLayout {
   }
 
   /// The middle of a line or a space. Lines are one pixel of the art thick, so that is one to the side of its edge.
-  double y(int step, int row) => row * rowHeight + (_above + (8 - step) / 2) * space + 1;
+  double y(int step, int row) => row * rowHeight + _above + (8 - step) / 2 * space + 1;
 
   /// The time and pitch at a point, or null when it is off the staff.
   ({double at, int step})? locate(double x, double y) {
@@ -84,7 +99,7 @@ class StaffLayout {
     final row = (y / rowHeight).floor().clamp(0, rows - 1);
     final inRow = ((x - lead) / barWidth).floor().clamp(0, barsIn(row) - 1);
     final inBar = (x - lead - inRow * barWidth - _barPad * space) / slot;
-    final step = (8 - 2 * ((y - row * rowHeight) / space - _above)).round();
+    final step = (8 - 2 * (y - row * rowHeight - _above) / space).round();
     return (
       at: (row * barsPerRow + inRow) * meter.ticks + inBar.clamp(0, meter.ticks - .01),
       step: step.clamp(lowestStep, highestStep),

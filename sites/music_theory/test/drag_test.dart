@@ -161,7 +161,7 @@ void main() {
   });
 
   testWidgets('on a short phone, notes drag and the rest of the page scrolls', (tester) async {
-    await open(tester, size: const Size(375, 420));
+    await open(tester, size: const Size(375, 500));
     final scroll = tester.state<ScrollableState>(find.byType(Scrollable)).position;
 
     var gesture = await drag(tester, head(1), head(1) + const Offset(0, -40), kind: .touch);
@@ -171,9 +171,41 @@ void main() {
     expect(starts(), before);
     expect(controller.score.note(1)!.step, greaterThan(4));
 
-    gesture = await drag(tester, const Offset(300, 380), const Offset(300, 200), kind: .touch);
+    gesture = await drag(tester, const Offset(300, 450), const Offset(300, 270), kind: .touch);
     await gesture.up();
     await tester.pumpAndSettle();
-    expect(scroll.pixels, greaterThan(100));
+    expect(scroll.pixels, greaterThan(50));
+  });
+
+  for (final (size, space) in const [
+    (Size(390, 664), 12),
+    (Size(390, 844), 14),
+    (Size(844, 340), 14),
+    (Size(740, 300), 12),
+    (Size(568, 270), 10),
+  ]) {
+    testWidgets('everything fits on a phone of ${size.width} by ${size.height}', (tester) async {
+      await open(tester, size: size);
+      expect(tester.state<ScrollableState>(find.byType(Scrollable)).position.maxScrollExtent, 0);
+      expect(controller.layout.space, space);
+    });
+  }
+
+  testWidgets('a note shows its name in the hand, and for a moment after', (tester) async {
+    await open(tester);
+    expect(controller.named, isNull);
+    // From G, on the second line, up to the middle one.
+    final gesture = await drag(tester, head(2), head(2) - Offset(0, controller.layout.space));
+    expect(controller.named!.step, 4);
+    await gesture.up();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(controller.named!.step, 4);
+    await tester.pumpAndSettle();
+    expect(controller.named, isNull);
+
+    final removing = await drag(tester, head(2), source(tester, .half));
+    expect(controller.named, isNull);
+    await removing.up();
+    await tester.pumpAndSettle();
   });
 }

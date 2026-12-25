@@ -29,14 +29,15 @@ class PixelBox extends CustomPainter {
   }
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final box = Offset.zero & size;
+  void paint(Canvas canvas, Size size) => paintOn(canvas, Offset.zero & size);
+
+  void paintOn(Canvas canvas, Rect box) {
     if (focused) canvas.drawPath(_shape(box.inflate(2 * pixel)), flat(gold));
     if (focused) canvas.drawPath(_shape(box.inflate(pixel)), flat(sky));
     canvas.drawPath(_shape(box), flat(colors.edge));
     final line = colors.line == null ? 0.0 : pixel;
     canvas.drawPath(
-      _shape(Rect.fromLTRB(line, line, size.width - line, size.height - 2 * pixel)),
+      _shape(Rect.fromLTRB(box.left + line, box.top + line, box.right - line, box.bottom - 2 * pixel)),
       flat(colors.fill),
     );
   }

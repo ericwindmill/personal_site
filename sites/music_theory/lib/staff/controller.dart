@@ -176,7 +176,7 @@ class StaffController extends ChangeNotifier {
 
   StaffLayout get layout => _layout!;
   StaffLayout? _layout;
-  double _width = 0;
+  Size _room = .zero;
 
   Engraving get engraving => _engraving;
   late Engraving _engraving;
@@ -186,6 +186,21 @@ class StaffController extends ChangeNotifier {
 
   /// The last note that was let go off the staff. It turns into a shooting star, and this is how far along that is.
   ({NoteValue value, Offset at, double progress})? gone;
+
+  /// The note to show the name of: the one in the hand, and for a moment the one that was just let go.
+  ({int step, Offset at, double opacity})? get named {
+    if (_drag case final drag?) {
+      return drag.hasMoved && drag.landing == null || drag.isNew && !drag.hasMoved
+          ? null
+          : (step: drag.note.step, at: drag.at, opacity: 1);
+    }
+    final note = _score.note(_let ?? -1);
+    if (note == null) return null;
+    return (step: note.step, at: _sprites['${note.id}/0']!.at, opacity: min(1, _letTime / _fadeTime));
+  }
+
+  int? _let;
+  double _letTime = 0;
 
   /// How visible each rest is, from 0 to 1. New ones fade in.
   double restFade(Rest rest) => _rests[_restKey(rest)] ?? 1;
@@ -264,6 +279,7 @@ class StaffController extends ChangeNotifier {
     stop();
     _score = score;
     _drag = null;
+    _let = null;
     _outcome = null;
     _relayout();
     notifyListeners();
@@ -278,6 +294,7 @@ class StaffController extends ChangeNotifier {
         (midi: midiPitch(note.step), at: time(note.start), length: time(note.value.ticks)),
     ]);
     _playSeconds = 0;
+    _let = null;
     _wake();
     notifyListeners();
   }
@@ -303,15 +320,15 @@ class StaffController extends ChangeNotifier {
     if (now >= end * _secondsPerTick) stop();
   }
 
-  /// Fits the staff to a width. Safe to call while building.
-  void resize(double width) {
-    if (width == _width) return;
-    _width = width;
+  /// Fits the staff to the room there is for it. Safe to call while building.
+  void resize(Size room) {
+    if (room == _room) return;
+    _room = room;
     _relayout();
   }
 
   void _relayout() {
-    _layout = StaffLayout.fit(_width, meter: _score.meter, bars: _score.bars);
+    _layout = StaffLayout.fit(_room.width, height: _room.height, meter: _score.meter, bars: _score.bars);
     _place();
     for (final sprite in _sprites.values) {
       sprite.jump();
@@ -392,6 +409,11 @@ class StaffController extends ChangeNotifier {
     if (gone case final fading?) {
       final progress = fading.progress + seconds / _goneTime;
       gone = progress >= 1 ? null : (value: fading.value, at: fading.at, progress: progress);
+      isMoving = true;
+    }
+    if (_let != null) {
+      _letTime -= seconds;
+      if (_letTime <= 0) _let = null;
       isMoving = true;
     }
     final countsTo = _drag?.hasMoved ?? false ? 1.0 : 0.0;
@@ -578,6 +600,7 @@ class StaffController extends ChangeNotifier {
     _selected = piece.note.id;
     frames.tick();
     final at = sprite(piece).at;
+    _let = null;
     _drag = Drag._(
       original: _score,
       note: piece.note,
@@ -595,6 +618,7 @@ class StaffController extends ChangeNotifier {
     stop();
     _outcome = null;
     selectionShown.value = false;
+    _let = null;
     // Held above a finger, so it can be seen.
     final grab = isTouch ? const Offset(0, -46) : Offset.zero;
     _drag = Drag._(
@@ -681,6 +705,9 @@ class StaffController extends ChangeNotifier {
       // Keys carry on from here.
       _selected = note.id;
       hasFocus = true;
+      _let = note.id;
+      _letTime = .8;
+      _wake();
     }
     _letGo();
     notifyListeners();
