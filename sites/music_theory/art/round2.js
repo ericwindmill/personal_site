@@ -45,7 +45,21 @@ const tray2=(m,ph,c,out,y=ph?380:342)=>VAL.forEach((v,i)=>m.note(v,(ph?19+i*31.4
 // true where a background star would sit on a staff and could be taken for part of the music
 const offStaff=(y0,pitch,ph)=>(x,y)=>{if(ph?y<52:y<50&&(x<275||x>475))return 1;for(let r=0;r<(ph?4:2);r++){const t=y0+r*pitch;if(y>t-(ph?8:12)&&y<t+(ph?32:48))return 1}return 0};
 const solid=(sc,c)=>{c=hex(c);for(let i=0;i<sc.p.length;i++)sc.p[i]=c[i%3]};
-const PLAYED=['#ffe066'];
+// Ground: a flat shape with an ink outline and a grassy, dithered edge.
+function land(sc,fn,body,rim){const a=hex(body),b=hex(rim),m=mix(a,b,.4).map(Math.round),k=hex(INK);for(let x=0;x<sc.W;x++){const y=Math.round(fn(x)),g=h2(x>>1,7)*3|0;for(let j=y-1-g;j<sc.H;j++){const d=j-y+g;sc.set(x,j,d<0?k:d<2?b:d<7&&bay(x,j)>d/7-.35?m:a)}}}
+function observatory(sc,ox,oy,k){
+  const Q=(fn,c,e=0)=>sc.layer(g=>{g.translate(ox,oy);g.scale(k,k);g.lineJoin='round';fn(g);if(e){g.lineWidth=e/k;g.stroke()}g.fill()},c),box=(x,y,w,h)=>g=>{g.beginPath();g.rect(x,y,w,h)},dome=g=>{g.beginPath();g.arc(0,-14,40,Math.PI,0);g.closePath()};
+  sc.glow(ox-14*k|0,oy-46*k|0,60*k|0,'#ffc85a',.35);
+  const TA=-2.45,along=(a,b,w)=>g=>{g.save();g.translate(-8,-34);g.rotate(TA);g.beginPath();g.rect(a,-w/2,b-a,w);g.restore()},tube=along(-12,44,11);
+  Q(dome,INK,3);Q(dome,(x,y)=>steps(R(['#2a2f78','#3f4cb4','#6278ea','#93a8ff']),.72-(x-ox)/(40*k)*.35-(y-oy+34*k)/(40*k)*.3,x,y));
+  const slit=g=>{g.beginPath();g.moveTo(-26,-14);g.bezierCurveTo(-26,-36,-18,-50,-10,-53);g.lineTo(6,-54);g.bezierCurveTo(-4,-44,-6,-30,-6,-14);g.closePath()};Q(slit,INK,2);Q(slit,'#ffd977');
+  Q(tube,INK,3);Q(tube,'#c99a50');Q(along(-12,44,4),'#f4d08a');for(const[a,b,w]of[[40,50,16],[14,19,13],[-16,-10,8]]){Q(along(a,b,w),INK,3);Q(along(a,b,w),a==40?'#93a8ff':'#8c5f34')}
+  Q(box(-46,-14,92,9),INK,3);Q(box(-46,-14,92,9),'#8c7ad0');Q(box(-39,-5,78,40),INK,3);Q(box(-39,-5,78,40),(x,y)=>steps(R(['#2c2558','#4a3f8c','#5f52ac']),.85-(x-ox)/(40*k)*.45,x,y));Q(g=>{g.beginPath();g.arc(16,12,7,Math.PI,0);g.lineTo(23,24);g.lineTo(9,24);g.closePath()},'#ffd977',2);}
+function shelf(sc,ph){const sy=ph?400:366,sx=ph?0:118,sw=ph?sc.W:404;for(let j=-1;j<(ph?22:26);j++)for(let i=0;i<sw;i++)sc.set(sx+i,sy+j,hex(j<0||j==(ph?21:25)?INK:j<2?'#a87a58':'#5a3a3e'))}
+// A jar for each note value, standing on y = sy.
+function jars(sc,ph,sy){
+  VAL.forEach((v,i)=>{const x=Math.round(ph?19+i*31.4:155+i*66),w=ph?12:20,h=ph?32:44,top=sy-h;sc.glow(x,top+h*.55|0,w*1.9|0,'#ffc85a',.38);const J=e=>g=>{g.beginPath();g.roundRect(x-w-e,top+4-e,w*2+e*2,h-5+e,ph?5:8);g.fill()};sc.layer(J(1),INK);sc.layer(J(0),'#8fb4e8');sc.layer(J(-1),(X,Y)=>Math.hypot(X-x,(Y-top-h*.55)*.8)/w+bay(X,Y)*.4<.72?hex('#4a3a3a'):hex('#1d2348'));
+   sc.layer(g=>g.fillRect(x-w+2,top+9,1,h*.45),'#dcebff');sc.layer(g=>g.fillRect(x-w*.72-1,top-3,w*1.44+2,8),INK);sc.layer(g=>g.fillRect(x-w*.72,top-2,w*1.44,6),'#c99a6a');sc.layer(g=>g.fillRect(x-w*.72,top-2,w*1.44,2),'#eac69a')});}
 Object.assign(BO,{
  // 1. The first round's night, solid, with clouds where the hills were
  D(ph){const W=ph?195:640,H=ph?422:400,sc=new Scene(W,H),m=new Music(W,H);solid(sc,'#05072e');dots(sc,ph?70:150,3,H*.75,DOTCOLS,offStaff(ph?60:76,ph?58:88,ph));
@@ -73,24 +87,8 @@ Object.assign(BO,{
  // 3. Playing: the star flies over the tune and the notes light up into a constellation
  F(ph){const W=ph?195:640,H=ph?422:400,sc=new Scene(W,H),m=new Music(W,H);solid(sc,'#08070f');dots(sc,ph?64:140,51,H*.7,['#6f78c8','#c86f8a','#6fc8a8','#ffe9a8'],offStaff(ph?72:98,ph?60:90,ph));
   const s=ph?6:9,f=frames(ph?{x:7,y:72,w:181,s,per:1,pitch:60}:{x:30,y:98,w:580,s,per:2,pitch:90}),lit=(b,t)=>b<1||b==1&&t<=1;
-  // ground: flat shapes with ink outlines
-  const land=(fn,body,rim)=>{for(let x=0;x<W;x++){const y=Math.round(fn(x)),g=h2(x>>1,7)*3|0;for(let j=y-1-g;j<H;j++){const d=j-y+g;sc.set(x,j,hex(d<0?INK:d<2?rim:d<7&&bay(x,j)>d/7-.35?mix(hex(body),hex(rim),.45).map(v=>v)&&rimmix(body,rim):body))}}};
-  const rimmix=(a,b)=>'#'+mix(hex(a),hex(b),.4).map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
-  const k=ph?.52:1,ox=ph?154:548,oy=ph?345:300;
-  land(x=>(ph?338:292)+Math.sin(x/W*7+1)*(ph?5:12),'#12122a','#2a2c5c');
-  // the observatory
-  const Q=(fn,c,e=0)=>sc.layer(g=>{g.translate(ox,oy);g.scale(k,k);g.lineJoin='round';fn(g);if(e){g.lineWidth=e/k;g.stroke()}g.fill()},c),box=(x,y,w,h)=>g=>{g.beginPath();g.rect(x,y,w,h)},dome=g=>{g.beginPath();g.arc(0,-14,40,Math.PI,0);g.closePath()};
-  sc.glow(ox-14*k|0,oy-46*k|0,60*k|0,'#ffc85a',.35);
-  const TA=-2.45,along=(a,b,w)=>g=>{g.save();g.translate(-8,-34);g.rotate(TA);g.beginPath();g.rect(a,-w/2,b-a,w);g.restore()},tube=along(-12,44,11);
-  Q(dome,INK,3);Q(dome,(x,y)=>steps(R(['#2a2f78','#3f4cb4','#6278ea','#93a8ff']),.72-(x-ox)/(40*k)*.35-(y-oy+34*k)/(40*k)*.3,x,y));
-  const slit=g=>{g.beginPath();g.moveTo(-26,-14);g.bezierCurveTo(-26,-36,-18,-50,-10,-53);g.lineTo(6,-54);g.bezierCurveTo(-4,-44,-6,-30,-6,-14);g.closePath()};Q(slit,INK,2);Q(slit,'#ffd977');
-  Q(tube,INK,3);Q(tube,'#c99a50');Q(along(-12,44,4),'#f4d08a');for(const[a,b,w]of[[40,50,16],[14,19,13],[-16,-10,8]]){Q(along(a,b,w),INK,3);Q(along(a,b,w),a==40?'#93a8ff':'#8c5f34')}
-  Q(box(-46,-14,92,9),INK,3);Q(box(-46,-14,92,9),'#8c7ad0');Q(box(-39,-5,78,40),INK,3);Q(box(-39,-5,78,40),(x,y)=>steps(R(['#2c2558','#4a3f8c','#5f52ac']),.85-(x-ox)/(40*k)*.45,x,y));Q(g=>{g.beginPath();g.arc(16,12,7,Math.PI,0);g.lineTo(23,24);g.lineTo(9,24);g.closePath()},'#ffd977',2);
-  land(x=>(ph?356:326)+Math.cos(x/W*6)*(ph?3:8),'#17183a','#3a4a8c');
-  // the shelf, and a jar for each note value
-  const sy=ph?400:366,sx=ph?0:118,sw=ph?W:404;for(let j=-1;j<(ph?22:26);j++)for(let i=0;i<sw;i++){const d=hex(j<0||j==(ph?21:25)?INK:j<2?'#a87a58':'#5a3a3e');sc.set(sx+i,sy+j,d)}
-  VAL.forEach((v,i)=>{const x=Math.round(ph?19+i*31.4:155+i*66),w=ph?12:20,h=ph?32:44,top=sy-h;sc.glow(x,top+h*.55|0,w*1.9|0,'#ffc85a',.38);const J=e=>g=>{g.beginPath();g.roundRect(x-w-e,top+4-e,w*2+e*2,h-5+e,ph?5:8);g.fill()};sc.layer(J(1),INK);sc.layer(J(0),'#8fb4e8');sc.layer(J(-1),(X,Y)=>Math.hypot(X-x,(Y-top-h*.55)*.8)/w+bay(X,Y)*.4<.72?hex('#4a3a3a'):hex('#1d2348'));
-   sc.layer(g=>g.fillRect(x-w+2,top+9,1,h*.45),'#dcebff');sc.layer(g=>g.fillRect(x-w*.72-1,top-3,w*1.44+2,8),INK);sc.layer(g=>g.fillRect(x-w*.72,top-2,w*1.44,6),'#c99a6a');sc.layer(g=>g.fillRect(x-w*.72,top-2,w*1.44,2),'#eac69a')});
+  land(sc,x=>(ph?338:292)+Math.sin(x/W*7+1)*(ph?5:12),'#12122a','#2a2c5c');observatory(sc,ph?154:548,ph?345:300,ph?.52:1);
+  land(sc,x=>(ph?356:326)+Math.cos(x/W*6)*(ph?3:8),'#17183a','#3a4a8c');shelf(sc,ph);jars(sc,ph,ph?400:366);
   const o={s,line:'#767a9e',ink:'#f4f0ff',stem:'#fff3c0',rest:'#9a9cc0',dim:'#b4b6d6',held:'#b4b6d6',out:'#08070f',lit,color:(st,b,t)=>lit(b,t)?hex('#ffe066'):hex('#b4b6d6')},{notes,X}=tune(m,f,o);
   const L=notes.filter(n=>lit(n[2],n[3]));for(const n of L)sc.glow(n[0]|0,n[1]|0,s*2.1|0,'#ffc040',.85);
   for(let i=1;i<L.length;i++){const[a,b]=[L[i-1],L[i]];const D=Math.hypot(b[0]-a[0],b[1]-a[1]);if(f[a[2]].y!=f[b[2]].y||D<s*5)continue;for(let d=s*1.7;d<D-s*1.5;d+=1)if((d|0)%4<2)sc.set(a[0]+(b[0]-a[0])*d/D,a[1]+(b[1]-a[1])*d/D,hex('#fff3c0'))}
@@ -108,5 +106,5 @@ function deck(ph){const s=ph?5:8,w=ph?88:142,h=ph?78:112,out={},ink='#1f1838',pa
  VAL.forEach((v,i)=>{const m=new Music(ph?28:58,ph?34:56);m.note(v,(ph?13:28)-(v[1]=='.'?3:0),ph?26:42,ph?6:9,hex(ink));out['val'+(i+1)]=m});
  const T=new Scene(ph?195:640,ph?422:400);solid(T,'#ff00ff');const c=ph?{x:9,y:147}:{x:324,y:58},a=[c.x+hs[0][0],c.y+hs[0][1]],e=ph?[143,340]:[418,300];
  rainbow(T,[[a[0]+s*1.1,a[1]+s*.9],ph?[a[0]+22,a[1]+62]:[a[0]-14,a[1]+78],ph?[e[0]+44,e[1]-104]:[e[0]+6,e[1]-76],e],s*2,{fade:.72,grow:.25});const M=new Music(T.W,T.H);for(let i=0;i<T.W*T.H;i++){const p=T.p.subarray(i*3,i*3+3);if(!(p[0]==255&&p[1]==0&&p[2]==255)){M.d.set([p[0],p[1],p[2],255],i*4)}}out.trail=M;return out}
-window.go=async(ks='DEFG')=>{const o={},f=async c=>{const u=new Uint8Array(await(await c.convertToBlob({type:'image/png'})).arrayBuffer());let t='';for(let i=0;i<u.length;i+=32768)t+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(t)};
+window.go=async(ks=Object.keys(BO).filter(k=>k>'C').join(''))=>{const o={},f=async c=>{const u=new Uint8Array(await(await c.convertToBlob({type:'image/png'})).arrayBuffer());let t='';for(let i=0;i<u.length;i+=32768)t+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(t)};
  for(const k of ks)for(const ph of[0,1]){const n=k+(ph?'p':'d'),[s,m]=BO[k](ph);o[n+'-sky']=await f(s.png());if(m)o[n+'-notes']=await f(m.png());if(k=='G'){const d=deck(ph);for(const q in d)o[n+'-'+q]=await f(d[q].png())}}return JSON.stringify(o)};
