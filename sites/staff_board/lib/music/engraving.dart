@@ -1,0 +1,112 @@
+import 'score.dart';
+
+/// One written symbol of a note. A note that crosses a bar line has several, tied together.
+class Piece {
+  const Piece({
+    required this.note,
+    required this.index,
+    required this.start,
+    required this.value,
+    required this.isLast,
+  });
+
+  final Note note;
+  final int index;
+  final int start;
+  final NoteValue value;
+
+  /// Whether nothing is tied on after it.
+  final bool isLast;
+
+  String get key => '${note.id}/$index';
+}
+
+class Rest {
+  const Rest({required this.start, required this.value, this.isWholeBar = false});
+
+  final int start;
+  final NoteValue value;
+
+  /// An empty bar is written as a whole rest in its middle, whatever the time signature.
+  final bool isWholeBar;
+}
+
+/// A [Score] as it is written down: split at the bar lines, with rests and beams.
+class Engraving {
+  Engraving(this.score) {
+    for (final note in score.notes) {
+      pieces.addAll(_split(note));
+    }
+    _addRests();
+    _addBeams();
+  }
+
+  final Score score;
+  final List<Piece> pieces = [];
+  final List<Rest> rests = [];
+
+  /// Pairs of eighths that share a beat.
+  final List<(Piece, Piece)> beams = [];
+
+  Iterable<Piece> _split(Note note) {
+    final perBar = score.meter.ticks;
+    final parts = <(int, NoteValue)>[];
+    var at = note.start;
+    while (at < note.end) {
+      final barEnd = (at ~/ perBar + 1) * perBar;
+      var length = (note.end < barEnd ? note.end : barEnd) - at;
+      // Five and seven eighths have no symbol. The lone eighth goes on the side that keeps the rest on the beat.
+      if (NoteValue.ofLength(length) == null) length = at.isOdd ? 1 : length - 1;
+      parts.add((at, NoteValue.ofLength(length)!));
+      at += length;
+    }
+    return [
+      for (final (index, (start, value)) in parts.indexed)
+        Piece(note: note, index: index, start: start, value: value, isLast: index == parts.length - 1),
+    ];
+  }
+
+  void _addRests() {
+    var at = 0;
+    for (final note in score.notes) {
+      _fillWithRests(at, note.start);
+      at = note.end;
+    }
+    _fillWithRests(at, score.capacity);
+  }
+
+  void _fillWithRests(int from, int to) {
+    final perBar = score.meter.ticks;
+    var at = from;
+    while (at < to) {
+      final inBar = at % perBar;
+      final room = (to - at).clamp(0, perBar - inBar);
+      if (room == perBar) {
+        rests.add(Rest(start: at, value: .whole, isWholeBar: true));
+        at += perBar;
+        continue;
+      }
+      final value = switch (room) {
+        _ when at.isOdd => NoteValue.eighth,
+        // Half rests only go on beats 1 and 3 of four, so the middle of the bar is always visible.
+        >= 4 when score.meter == .fourFour && inBar % 4 == 0 => NoteValue.half,
+        >= 2 => NoteValue.quarter,
+        _ => NoteValue.eighth,
+      };
+      rests.add(Rest(start: at, value: value));
+      at += value.ticks;
+    }
+  }
+
+  void _addBeams() {
+    for (var i = 1; i < pieces.length; i++) {
+      final (first, second) = (pieces[i - 1], pieces[i]);
+      if (first.value == .eighth &&
+          second.value == .eighth &&
+          first.start % ticksPerBeat == 0 &&
+          second.start == first.start + 1) {
+        beams.add((first, second));
+      }
+    }
+  }
+}

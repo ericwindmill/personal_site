@@ -1,0 +1,31 @@
+name: staff_board
+description: An interactive staff for learning to read music.
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ^3.15.0-235.1.beta
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+  web: ^1.1.2
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: false
+  assets:
+    - assets/
+  # Bundled, so nothing is fetched from Google Fonts when the app starts. Flutter looks for Roboto even when nothing
+  # uses it.
+  fonts:
+    - family: Jersey 15
+      fonts:
+        - asset: fonts/Jersey15-Regular.woff2
+    - family: Roboto
+      fonts:
+        - asset: fonts/Roboto-Regular.ttf

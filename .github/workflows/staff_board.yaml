@@ -1,0 +1,44 @@
+name: staff_board
+
+# Builds and tests staff-board.ericwindmill.com. Pushes to main go live, pull requests get a preview link.
+on:
+  push:
+    branches: [main]
+    paths: [sites/staff_board/**, .github/workflows/staff_board.yaml]
+  pull_request:
+    paths: [sites/staff_board/**, .github/workflows/staff_board.yaml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: write
+  pull-requests: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sites/staff_board
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Flutter
+        run: |
+          git clone --depth 1 --branch 3.52.0-0.2.pre https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - run: flutter pub get --enforce-lockfile
+      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter build web --no-web-resources-cdn
+
+      # Skipped until the FIREBASE_PROJECT_ID variable and FIREBASE_SERVICE_ACCOUNT secret exist.
+      - name: Deploy
+        if: vars.FIREBASE_PROJECT_ID != ''
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: ${{ vars.FIREBASE_PROJECT_ID }}
+          channelId: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.number) || github.ref == 'refs/heads/main' && 'live' || 'preview' }}
+          entryPoint: sites/staff_board
