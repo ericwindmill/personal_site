@@ -64,7 +64,14 @@ const publishedElsewhere = <WritingItem>[
 
 typedef Project = ({String title, String url, String about});
 
+const perfectAlbumsUrl = 'https://perfect-albums.ericwindmill.com';
+
 const projects = <Project>[
+  (
+    title: 'Perfect Albums',
+    url: perfectAlbumsUrl,
+    about: 'My favorite albums of all time',
+  ),
   (
     title: 'Flutter Bench',
     url: 'https://flutter.dev/flutterbench',
