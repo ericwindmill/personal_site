@@ -2,11 +2,11 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:music_theory/look/art.dart';
-import 'package:music_theory/main.dart';
-import 'package:music_theory/music/score.dart';
-import 'package:music_theory/staff/controller.dart';
-import 'package:music_theory/staff/painters.dart';
+import 'package:staff_board/look/art.dart';
+import 'package:staff_board/main.dart';
+import 'package:staff_board/music/score.dart';
+import 'package:staff_board/staff/controller.dart';
+import 'package:staff_board/staff/painters.dart';
 
 import 'fake_sound.dart';
 

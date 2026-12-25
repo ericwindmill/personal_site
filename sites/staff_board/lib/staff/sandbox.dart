@@ -313,7 +313,7 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
             child: Semantics(
               headingLevel: 1,
               child: const Text(
-                'Make a tune',
+                'Staff Board',
                 style: TextStyle(fontSize: 48, height: 1, color: cream),
               ),
             ),

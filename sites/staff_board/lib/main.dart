@@ -23,7 +23,7 @@ class MusicTheoryApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Make a tune',
+      title: 'Staff Board',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         brightness: .dark,

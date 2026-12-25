@@ -1,6 +1,6 @@
-# Music theory
+# Staff Board
 
-A staff to play with: drag notes on, off and around, and the bars rebalance. Built in Flutter, unlike the rest of the
+The app at staff-board.ericwindmill.com: a staff to play with: drag notes on, off and around, and the bars rebalance. Built in Flutter, unlike the rest of the
 site, because it is meant to grow into a learning app for phones as well.
 
 - `lib/music/`: the notes and the rules, with no idea of a screen.
@@ -40,3 +40,8 @@ The font is Jersey 15, cut down to Latin letters. It is a web font file (WOFF2),
     flutter build web --no-web-resources-cdn
 
 The flag bundles the drawing engine with the app. Without it, it is loaded from Google when the page opens.
+
+## Deploy
+
+`.github/workflows/staff_board.yaml` builds every pull request and deploys `main` to Firebase Hosting. It uses the version
+of Flutter named there, so change that when moving to a newer one.

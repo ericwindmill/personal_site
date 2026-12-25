@@ -1,4 +1,4 @@
-name: music_theory
+name: staff_board
 description: An interactive staff for learning to read music.
 publish_to: none
 version: 0.1.0

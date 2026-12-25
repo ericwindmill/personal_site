@@ -1,4 +1,4 @@
-import 'package:music_theory/sound/sound.dart';
+import 'package:staff_board/sound/sound.dart';
 
 /// Keeps what was played, and a clock the tests can move.
 class FakeSound implements Sound {

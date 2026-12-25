@@ -1,8 +1,8 @@
 import 'dart:math';
 
-import 'package:music_theory/music/engraving.dart';
-import 'package:music_theory/music/landing.dart';
-import 'package:music_theory/music/score.dart';
+import 'package:staff_board/music/engraving.dart';
+import 'package:staff_board/music/landing.dart';
+import 'package:staff_board/music/score.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Notes one after another. A null leaves a quarter rest.
