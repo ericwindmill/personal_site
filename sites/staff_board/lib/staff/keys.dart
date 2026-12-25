@@ -282,19 +282,24 @@ class KeyHints extends StatelessWidget {
             mainAxisSize: .min,
             spacing: 7,
             children: [
-              CustomPaint(
-                painter: const PixelBox(quietBox),
-                child: Padding(
-                  padding: const .fromLTRB(9, 4, 9, 8),
-                  child: Text(
-                    key,
-                    style: TextStyle(fontSize: fontSize, height: 1, color: cream),
+              Flexible(
+                flex: 3,
+                child: CustomPaint(
+                  painter: const PixelBox(quietBox),
+                  child: Padding(
+                    padding: const .fromLTRB(9, 4, 9, 8),
+                    child: Text(
+                      key,
+                      style: TextStyle(fontSize: fontSize, height: 1, color: cream),
+                    ),
                   ),
                 ),
               ),
-              Text(
-                action,
-                style: TextStyle(fontSize: fontSize, height: 1, color: soft),
+              Flexible(
+                child: Text(
+                  action,
+                  style: TextStyle(fontSize: fontSize, height: 1, color: soft),
+                ),
               ),
             ],
           ),

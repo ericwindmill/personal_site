@@ -207,7 +207,11 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
                       child: Row(
                         spacing: 12,
                         children: [
-                          live(() => _meters(isSmall: true)),
+                          // Shrinks for people who read with large letters.
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 170),
+                            child: live(() => _meters(isSmall: true)),
+                          ),
                           // The smallest phones have no room for words here.
                           Expanded(
                             child: LayoutBuilder(
