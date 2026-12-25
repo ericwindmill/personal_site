@@ -68,12 +68,12 @@ const projects = <Project>[
   (
     title: 'Flutter Bench',
     url: 'https://flutter.dev/flutterbench',
-    about: 'How well AI agents write Flutter',
+    about: 'Agent evals for Flutter and Dart',
   ),
   (
     title: 'Staff Board',
     url: 'https://staff-board.ericwindmill.com',
-    about: 'A music staff to play with',
+    about: 'Write a tune with this cozy music staff',
   ),
   (
     title: 'Howdy CLI framework',
