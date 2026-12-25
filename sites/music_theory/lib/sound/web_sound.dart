@@ -28,13 +28,71 @@ class WebSound implements Sound {
     _pluck = context.createBuffer(1, (context.sampleRate * 3.2).round(), context.sampleRate)
       ..copyToChannel(_drawPluck(context.sampleRate).toJS, 0);
 
+    final keepAudible = _ignoreSilentMode();
+
     // Browsers keep a page silent until it is touched, and phones silence it again after a call or a locked screen.
     final wake = ((Event _) {
       if (context.state != 'running') context.resume();
+      keepAudible?.call();
     }).toJS;
     for (final event in ['pointerup', 'touchend', 'click', 'keydown']) {
       window.addEventListener(event, wake, true.toJS);
     }
+  }
+
+  /// iPhones mute a page's sound in silent mode, even with the volume up, unless it says it is there to be listened to.
+  ///
+  /// Saying so may not work in a page inside another one, and older iPhones don't know how. There, a silent recording
+  /// that plays along does the same, because recordings are never muted. Returns what starts it, if it is needed. That
+  /// has to be called from a touch.
+  static void Function()? _ignoreSilentMode() {
+    final session = (window.navigator as JSObject).getProperty<JSObject?>('audioSession'.toJS);
+    session?.setProperty('type'.toJS, 'playback'.toJS);
+    final isApplePhone = window.navigator.vendor.startsWith('Apple') && window.navigator.maxTouchPoints > 0;
+    if (!isApplePhone || session != null && window.parent == window) return null;
+
+    final silence = HTMLAudioElement()
+      ..src = URL.createObjectURL(Blob([_silentWav().toJS].toJS, BlobPropertyBag(type: 'audio/wav')))
+      ..loop = true
+      ..setAttribute('x-webkit-airplay', 'deny');
+    // Otherwise it stays on the lock screen as something that is playing.
+    document.addEventListener(
+      'visibilitychange',
+      ((Event _) {
+        if (document.hidden) silence.pause();
+      }).toJS,
+    );
+    return () {
+      // Refused for some kinds of touch. The next event of the same touch tries again.
+      if (silence.paused) silence.play().toDart.ignore();
+    };
+  }
+
+  /// A second of nothing, as a WAV file.
+  static Uint8List _silentWav() {
+    const rate = 44100;
+    const size = rate * 2;
+    final file = ByteData(44 + size);
+    void text(int at, String text) {
+      for (final (i, unit) in text.codeUnits.indexed) {
+        file.setUint8(at + i, unit);
+      }
+    }
+
+    text(0, 'RIFF');
+    file.setUint32(4, 36 + size, .little);
+    text(8, 'WAVEfmt ');
+    file
+      ..setUint32(16, 16, .little)
+      ..setUint16(20, 1, .little)
+      ..setUint16(22, 1, .little)
+      ..setUint32(24, rate, .little)
+      ..setUint32(28, rate * 2, .little)
+      ..setUint16(32, 2, .little)
+      ..setUint16(34, 16, .little);
+    text(36, 'data');
+    file.setUint32(40, size, .little);
+    return file.buffer.asUint8List();
   }
 
   @override
