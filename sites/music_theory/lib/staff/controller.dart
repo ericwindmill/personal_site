@@ -223,6 +223,7 @@ class StaffController extends ChangeNotifier {
     sound.stop();
     _ticker.dispose();
     frames.dispose();
+    selectionShown.dispose();
     super.dispose();
   }
 
@@ -237,6 +238,24 @@ class StaffController extends ChangeNotifier {
 
   bool canUse(Meter meter) => _score.withMeter(meter).fits;
 
+  /// The note that keys work on. Null when the staff is empty.
+  Note? get selected => _score.note(_selected) ?? _score.notes.firstOrNull;
+  int _selected = -1;
+
+  /// Whether the staff has, or is about to get, the keyboard's attention.
+  bool hasFocus = false;
+
+  /// Whether to mark the selected note. Only for people who use keys, because a hand shows where it is.
+  final selectionShown = ValueNotifier(false);
+  bool get showsSelection => selectionShown.value;
+
+  /// What came of the last key, when there is something to say about it.
+  ({String text, bool isTrouble})? get outcome => _outcome;
+  ({String text, bool isTrouble})? _outcome;
+
+  /// Speaks to screen readers.
+  void Function(String text)? announce;
+
   void setMeter(Meter meter) => _reset(_score.withMeter(meter));
 
   void startOver() => _reset(start);
@@ -245,6 +264,7 @@ class StaffController extends ChangeNotifier {
     stop();
     _score = score;
     _drag = null;
+    _outcome = null;
     _relayout();
     notifyListeners();
   }
@@ -418,6 +438,119 @@ class StaffController extends ChangeNotifier {
     return flight != null || !flightTrail.isEmpty;
   }
 
+  // Keys. They all work on the selected note.
+
+  /// The focus went to a note, or to the empty staff.
+  void focusOn(int id) {
+    if (_drag == null && (!hasFocus || selected?.id != id)) selectionShown.value = true;
+    hasFocus = true;
+    if (_selected != id) _outcome = null;
+    _selected = id;
+    frames.tick();
+    notifyListeners();
+  }
+
+  void loseFocus() {
+    hasFocus = selectionShown.value = false;
+    _outcome = null;
+    frames.tick();
+    notifyListeners();
+  }
+
+  /// Selects the note before or after this one.
+  void selectNext({required bool later}) {
+    final from = selected;
+    if (from == null) return;
+    final index = _score.notes.indexOf(from) + (later ? 1 : -1);
+    if (index < 0 || index >= _score.notes.length) {
+      return _finish(from, later ? 'That’s the last note.' : 'That’s the first note.', isTrouble: true);
+    }
+    _finish(_score.notes[index], null, isHeard: true);
+  }
+
+  void changePitch(int steps) {
+    final from = selected;
+    if (from == null) return;
+    final step = from.step + steps;
+    if (step < StaffLayout.lowestStep || step > StaffLayout.highestStep) {
+      return _finish(from, 'That’s as ${steps > 0 ? 'high' : 'low'} as it goes.', isTrouble: true);
+    }
+    final note = Note(id: from.id, start: from.start, value: from.value, step: step);
+    // Screen readers already read the new pitch, because it is the value of what they are on.
+    _change(_score.remove(from.id).insert(note), note, null);
+  }
+
+  void moveInTime({required bool later}) {
+    final from = selected;
+    if (from == null) return;
+    final score = _score.nudge(from.id, later: later);
+    if (score == null) {
+      return _finish(from, 'That’s the ${later ? 'end' : 'start'} of the staff.', isTrouble: true);
+    }
+    final note = score.note(from.id)!;
+    final passed = _score.notes.where((other) => other.start != score.note(other.id)!.start && other.id != from.id);
+    final what = passed.isEmpty ? 'Moved to' : 'Traded places with ${passed.first.letter}. Now at';
+    _change(score, note, '$what ${score.timeName(note.start)}.');
+  }
+
+  /// Gives the note another length, or adds the first note.
+  void changeLength(NoteValue value) {
+    final from = selected;
+    if (from == null) return add(value);
+    if (value == from.value) return _finish(from, 'That’s already ${value.withArticle}.');
+    final note = Note(id: from.id, start: from.start, value: value, step: from.step);
+    _change(_score.remove(from.id).insert(note), note, 'Now ${value.withArticle}.');
+  }
+
+  /// Adds a note after the selected one, on the same line or space.
+  void add([NoteValue? value]) {
+    final from = selected;
+    final note = Note(
+      id: _nextId++,
+      start: from?.end ?? 0,
+      value: value ?? from?.value ?? .quarter,
+      step: from?.step ?? 2,
+    );
+    _change(_score.insert(note), note, 'Added ${note.value.withArticle} at ${_score.timeName(note.start)}.');
+  }
+
+  void removeSelected() {
+    final from = selected;
+    if (from == null) return;
+    final index = _score.notes.indexOf(from);
+    final score = _score.remove(from.id);
+    if (!prefersStill) {
+      final piece = _engraving.pieces.firstWhere((piece) => piece.note.id == from.id);
+      gone = (value: from.value, at: sprite(piece).at, progress: 0);
+    }
+    final next = score.notes.isEmpty ? null : score.notes[max(0, index - 1)];
+    stop();
+    _score = score;
+    _place();
+    _finish(next, 'Removed ${from.letter}.');
+  }
+
+  void _change(Score score, Note note, String? text) {
+    if (!score.fits) {
+      return _finish(selected, 'No room! Something would fall off the end.', isTrouble: true);
+    }
+    stop();
+    _score = score;
+    _place();
+    _finish(note, text, isHeard: true);
+  }
+
+  void _finish(Note? note, String? text, {bool isTrouble = false, bool isHeard = false}) {
+    stop();
+    _selected = note?.id ?? -1;
+    hasFocus = selectionShown.value = true;
+    _outcome = text == null ? null : (text: text, isTrouble: isTrouble);
+    if (text != null) announce?.call(text);
+    if (isHeard && note != null) sound.playNote(midiPitch(note.step));
+    frames.tick();
+    notifyListeners();
+  }
+
   // Dragging. Every point is measured from the top left of the staff.
 
   /// The symbol that pressing at [point] would take hold of.
@@ -439,6 +572,11 @@ class StaffController extends ChangeNotifier {
     final piece = pieceAt(point);
     if (piece == null) return false;
     stop();
+    _outcome = null;
+    selectionShown.value = false;
+    hasFocus = true;
+    _selected = piece.note.id;
+    frames.tick();
     final at = sprite(piece).at;
     _drag = Drag._(
       original: _score,
@@ -455,6 +593,8 @@ class StaffController extends ChangeNotifier {
   bool pickNew(NoteValue value, Offset point, {required bool isTouch}) {
     if (_drag != null) return false;
     stop();
+    _outcome = null;
+    selectionShown.value = false;
     // Held above a finger, so it can be seen.
     final grab = isTouch ? const Offset(0, -46) : Offset.zero;
     _drag = Drag._(
@@ -535,9 +675,15 @@ class StaffController extends ChangeNotifier {
   void drop() {
     final drag = _drag;
     if (drag?.hasMoved ?? false) _score = shown;
+    // Tapping a note plays it too. Before anything else, so the sound is as close to the hand as it can be.
+    if (_score.note(drag?.note.id ?? -1) case final note?) {
+      sound.playNote(midiPitch(note.step));
+      // Keys carry on from here.
+      _selected = note.id;
+      hasFocus = true;
+    }
     _letGo();
-    // Tapping a note plays it too.
-    if (_score.note(drag?.note.id ?? -1) case final note?) sound.playNote(midiPitch(note.step));
+    notifyListeners();
   }
 
   /// Puts everything back.

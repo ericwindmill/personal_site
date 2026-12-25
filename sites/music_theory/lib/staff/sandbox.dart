@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../look/art.dart';
@@ -7,6 +8,7 @@ import '../music/score.dart';
 import '../sound/sound.dart';
 import 'controller.dart';
 import 'grab.dart';
+import 'keys.dart';
 import 'painters.dart';
 
 /// A staff to play with: drag notes on, off and around.
@@ -21,7 +23,9 @@ class Sandbox extends StatefulWidget {
 }
 
 class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
-  late final _controller = StaffController(this, widget.sound)..home = _home;
+  late final _controller = StaffController(this, widget.sound)
+    ..home = _home
+    ..announce = _announce;
   final _page = GlobalKey();
   final _staff = GlobalKey();
   final _star = GlobalKey();
@@ -52,6 +56,8 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
     return star.localToGlobal(star.size.center(Offset(0, star.size.height * .09)), ancestor: _box(_page)) -
         _staffOffset();
   }
+
+  void _announce(String text) => SemanticsService.sendAnnouncement(View.of(context), text, .ltr);
 
   Widget _grab({required bool Function(PointerDownEvent event) onGrab, required Widget child}) => Grab(
     onGrab: onGrab,
@@ -151,6 +157,15 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
               star,
             ],
           ),
+        ListenableBuilder(
+          listenable: _controller,
+          builder: (_, _) => _controller.showsSelection
+              ? Padding(
+                  padding: const .only(top: 14),
+                  child: KeyHints(fontSize: isNarrow ? 18 : 21),
+                )
+              : const SizedBox(),
+        ),
       ],
     );
   }
@@ -171,11 +186,14 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
         Flexible(
           child: group(.centerLeft, [
             if (!isNarrow && MediaQuery.widthOf(context) >= 720)
-              const Padding(
-                padding: .only(right: 14),
-                child: Text(
-                  'Make a tune',
-                  style: TextStyle(fontSize: 48, height: 1, color: cream),
+              Padding(
+                padding: const .only(right: 14),
+                child: Semantics(
+                  headingLevel: 1,
+                  child: const Text(
+                    'Make a tune',
+                    style: TextStyle(fontSize: 48, height: 1, color: cream),
+                  ),
                 ),
               ),
             for (final meter in Meter.values)
@@ -247,7 +265,7 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
 
   /// What the star has to say.
   Widget _bubble(double size) {
-    final isRefused = _controller.drag?.isRefused ?? false;
+    final isRefused = _controller.drag?.isRefused ?? _controller.outcome?.isTrouble ?? false;
     return Padding(
       padding: const .only(right: 14),
       child: CustomPaint(
@@ -282,7 +300,13 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
   /// Names the note in the hand, and says what letting go would do when that isn't plain to see.
   String get _words {
     final drag = _controller.drag;
-    if (drag == null || !drag.hasMoved) return 'Drag a note onto the staff, or move the ones that are there.';
+    if (drag == null || !drag.hasMoved) {
+      if (_controller.outcome case final outcome?) return outcome.text;
+      if (!_controller.showsSelection) return 'Drag a note onto the staff, or move the ones that are there.';
+      final note = _controller.selected;
+      if (note == null) return 'The staff is empty. Press 1 to 6 to add a note.';
+      return 'That’s ${note.letter}, ${placeName(note.step)}. ${_sentence(_controller.score.timeName(note.start))}';
+    }
     final landing = drag.landing;
     if (landing == null) return drag.isNew ? 'Let go to put it back.' : 'Let go to throw it away.';
     if (drag.isRefused) {
@@ -290,21 +314,27 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
       return 'No room! ${count == 1 ? '1 note' : '$count notes'} would fall off the end.';
     }
     final landed = drag.result!.note(drag.note.id)!;
-    final perBar = _controller.score.meter.ticks;
     final over = landing.over == null ? null : drag.base.note(landing.over!)!.letter;
     final more = switch (landing.kind) {
       .replace => 'It replaces $over.',
       .insert when over != null => 'Hold still to replace $over.',
-      _ =>
-        'Bar ${landed.start ~/ perBar + 1}, ${landed.start.isOdd ? 'just after ' : ''}beat ${landed.start % perBar ~/ ticksPerBeat + 1}.',
+      _ => _sentence(_controller.score.timeName(landed.start)),
     };
     return 'That’s ${landed.letter}, ${placeName(landed.step)}. $more';
   }
 
+  static String _sentence(String text) => '${text[0].toUpperCase()}${text.substring(1)}.';
+
   Widget _drawStaff() {
     final layout = _controller.layout;
+    final count = _controller.score.notes.length;
     return Semantics(
-      label: 'A staff with ${_controller.score.notes.length} notes',
+      container: true,
+      explicitChildNodes: true,
+      label:
+          'Staff in ${_controller.score.meter.beats}/4 with ${count == 1 ? '1 note' : '$count notes'}. '
+          'Left and right choose a note, and up and down change its pitch. Shift with left or right moves it. '
+          '1 to 6 set its length. Enter adds a note after it, Delete removes it, and Space plays.',
       child: MouseRegion(
         onHover: (event) => _isOverNote.value = _controller.pieceAt(event.localPosition) != null,
         child: ValueListenableBuilder(
@@ -323,6 +353,7 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
                 children: [
                   RepaintBoundary(child: CustomPaint(painter: EmptyStaffPainter(layout, widget.art))),
                   RepaintBoundary(child: CustomPaint(painter: MusicPainter(_controller, widget.art))),
+                  _staffKeys(),
                 ],
               ),
             ),
@@ -331,6 +362,29 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
       ),
     );
   }
+
+  // A drag tells its listeners about every move. These two don't depend on it, and an unchanged widget costs nothing.
+  StaffKeys? _keys;
+  Object? _keysFor;
+
+  StaffKeys _staffKeys() {
+    final state = (_controller.score, _controller.layout, _controller.selected, _controller.hasFocus);
+    if (_keysFor == state) return _keys!;
+    _keysFor = state;
+    return _keys = StaffKeys(_controller);
+  }
+
+  Widget _source(NoteValue value, {required bool isNarrow}) => ValueListenableBuilder(
+    valueListenable: _controller.selectionShown,
+    builder: (_, showsKey, _) => _Source(
+      value,
+      widget.art,
+      isNarrow: isNarrow,
+      showsKey: showsKey,
+      onAdd: () => _controller.add(value),
+      key: ValueKey(value),
+    ),
+  );
 
   Widget _palette({required bool isNarrow}) {
     return Stack(
@@ -345,7 +399,7 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
                   child: _grab(
                     onGrab: (event) =>
                         _controller.pickNew(value, _onStaff(event.position), isTouch: event.kind == .touch),
-                    child: _Source(value, widget.art, isNarrow: isNarrow, key: ValueKey(value)),
+                    child: _source(value, isNarrow: isNarrow),
                   ),
                 ),
               ),
@@ -377,40 +431,91 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
   }
 }
 
-/// A note in the palette.
-class _Source extends StatelessWidget {
-  const _Source(this.value, this.art, {required this.isNarrow, super.key});
+/// A note in the palette. A press adds it after the selected note, for people who don't drag.
+class _Source extends StatefulWidget {
+  const _Source(
+    this.value,
+    this.art, {
+    required this.isNarrow,
+    required this.showsKey,
+    required this.onAdd,
+    super.key,
+  });
 
   final NoteValue value;
   final Art art;
   final bool isNarrow;
 
+  /// Whether to show the key that sets this length.
+  final bool showsKey;
+  final VoidCallback onAdd;
+
+  @override
+  State<_Source> createState() => _SourceState();
+}
+
+class _SourceState extends State<_Source> {
+  bool _isFocused = false;
+
   @override
   Widget build(BuildContext context) {
+    final _Source(:value, :art, :isNarrow, :onAdd) = widget;
     final space = isNarrow ? 10.0 : 14.0;
     final name = value.label.replaceFirst(' note', '');
-    return Semantics(
-      label: value.label,
-      excludeSemantics: true,
-      child: CustomPaint(
-        painter: const PixelBox(noteBox),
-        child: SizedBox(
-          height: isNarrow ? 82 : 124,
-          child: Column(
-            children: [
-              SizedBox(height: isNarrow ? 4 : 14),
-              CustomPaint(size: Size(3 * space, 4.2 * space), painter: NoteIconPainter(value, art, space)),
-              Expanded(
-                child: Center(
-                  child: Text(
-                    '${name[0].toUpperCase()}${name.substring(1)}',
-                    textAlign: .center,
-                    style: TextStyle(fontSize: isNarrow ? 16 : 21, height: .85, color: cream),
+    return FocusableActionDetector(
+      includeFocusSemantics: false,
+      onShowFocusHighlight: (isFocused) => setState(() => _isFocused = isFocused),
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => onAdd()),
+        ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(onInvoke: (_) => onAdd()),
+      },
+      child: Builder(
+        builder: (context) => Semantics(
+          button: true,
+          label: 'Add ${value.withArticle}',
+          focusable: true,
+          focused: Focus.of(context).hasPrimaryFocus,
+          onFocus: Focus.of(context).requestFocus,
+          onTap: onAdd,
+          // Lets the pointer through to the staff's own drags. Otherwise the web holds every press back for a moment,
+          // to see if it is a click.
+          hitTestBehavior: .transparent,
+          excludeSemantics: true,
+          child: CustomPaint(
+            painter: PixelBox(noteBox, focused: _isFocused),
+            child: SizedBox(
+              height: isNarrow ? 82 : 124,
+              child: Stack(
+                fit: .expand,
+                children: [
+                  if (widget.showsKey)
+                    Positioned(
+                      left: isNarrow ? 6 : 9,
+                      top: isNarrow ? 4 : 7,
+                      child: Text(
+                        '${value.index + 1}',
+                        style: TextStyle(fontSize: isNarrow ? 16 : 21, height: 1, color: gold),
+                      ),
+                    ),
+                  Column(
+                    children: [
+                      SizedBox(height: isNarrow ? 4 : 14),
+                      CustomPaint(size: Size(3 * space, 4.2 * space), painter: NoteIconPainter(value, art, space)),
+                      Expanded(
+                        child: Center(
+                          child: Text(
+                            '${name[0].toUpperCase()}${name.substring(1)}',
+                            textAlign: .center,
+                            style: TextStyle(fontSize: isNarrow ? 16 : 21, height: .85, color: cream),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                    ],
                   ),
-                ),
+                ],
               ),
-              const SizedBox(height: 4),
-            ],
+            ),
           ),
         ),
       ),

@@ -35,6 +35,9 @@ class _NoteShape {
     stem = Rect.fromLTRB(left, min(end, center.dy), left + width, max(end, center.dy));
   }
 
+  /// Around the head and the stem.
+  Rect get bounds => Rect.fromCenter(center: center, width: 1.6 * space, height: 1.1 * space).expandToInclude(stem);
+
   final NoteValue value;
   final double space;
   final int step;
@@ -179,6 +182,13 @@ class MusicPainter extends CustomPainter {
       final next = engraving.pieces[i + 1];
       _paintTie(canvas, controller.sprite(piece), controller.sprite(next), _colors(piece).$2);
     }
+    if (controller.showsSelection) {
+      final id = controller.selected?.id;
+      final chosen = shapes.entries.where((entry) => entry.key.note.id == id);
+      for (final MapEntry(value: shape) in chosen) {
+        _paintCorners(canvas, shape.bounds.inflate(.6 * s));
+      }
+    }
     for (final MapEntry(key: piece, value: shape) in shapes.entries) {
       final (color, stemColor) = _colors(piece);
       final step = piece.note.step;
@@ -192,6 +202,22 @@ class MusicPainter extends CustomPainter {
         );
       }
       shape.paint(canvas, art, color: color, stemColor: stemColor, flag: !beamed.contains(piece));
+    }
+  }
+
+  /// Marks the note that keys work on.
+  void _paintCorners(Canvas canvas, Rect around) {
+    final box = Rect.fromLTRB(snap(around.left), snap(around.top), snap(around.right), snap(around.bottom));
+    final arm = _layout.space < 14 ? 3 * pixel : 5 * pixel;
+    final thick = _layout.space < 18 ? pixel : 2 * pixel;
+    final paint = flat(gold);
+    for (final x in [box.left, box.right]) {
+      for (final y in [box.top, box.bottom]) {
+        final (inX, inY) = (x == box.left ? 1 : -1, y == box.top ? 1 : -1);
+        canvas
+          ..drawRect(Rect.fromPoints(Offset(x, y), Offset(x + inX * arm, y + inY * thick)), paint)
+          ..drawRect(Rect.fromPoints(Offset(x, y), Offset(x + inX * thick, y + inY * arm)), paint);
+      }
     }
   }
 

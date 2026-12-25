@@ -16,6 +16,8 @@ enum NoteValue {
   final int ticks;
   final String label;
 
+  String get withArticle => this == eighth ? 'an $label' : 'a $label';
+
   static NoteValue? ofLength(int ticks) => values.where((value) => value.ticks == ticks).firstOrNull;
 }
 
@@ -158,6 +160,33 @@ class Score {
         else
           note,
     ]);
+  }
+
+  /// Moves a note one place earlier or later: along an empty stretch, or past the note next to it. Null when there is
+  /// nowhere left to go.
+  Score? nudge(int id, {required bool later}) {
+    final moved = note(id)!;
+    final index = notes.indexOf(moved);
+    // Only eighths can start between two beats.
+    final isShort = moved.value == .eighth;
+    if (later) {
+      final next = index + 1 < notes.length ? notes[index + 1] : null;
+      final wall = next?.start ?? capacity;
+      if (moved.end >= wall) return next == null ? null : reorder(moved, next.end);
+      final spot = moved.start + (isShort || moved.start.isOdd ? 1 : ticksPerBeat);
+      return remove(id).insert(moved.at(min(spot, wall - moved.value.ticks)));
+    }
+    final previous = index > 0 ? notes[index - 1] : null;
+    final wall = previous?.end ?? 0;
+    if (moved.start <= wall) return previous == null ? null : reorder(moved, previous.start);
+    final spot = moved.start - (isShort || moved.start.isOdd ? 1 : ticksPerBeat);
+    return remove(id).insert(moved.at(max(spot, wall)));
+  }
+
+  /// Such as "bar 2, beat 1".
+  String timeName(int start) {
+    final inBar = start % meter.ticks;
+    return 'bar ${start ~/ meter.ticks + 1}, ${start.isOdd ? 'just after ' : ''}beat ${inBar ~/ ticksPerBeat + 1}';
   }
 
   /// How many ticks of each bar have a note sounding.

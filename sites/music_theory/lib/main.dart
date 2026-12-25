@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'look/art.dart';
@@ -7,6 +9,8 @@ import 'staff/sandbox.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Flutter leaves screen readers with only a hidden button to turn this on, which also catches the first Tab.
+  if (kIsWeb) SemanticsBinding.instance.ensureSemantics();
   runApp(MusicTheoryApp(art: await Art.load(), sound: Sound()));
 }
 

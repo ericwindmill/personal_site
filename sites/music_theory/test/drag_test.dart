@@ -5,30 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:music_theory/look/art.dart';
 import 'package:music_theory/main.dart';
 import 'package:music_theory/music/score.dart';
-import 'package:music_theory/sound/sound.dart';
 import 'package:music_theory/staff/controller.dart';
 import 'package:music_theory/staff/painters.dart';
 
-/// Keeps what was played, and a clock the tests can move.
-class FakeSound implements Sound {
-  final notes = <int>[];
-  List<Tone>? line;
-
-  @override
-  Duration position = .zero;
-
-  @override
-  Future<void> start() async {}
-
-  @override
-  void playNote(int midi) => notes.add(midi);
-
-  @override
-  void playLine(List<Tone> line) => this.line = line;
-
-  @override
-  void stop() => line = null;
-}
+import 'fake_sound.dart';
 
 void main() {
   setUpAll(() => (FontLoader('Jersey 15')..addFont(rootBundle.load('fonts/Jersey15-Regular.woff2'))).load());
