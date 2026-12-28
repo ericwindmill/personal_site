@@ -130,6 +130,7 @@ class PixelButton extends StatelessWidget {
     this.focusNode,
     this.isCard = false,
     this.canWrap = false,
+    this.autofocus = false,
     super.key,
   });
 
@@ -147,6 +148,7 @@ class PixelButton extends StatelessWidget {
 
   /// Whether a label that is too wide goes on in a second line.
   final bool canWrap;
+  final bool autofocus;
 
   @override
   Widget build(BuildContext context) {
@@ -154,6 +156,7 @@ class PixelButton extends StatelessWidget {
     return TextButton(
       onPressed: onPressed,
       focusNode: focusNode,
+      autofocus: autofocus,
       style: ButtonStyle(
         minimumSize: const WidgetStatePropertyAll(Size(44, 44)),
         padding: WidgetStatePropertyAll(
@@ -161,6 +164,8 @@ class PixelButton extends StatelessWidget {
         ),
         shape: isCard ? const WidgetStatePropertyAll(RoundedRectangleBorder()) : null,
         tapTargetSize: .shrinkWrap,
+        // The box changes color at once, so the words on it should too.
+        animationDuration: .zero,
         overlayColor: const WidgetStatePropertyAll(Colors.transparent),
         foregroundColor: .resolveWith((states) => states.contains(WidgetState.disabled) ? staffLine : color),
         textStyle: WidgetStatePropertyAll(

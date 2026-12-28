@@ -270,7 +270,7 @@ class MusicPainter extends CustomPainter {
   }
 
   void _paintCounts(Canvas canvas) {
-    if (controller.countsFade == 0) return;
+    if (controller.countsFade == 0 || !controller.hasCounts) return;
     for (final (bar, ticks) in controller.shown.filled.indexed) {
       final isFull = ticks == _layout.meter.ticks;
       _text(

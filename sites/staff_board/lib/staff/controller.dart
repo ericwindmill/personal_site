@@ -266,6 +266,9 @@ class StaffController extends ChangeNotifier {
   /// How visible the beats in each bar are. They only show during a drag.
   double countsFade = 0;
 
+  /// Whether to show those beats at all.
+  bool hasCounts = true;
+
   @override
   void dispose() {
     sound.stop();

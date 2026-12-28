@@ -7,10 +7,12 @@ import '../content/words.dart';
 import '../look/art.dart';
 import '../look/box.dart';
 import '../look/colors.dart';
+import '../look/move_buttons.dart';
 import '../music/score.dart';
 import '../sound/sound.dart';
 import '../staff/controller.dart';
 import '../staff/stage.dart';
+import '../tutorial/tutorial.dart';
 import 'lesson.dart';
 
 /// Goes through a [Lesson] one part at a time.
@@ -20,6 +22,7 @@ class LessonPage extends StatefulWidget {
     required this.content,
     required this.art,
     required this.sound,
+    required this.tutorial,
     required this.onDone,
     super.key,
   });
@@ -28,6 +31,7 @@ class LessonPage extends StatefulWidget {
   final Content content;
   final Art art;
   final Sound sound;
+  final Tutorial tutorial;
   final VoidCallback onDone;
 
   @override
@@ -71,6 +75,17 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
     final index = lessons.indexOf(_lesson) + places;
     return index < 0 ? null : lessons.elementAtOrNull(index);
   }
+
+  @override
+  void initState() {
+    super.initState();
+    _explain();
+  }
+
+  /// Shows how to move a note, the first time there is one to move.
+  void _explain() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted && _isMovable) widget.tutorial.show(context, const [.pitch], hasButtons: true);
+  });
 
   @override
   void didChangeDependencies() {
@@ -141,6 +156,7 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
     final answered = _answered[index];
     _controller.show(answered == null ? setup : setup.revealed(answered));
     _say(_verdict?.text ?? _part.text);
+    _explain();
   }
 
   void _choose(String choice) {
@@ -347,44 +363,18 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
             },
           ),
         ),
-        if (_isMovable) _moveButtons(canMove: canMove),
+        // They stay once the answer is right, so that nothing jumps.
+        if (_isMovable)
+          MoveButtons(
+            _words,
+            onMove: canMove ? (steps) => _controller.press(() => _controller.changePitch(steps)) : null,
+          ),
       ],
     );
   }
 
   /// Whether this part has a note that moves, or did until it was answered.
   bool get _isMovable => _part is Explore || _part is Place;
-
-  /// The same as dragging, for people who can't. They stay next to the staff once the answer is right, so that nothing
-  /// jumps.
-  Widget _moveButtons({required bool canMove}) => Column(
-    spacing: 10,
-    children: [
-      for (final (label, rows, steps) in [
-        (_words('higher'), const ['...#...', '..###..', '.#####.', '#######'], 1),
-        (_words('lower'), const ['#######', '.#####.', '..###..', '...#...'], -1),
-      ])
-        SizedBox(
-          width: 68,
-          height: 58,
-          child: PixelButton(
-            label,
-            isCard: true,
-            fontSize: 20,
-            onPressed: canMove ? () => _controller.press(() => _controller.changePitch(steps)) : null,
-            picture: Column(
-              mainAxisSize: .min,
-              spacing: 4,
-              children: [
-                if (steps > 0) PixelPicture(rows),
-                Text(label, maxLines: 1, softWrap: false),
-                if (steps < 0) PixelPicture(rows),
-              ],
-            ),
-          ),
-        ),
-    ],
-  );
 
   Widget _buttons({required bool isSmall}) {
     final part = _part;

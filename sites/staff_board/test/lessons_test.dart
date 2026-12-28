@@ -9,8 +9,10 @@ import 'package:staff_board/look/art.dart';
 import 'package:staff_board/look/box.dart';
 import 'package:staff_board/main.dart';
 import 'package:staff_board/music/score.dart';
+import 'package:staff_board/saved/saved.dart';
 import 'package:staff_board/staff/controller.dart';
 import 'package:staff_board/staff/painters.dart';
+import 'package:staff_board/tutorial/vignette.dart';
 import 'package:staff_board/staff/stage.dart';
 
 import 'fake_sound.dart';
@@ -26,7 +28,7 @@ void main() {
 
   late FakeSound sound;
 
-  Future<void> open(WidgetTester tester, String route, {Size size = const Size(390, 664)}) async {
+  Future<void> open(WidgetTester tester, String route, {Size size = const Size(390, 664), Saved? saved}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -34,7 +36,14 @@ void main() {
     addTearDown(tester.platformDispatcher.clearDefaultRouteNameTestValue);
     final art = (await tester.runAsync(Art.load))!;
     final content = (await tester.runAsync(() => Content.load(rootBundle)))!;
-    await tester.pumpWidget(MusicTheoryApp(content: content, art: art, sound: sound = FakeSound()));
+    await tester.pumpWidget(
+      MusicTheoryApp(
+        content: content,
+        art: art,
+        sound: sound = FakeSound(),
+        saved: saved ?? (Memory()..add('tutorial', Vignette.values.map((vignette) => vignette.name))),
+      ),
+    );
     await tester.pumpAndSettle();
   }
 
@@ -125,6 +134,11 @@ void main() {
     await tester.tap(find.byType(BackArrow));
     await tester.pumpAndSettle();
     expect(find.text('Staff Board'), findsOneWidget);
+  });
+
+  testWidgets('finished lessons are remembered', (tester) async {
+    await open(tester, '/learn', saved: Memory()..add('done', ['spaces']));
+    expect(find.text('Done'), findsOneWidget);
   });
 
   testWidgets('an address that doesn’t exist leads to the page above it', (tester) async {

@@ -16,6 +16,8 @@ into a learning app for phones as well.
 - `lib/staff/painters.dart`: the drawing.
 - `lib/staff/keys.dart`: the keyboard and screen readers.
 - `lib/look/`: colors, pixel boxes, the page with a menu, rainbow tails, and the pictures.
+- `lib/tutorial/`: short animations that show how the staff works. See below.
+- `lib/saved/`: what the app remembers on this device. Only the web remembers so far.
 - `lib/sound/`: playing notes at exact times. Only the web makes sound so far.
 - `lib/staff/grab.dart`: lets notes be dragged without scrolling the page.
 
@@ -27,6 +29,7 @@ Everything on the screen comes from the YAML files in `content/`, so most edits 
 - `learn.yaml`: which lessons there are, in order, and the words all of them share, such as on buttons.
 - `lessons/`: a file for each lesson.
 - `free-play.yaml`: the words of the free staff.
+- `tutorial.yaml`: what goes with the animations.
 
 Put quotes around a text with a colon and a space in it: `tell: "This is a staff: five lines."` Words in {braces} are
 filled in by the app. `flutter test test/content_test.dart` finds typos in a few seconds and says where they are, and
@@ -56,12 +59,22 @@ These are optional:
 - `light`: lights up lines and spaces, chosen the same way.
 - `letters: false`: leaves out the letters below the notes. For `tell` and `choose`.
 - `secret`: which notes a `choose` is about, so nothing gives their letters away: `all` (unless you say otherwise),
-  `last` or `none`.
+  `last` or `none`. With `none`, the letters below the notes are there from the start.
 
 To add a lesson, write its file and add its name to `learn.yaml`. The tests go through the lessons on several screen
 sizes, and check that the answers are right.
 
-On a computer, the letter keys answer and Enter goes on. Finished lessons are forgotten when the app closes.
+On a computer, the letter keys answer and Enter goes on. Finished lessons are remembered on the device.
+
+## Tutorial
+
+`Vignette` lists the animations: changing a pitch, adding a note, and moving one. Each plays on a small staff of its own,
+which is the real one without sound. `Tutorial.show` takes the ones a page needs, in order, and skips those the device
+has seen. The free staff asks for all of them when it opens, and a lesson asks for the first one when it gets to a note
+that moves.
+
+To see them again, remove `staff-board.tutorial` from the page's local storage. `staff-board.done` has the finished
+lessons.
 
 ## Keys
 

@@ -17,24 +17,28 @@ class Content {
     required this.app,
     required this.learn,
     required this.freePlay,
+    required this.tutorial,
   });
 
   final String title;
   final List<MenuEntry> menu;
   final List<Lesson> lessons;
 
-  /// The words of the whole app, of the lessons, and of the free staff.
+  /// The words of the whole app, of the lessons, of the free staff, and of the animations that explain it.
   final Words app;
   final Words learn;
   final Words freePlay;
+  final Words tutorial;
 
   MenuEntry entry(String id) => menu.firstWhere((entry) => entry.id == id);
 
   static Future<Content> load(AssetBundle bundle) async {
     Future<ContentMap> open(String name) async => ContentMap.parse(name, await bundle.loadString('content/$name'));
 
-    final files = await [open('app.yaml'), open('learn.yaml'), open('free-play.yaml')].wait;
-    final [app, learn, freePlay] = files;
+    final files = await [
+      for (final name in ['app', 'learn', 'free-play', 'tutorial']) open('$name.yaml'),
+    ].wait;
+    final [app, learn, freePlay, tutorial] = files;
     final ids = learn.texts('lessons');
     final lessons = await [for (final id in ids) open('lessons/$id.yaml')].wait;
     final content = Content(
@@ -47,6 +51,7 @@ class Content {
       app: app.words('words'),
       learn: learn.words('words'),
       freePlay: freePlay.words('words'),
+      tutorial: tutorial.words('words'),
     );
     for (final file in [...files, ...lessons]) {
       file.finish();

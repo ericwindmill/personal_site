@@ -23,8 +23,6 @@ parts:
   - choose: Which of these two notes sounds higher?
     notes: [D5, F4]
     secret: none
-    letters: false
-    label: all
     choices: [D, F]
     answer: D
     hint: Not that one. Look for the note that sits higher on the staff.

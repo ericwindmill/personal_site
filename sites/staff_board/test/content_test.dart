@@ -39,9 +39,14 @@ void main() {
 
     check(content.app, RegExp(r"content\.app\(\s*'([^']+)'"), (_) => true);
     check(content.learn, RegExp(r"(?:\b_?words|content\.learn)\(\s*'([^']+)'"), (path) {
-      return path.contains('lessons/') || path.endsWith('main.dart');
+      return path.contains('lessons/') || path.endsWith('main.dart') || path.endsWith('move_buttons.dart');
     });
-    check(content.freePlay, RegExp(r"\b_?words\(\s*'([^']+)'"), (path) => path.contains('staff/'));
+    check(content.freePlay, RegExp(r"\b_?words\(\s*'([^']+)'"), (path) => path.contains('lib/staff/'));
+    check(
+      content.tutorial,
+      RegExp(r"\b(?:words|content\.tutorial)\(\s*'([^']+)'"),
+      (path) => path.contains('tutorial/'),
+    );
   });
 
   test('braces only have names that get filled in', () async {
@@ -49,7 +54,7 @@ void main() {
     const known = {
       'letter', 'goal', 'count', 'number', 'names', 'place', 'bar', 'where', 'when', 'length', //
     };
-    for (final words in [content.app, content.learn, content.freePlay]) {
+    for (final words in [content.app, content.learn, content.freePlay, content.tutorial]) {
       for (final name in words.names) {
         // Keeps the braces whose names it doesn't know.
         expect(words(name, {for (final name in known) name: ''}), isNot(contains('{')), reason: name);

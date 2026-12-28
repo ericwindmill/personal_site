@@ -8,6 +8,8 @@ import '../look/box.dart';
 import '../look/colors.dart';
 import '../music/score.dart';
 import '../sound/sound.dart';
+import '../tutorial/tutorial.dart';
+import '../tutorial/vignette.dart';
 import 'controller.dart';
 import 'keys.dart';
 import 'painters.dart';
@@ -21,11 +23,12 @@ const _smallBoxHeight = 78.0;
 
 /// A staff to play with: drag notes on, off and around.
 class Sandbox extends StatefulWidget {
-  const Sandbox({required this.content, required this.art, required this.sound, super.key});
+  const Sandbox({required this.content, required this.art, required this.sound, required this.tutorial, super.key});
 
   final Content content;
   final Art art;
   final Sound sound;
+  final Tutorial tutorial;
 
   @override
   State<Sandbox> createState() => _SandboxState();
@@ -37,6 +40,14 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
   late final _controller = StaffController(this, widget.sound, _words)..announce = _announce;
   late final _stage = Stage(_controller, widget.art);
   final _buttonsKey = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.tutorial.show(context, Vignette.values);
+    });
+  }
 
   @override
   void didChangeDependencies() {

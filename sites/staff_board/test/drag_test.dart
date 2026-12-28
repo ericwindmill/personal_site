@@ -6,8 +6,10 @@ import 'package:staff_board/content/content.dart';
 import 'package:staff_board/look/art.dart';
 import 'package:staff_board/main.dart';
 import 'package:staff_board/music/score.dart';
+import 'package:staff_board/saved/saved.dart';
 import 'package:staff_board/staff/controller.dart';
 import 'package:staff_board/staff/painters.dart';
+import 'package:staff_board/tutorial/vignette.dart';
 
 import 'fake_sound.dart';
 
@@ -27,7 +29,14 @@ void main() {
     addTearDown(tester.platformDispatcher.clearDefaultRouteNameTestValue);
     art = (await tester.runAsync(Art.load))!;
     final content = (await tester.runAsync(() => Content.load(rootBundle)))!;
-    await tester.pumpWidget(MusicTheoryApp(content: content, art: art, sound: sound = FakeSound()));
+    await tester.pumpWidget(
+      MusicTheoryApp(
+        content: content,
+        art: art,
+        sound: sound = FakeSound(),
+        saved: Memory()..add('tutorial', Vignette.values.map((vignette) => vignette.name)),
+      ),
+    );
     await tester.pumpAndSettle();
     final staff = find.byWidgetPredicate((widget) => widget is CustomPaint && widget.painter is MusicPainter);
     controller = (tester.widget<CustomPaint>(staff).painter! as MusicPainter).controller;

@@ -9,36 +9,41 @@ import 'look/art.dart';
 import 'look/box.dart';
 import 'look/colors.dart';
 import 'look/menu_page.dart';
+import 'saved/saved.dart';
 import 'sound/sound.dart';
 import 'staff/sandbox.dart';
+import 'tutorial/tutorial.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Flutter leaves screen readers with only a hidden button to turn this on, which also catches the first Tab.
   if (kIsWeb) SemanticsBinding.instance.ensureSemantics();
   final (content, art) = await (Content.load(rootBundle), Art.load()).wait;
-  runApp(MusicTheoryApp(content: content, art: art, sound: Sound()));
+  runApp(MusicTheoryApp(content: content, art: art, sound: Sound(), saved: Saved()));
 }
 
 class MusicTheoryApp extends StatefulWidget {
-  const MusicTheoryApp({required this.content, required this.art, required this.sound, super.key});
+  const MusicTheoryApp({required this.content, required this.art, required this.sound, required this.saved, super.key});
 
   final Content content;
   final Art art;
   final Sound sound;
+  final Saved saved;
 
   @override
   State<MusicTheoryApp> createState() => _MusicTheoryAppState();
 }
 
 class _MusicTheoryAppState extends State<MusicTheoryApp> {
-  /// The lessons that were finished. Forgotten when the app closes.
-  final _done = ValueNotifier(const <String>{});
+  /// The lessons that were finished on this device.
+  late final _done = ValueNotifier(widget.saved.read('done'));
+
+  late final _tutorial = Tutorial(content: widget.content, art: widget.art, saved: widget.saved);
 
   /// The pages behind the entries of the menu, by their id in `content/app.yaml`. Entries without one say "Soon".
   late final _tools = <String, WidgetBuilder>{
     'learn': _learn,
-    'free-play': (_) => Sandbox(content: widget.content, art: widget.art, sound: widget.sound),
+    'free-play': (_) => Sandbox(content: widget.content, art: widget.art, sound: widget.sound, tutorial: _tutorial),
   };
 
   @override
@@ -102,7 +107,11 @@ class _MusicTheoryAppState extends State<MusicTheoryApp> {
         content: content,
         art: art,
         sound: sound,
-        onDone: () => _done.value = {..._done.value, lesson.id},
+        tutorial: _tutorial,
+        onDone: () {
+          widget.saved.add('done', [lesson.id]);
+          _done.value = {..._done.value, lesson.id};
+        },
       );
     }
     return _tools[route.substring(1)];
