@@ -96,30 +96,37 @@ class _CardState extends State<_Card> {
           textAlign: .center,
           style: const TextStyle(fontSize: 24, height: 1.08, color: cream),
         ),
-        Row(
+        // Goes on in a second line for people who read with large letters.
+        Wrap(
+          alignment: count == 1 ? .end : .spaceBetween,
+          crossAxisAlignment: .center,
           spacing: 8,
+          runSpacing: 8,
           children: [
-            Expanded(
-              child: count == 1
-                  ? const SizedBox()
-                  : Text(
-                      words('step', {'number': _index + 1, 'count': count}),
-                      style: const TextStyle(fontSize: 20, height: 1, color: soft),
-                    ),
-            ),
-            if (!_isLast)
-              SizedBox(
-                height: 48,
-                child: PixelButton(words('skip'), onPressed: () => Navigator.of(context).pop()),
+            if (count > 1)
+              Text(
+                words('step', {'number': _index + 1, 'count': count}),
+                style: const TextStyle(fontSize: 20, height: 1, color: soft),
               ),
-            SizedBox(
-              height: 48,
-              child: PixelButton(
-                _isLast ? words('done') : words('next'),
-                colors: goldBox,
-                autofocus: true,
-                onPressed: _goOn,
-              ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (!_isLast)
+                  SizedBox(
+                    height: 48,
+                    child: PixelButton(words('skip'), onPressed: () => Navigator.of(context).pop()),
+                  ),
+                SizedBox(
+                  height: 48,
+                  child: PixelButton(
+                    _isLast ? words('done') : words('next'),
+                    colors: goldBox,
+                    autofocus: true,
+                    onPressed: _goOn,
+                  ),
+                ),
+              ],
             ),
           ],
         ),
