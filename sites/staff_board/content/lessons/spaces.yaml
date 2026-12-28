@@ -1,0 +1,49 @@
+title: Notes in the spaces
+about: One word to remember all four
+
+parts:
+  - tell: "From the bottom up, the notes in the spaces spell a word: F, A, C, E. Face!"
+    notes: [F4, A4, C5, E5]
+    light: spaces
+
+  - choose: What is this note?
+    notes: [F4]
+    choices: [F, A, C, E]
+    answer: F
+    hint: &face Not quite. Start at the bottom space and spell F, A, C, E until you get to the note.
+    praise: Yes! F is in the bottom space, where the word starts.
+
+  - choose: And this one?
+    notes: [C5]
+    choices: [F, A, C, E]
+    answer: C
+    hint: *face
+    praise: Yes! C is in the third space.
+
+  - choose: What about this one?
+    notes: [E5]
+    choices: [F, A, C, E]
+    answer: E
+    hint: *face
+    praise: Yes! E is in the top space, where the word ends.
+
+  - place: Now the other way around. Drag the note to A, then press Check.
+    notes: [D5]
+    goal: A
+    praise: Yes! A is in the second space.
+
+  - place: Drag this one to C.
+    notes: [G4]
+    goal: C
+    praise: Yes! C is in the third space.
+
+  - choose: These four spell another word. Which one?
+    notes: [C5, A4, F4, E5]
+    choices: [Face, Cafe, Fade]
+    answer: Cafe
+    hint: Not quite. Name one note at a time, starting with the first.
+    praise: Yes! C, A, F, E. You just read a word in music.
+
+ending:
+  tell: That’s all four spaces! Next come the notes on the lines.
+  notes: [F4, A4, C5, E5]

@@ -1,0 +1,56 @@
+title: Up and down
+about: What a staff is, and where letters come from
+
+parts:
+  - tell: "This is a staff: five lines, with four spaces between them. Every note sits on a line or in a space."
+    notes: [G4, C5]
+    letters: false
+    light: lines
+
+  - tell: The higher a note sits, the higher it sounds. Press Play and hear them climb.
+    notes: [E4, G4, B4, D5, F5]
+    letters: false
+
+  - explore: Now you try. Drag the note up and down, and listen.
+    notes: [A4]
+
+  - tell: Notes are named with seven letters, from A to G. Each place up, line or space, is the next letter.
+    notes: [A4, B4, C5, D5, E5, F5, G5]
+
+  - tell: "After G, the letters start over at A. So the same letter comes back higher up: both of these are E."
+    notes: [E4, E5]
+
+  - choose: Which of these two notes sounds higher?
+    notes: [D5, F4]
+    secret: none
+    letters: false
+    label: all
+    choices: [D, F]
+    answer: D
+    hint: Not that one. Look for the note that sits higher on the staff.
+    praise: Yes! D sits higher here, so it sounds higher.
+
+  - choose: The first note is C. What is the one right above it?
+    notes: [C5, D5]
+    secret: last
+    choices: [B, D, E]
+    answer: D
+    hint: Not quite. One place up is the next letter of the alphabet.
+    praise: Yes! One place up from C is D.
+
+  - choose: The first note is G. What is the one right above it?
+    notes: [G4, A4]
+    secret: last
+    choices: [F, H, A]
+    answer: A
+    hint: Not quite. G is the last letter, so the next one starts over.
+    praise: Yes! After G comes A again.
+
+  - place: The first note is B. Drag the second one to C, then press Check.
+    notes: [B4, F4]
+    goal: C
+    praise: Yes! C is one place up from B.
+
+ending:
+  tell: You know how the staff works! Next comes a word that helps you read the spaces.
+  notes: [F4, A4, C5, E5]

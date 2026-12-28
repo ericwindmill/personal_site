@@ -1,0 +1,205 @@
+import 'package:flutter/services.dart';
+import 'package:yaml/yaml.dart';
+
+import '../lessons/lesson.dart';
+import '../music/score.dart';
+import 'words.dart';
+
+/// Something the app can do, as it is listed on the first page.
+typedef MenuEntry = ({String id, String title, String about});
+
+/// Every text in the app, and the lessons. It all comes from the files in `content/`.
+class Content {
+  const Content({
+    required this.title,
+    required this.menu,
+    required this.lessons,
+    required this.app,
+    required this.learn,
+    required this.freePlay,
+  });
+
+  final String title;
+  final List<MenuEntry> menu;
+  final List<Lesson> lessons;
+
+  /// The words of the whole app, of the lessons, and of the free staff.
+  final Words app;
+  final Words learn;
+  final Words freePlay;
+
+  MenuEntry entry(String id) => menu.firstWhere((entry) => entry.id == id);
+
+  static Future<Content> load(AssetBundle bundle) async {
+    Future<ContentMap> open(String name) async => ContentMap.parse(name, await bundle.loadString('content/$name'));
+
+    final files = await [open('app.yaml'), open('learn.yaml'), open('free-play.yaml')].wait;
+    final [app, learn, freePlay] = files;
+    final ids = learn.texts('lessons');
+    final lessons = await [for (final id in ids) open('lessons/$id.yaml')].wait;
+    final content = Content(
+      title: app.text('title'),
+      menu: [
+        for (final entry in app.maps('menu'))
+          (id: entry.text('id'), title: entry.text('title'), about: entry.text('about')),
+      ],
+      lessons: [for (final (index, id) in ids.indexed) readLesson(id, lessons[index])],
+      app: app.words('words'),
+      learn: learn.words('words'),
+      freePlay: freePlay.words('words'),
+    );
+    for (final file in [...files, ...lessons]) {
+      file.finish();
+    }
+    return content;
+  }
+}
+
+/// A part of a content file. It says where the problem is when something is missing, misspelled, or not what it
+/// should be.
+class ContentMap {
+  ContentMap._(this._where, this._values);
+
+  factory ContentMap.parse(String file, String text) => ContentMap._of(file, loadYaml(text));
+
+  factory ContentMap._of(String where, Object? value) => value is Map
+      ? ContentMap._(where, value.cast<Object?, Object?>())
+      : throw FormatException('$where: expected names with values');
+
+  final String _where;
+  final Map<Object?, Object?> _values;
+  final _used = <Object?>{};
+  final _inside = <ContentMap>[];
+
+  Never fail(String problem) => throw FormatException('$_where: $problem');
+
+  bool has(String name) => _values.containsKey(name);
+
+  Object? _take(String name) {
+    _used.add(name);
+    return _values[name] ?? fail('"$name" is missing');
+  }
+
+  static String _tidy(Object text) => '$text'.trim().replaceAll("'", '’');
+
+  String _text(String name, Object? value) =>
+      value is Map || value is List || value == null ? fail('"$name" should be text') : _tidy(value);
+
+  String text(String name) => _text(name, _take(name));
+
+  bool flag(String name, {required bool or}) {
+    if (!has(name)) return or;
+    final value = _take(name);
+    return value is bool ? value : fail('"$name" should be true or false');
+  }
+
+  List<Object?> _list(String name) {
+    final value = _take(name);
+    return value is List ? value : fail('"$name" should be a list');
+  }
+
+  List<String> texts(String name) => [for (final value in _list(name)) _text(name, value)];
+
+  bool isList(String name) => _values[name] is List;
+
+  ContentMap map(String name) => _open('$_where, $name', _take(name));
+
+  List<ContentMap> maps(String name) => [
+    for (final (index, value) in _list(name).indexed) _open('$_where, $name ${index + 1}', value),
+  ];
+
+  ContentMap _open(String where, Object? value) {
+    final map = ContentMap._of(where, value);
+    _inside.add(map);
+    return map;
+  }
+
+  Words words(String name) {
+    final map = this.map(name);
+    return Words({for (final name in map._values.keys) '$name': map.text('$name')});
+  }
+
+  /// Fails when there is anything that nothing asked for, because that is likely a typo.
+  void finish() {
+    final unknown = _values.keys.where((name) => !_used.contains(name));
+    if (unknown.isNotEmpty) fail('nothing uses "${unknown.first}"');
+    for (final map in _inside) {
+      map.finish();
+    }
+  }
+}
+
+const _lines = {0, 2, 4, 6, 8};
+const _spaces = {1, 3, 5, 7};
+
+Lesson readLesson(String id, ContentMap file) {
+  final parts = [for (final part in file.maps('parts')) _readPart(part)];
+  final ending = file.map('ending');
+  return Lesson(
+    id: id,
+    title: file.text('title'),
+    about: file.text('about'),
+    parts: parts,
+    ending: switch (_readPart(ending)) {
+      final Tell tell => tell,
+      _ => ending.fail('the ending should be a "tell"'),
+    },
+  );
+}
+
+Part _readPart(ContentMap part) {
+  final kinds = ['tell', 'explore', 'choose', 'place'].where(part.has).toList();
+  if (kinds.length != 1) part.fail('there should be one of "tell", "explore", "choose" and "place"');
+  final text = part.text(kinds.single);
+  final notes = [for (final name in part.texts('notes')) _step(part, name)];
+  if (notes.isEmpty) part.fail('there should be a note');
+  final lit = _places(part, 'light');
+  final names = _places(part, 'label');
+  switch (kinds.single) {
+    case 'tell':
+      return Tell(text, notes, lit: lit, names: names, hasLetters: part.flag('letters', or: true));
+    case 'explore':
+      return Explore(text, notes, lit: lit, names: names);
+    case 'place':
+      return Place(text, notes, lit: lit, names: names, letter: part.text('goal'), praise: part.text('praise'));
+    default:
+      final secret = part.has('secret') ? part.text('secret') : 'all';
+      final choices = part.texts('choices');
+      final answer = part.text('answer');
+      if (!choices.contains(answer)) part.fail('the answer "$answer" is not one of the choices');
+      return Choose(
+        text,
+        notes,
+        lit: lit,
+        names: names,
+        choices: choices,
+        answer: answer,
+        hint: part.text('hint'),
+        praise: part.text('praise'),
+        hasLetters: part.flag('letters', or: true),
+        asked: switch (secret) {
+          'all' => {for (var id = 0; id < notes.length; id++) id},
+          'last' => {notes.length - 1},
+          'none' => const {},
+          _ => part.fail('"secret" should be all, last or none'),
+        },
+      );
+  }
+}
+
+/// Lines and spaces: all of them, only the ones or the others, or a list of notes that are on them.
+Set<int> _places(ContentMap part, String name) {
+  if (!part.has(name)) return const {};
+  if (part.isList(name)) return {for (final note in part.texts(name)) _step(part, note)};
+  return switch (part.text(name)) {
+    'lines' => _lines,
+    'spaces' => _spaces,
+    'all' => {..._lines, ..._spaces},
+    _ => part.fail('"$name" should be lines, spaces, all, or a list of notes'),
+  };
+}
+
+/// The step of a note such as "G4". Lessons stay on the staff.
+int _step(ContentMap part, String name) =>
+    [for (var step = -1; step <= 9; step++) step].where((step) => pitchName(step) == name).firstOrNull ??
+    part.fail('there is no note "$name" on the staff, which goes from ${pitchName(-1)} to ${pitchName(9)}');

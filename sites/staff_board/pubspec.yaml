@@ -11,6 +11,7 @@ dependencies:
     sdk: flutter
   material_ui: ^1.1.0
   web: ^1.1.2
+  yaml: ^3.1.4
 dev_dependencies:
   flutter_lints: ^6.0.0
   flutter_test:
@@ -20,6 +21,9 @@ flutter:
   uses-material-design: false
   assets:
     - assets/
+    # Every text, and the lessons.
+    - content/
+    - content/lessons/
   # Bundled, so nothing is fetched from Google Fonts when the app starts. Flutter looks for Roboto even when nothing
   # uses it.
   fonts:

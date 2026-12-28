@@ -1,12 +1,14 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'content/content.dart';
 import 'lessons/lesson_page.dart';
-import 'lessons/lessons.dart';
-import 'lessons/start_page.dart';
 import 'look/art.dart';
+import 'look/box.dart';
 import 'look/colors.dart';
+import 'look/menu_page.dart';
 import 'sound/sound.dart';
 import 'staff/sandbox.dart';
 
@@ -14,12 +16,14 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Flutter leaves screen readers with only a hidden button to turn this on, which also catches the first Tab.
   if (kIsWeb) SemanticsBinding.instance.ensureSemantics();
-  runApp(MusicTheoryApp(art: await Art.load(), sound: Sound()));
+  final (content, art) = await (Content.load(rootBundle), Art.load()).wait;
+  runApp(MusicTheoryApp(content: content, art: art, sound: Sound()));
 }
 
 class MusicTheoryApp extends StatefulWidget {
-  const MusicTheoryApp({required this.art, required this.sound, super.key});
+  const MusicTheoryApp({required this.content, required this.art, required this.sound, super.key});
 
+  final Content content;
   final Art art;
   final Sound sound;
 
@@ -31,44 +35,105 @@ class _MusicTheoryAppState extends State<MusicTheoryApp> {
   /// The lessons that were finished. Forgotten when the app closes.
   final _done = ValueNotifier(const <String>{});
 
+  /// The pages behind the entries of the menu, by their id in `content/app.yaml`. Entries without one say "Soon".
+  late final _tools = <String, WidgetBuilder>{
+    'learn': _learn,
+    'free-play': (_) => Sandbox(content: widget.content, art: widget.art, sound: widget.sound),
+  };
+
   @override
   void dispose() {
     _done.dispose();
     super.dispose();
   }
 
-  Widget? _page(String? route) {
-    final MusicTheoryApp(:art, :sound) = widget;
-    if (route == '/staff') return Sandbox(art: art, sound: sound);
-    final lesson = lessons.where((lesson) => lesson.route == route).firstOrNull;
-    if (lesson == null) return null;
-    return LessonPage(lesson, art: art, sound: sound, onDone: () => _done.value = {..._done.value, lesson.id});
+  Widget _start(BuildContext context) {
+    final MusicTheoryApp(:content, :art) = widget;
+    return MenuPage(
+      art: art,
+      title: content.title,
+      next: 0,
+      items: [
+        for (final (:id, :title, :about) in content.menu)
+          (
+            title: title,
+            about: about,
+            mark: null,
+            note: _tools.containsKey(id) ? null : content.app('soon'),
+            onPressed: _tools.containsKey(id) ? () => Navigator.of(context).pushNamed('/$id') : null,
+          ),
+      ],
+    );
   }
 
-  /// Addresses that don't exist lead to the start page.
+  Widget _learn(BuildContext context) {
+    final MusicTheoryApp(:content, :art) = widget;
+    return ValueListenableBuilder(
+      valueListenable: _done,
+      builder: (_, done, _) {
+        // The first lesson that is left stands out.
+        final next = content.lessons.indexWhere((lesson) => !done.contains(lesson.id));
+        return MenuPage(
+          art: art,
+          title: content.entry('learn').title,
+          back: BackArrow(content.app('back')),
+          next: next < 0 ? null : next,
+          items: [
+            for (final (index, lesson) in content.lessons.indexed)
+              (
+                title: lesson.title,
+                about: lesson.about,
+                mark: '${index + 1}',
+                note: done.contains(lesson.id) ? content.learn('done') : null,
+                onPressed: () => Navigator.of(context).pushNamed(lesson.route),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  WidgetBuilder? _page(String route) {
+    if (route == '/') return _start;
+    final MusicTheoryApp(:content, :art, :sound) = widget;
+    if (content.lessons.where((lesson) => lesson.route == route).firstOrNull case final lesson?) {
+      return (_) => LessonPage(
+        lesson,
+        content: content,
+        art: art,
+        sound: sound,
+        onDone: () => _done.value = {..._done.value, lesson.id},
+      );
+    }
+    return _tools[route.substring(1)];
+  }
+
+  /// Addresses that don't exist lead to the page above them.
   Route<void> _open(RouteSettings settings) {
-    final page = _page(settings.name);
+    final page = _page(settings.name ?? '/');
     return PageRouteBuilder(
       settings: page == null ? const RouteSettings(name: '/') : settings,
       transitionDuration: const Duration(milliseconds: 150),
       reverseTransitionDuration: const Duration(milliseconds: 150),
       transitionsBuilder: (_, animation, _, child) => FadeTransition(opacity: animation, child: child),
-      pageBuilder: (_, _, _) => Scaffold(
-        backgroundColor: sky,
-        body:
-            page ??
-            ValueListenableBuilder(
-              valueListenable: _done,
-              builder: (_, done, _) => StartPage(art: widget.art, done: done),
-            ),
-      ),
+      pageBuilder: (context, _, _) => Scaffold(backgroundColor: sky, body: (page ?? _start)(context)),
     );
+  }
+
+  /// The page at [route] with the ones above it underneath. Without those, there would be nothing to go back to.
+  List<Route<void>> _openFirst(String route) {
+    final names = Uri.parse(route).pathSegments;
+    return [
+      _open(const RouteSettings(name: '/')),
+      for (var i = 1; i <= names.length; i++)
+        if ('/${names.take(i).join('/')}' case final name when _page(name) != null) _open(RouteSettings(name: name)),
+    ];
   }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Staff Board',
+      title: widget.content.title,
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         brightness: .dark,
@@ -77,11 +142,7 @@ class _MusicTheoryAppState extends State<MusicTheoryApp> {
         splashFactory: NoSplash.splashFactory,
       ),
       onGenerateRoute: _open,
-      // Without the start page underneath, there would be nothing to go back to.
-      onGenerateInitialRoutes: (route) => [
-        _open(const RouteSettings(name: '/')),
-        if (_page(route) != null) _open(RouteSettings(name: route)),
-      ],
+      onGenerateInitialRoutes: _openFirst,
     );
   }
 }

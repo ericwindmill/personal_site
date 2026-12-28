@@ -1,27 +1,65 @@
 # Staff Board
 
-The app at staff-board.ericwindmill.com: short lessons on reading music, and a staff to play with, where you drag notes
-on, off and around, and the bars rebalance. Built in Flutter, unlike the rest of the site, because it is meant to grow
+The app at staff-board.ericwindmill.com. Its first page leads to everything it can do: short lessons on reading music,
+and a staff to play with, where you drag notes on, off and around, and the bars rebalance. Built in Flutter, unlike the rest of the site, because it is meant to grow
 into a learning app for phones as well.
 
+- `content/`: every text, and the lessons. See below.
+- `lib/content/`: reads those files.
+- `lib/main.dart`: the addresses, and which page is behind each entry of the menu.
 - `lib/music/`: the notes and the rules, with no idea of a screen.
-- `lib/lessons/`: the start page, the lessons, and the page that goes through one.
+- `lib/lessons/`: what a lesson is made of, and the page that goes through one.
 - `lib/staff/setup.dart`: what a staff starts with, and what can be done with it.
 - `lib/staff/stage.dart`: the staff and the star on a page. The free staff and the lessons share it.
 - `lib/staff/layout.dart`: turns times and pitches into places on the screen, and back.
 - `lib/staff/controller.dart`: the drag in progress, and the springs that move the notes.
 - `lib/staff/painters.dart`: the drawing.
 - `lib/staff/keys.dart`: the keyboard and screen readers.
-- `lib/look/`: colors, pixel boxes, rainbow tails, and the pictures.
+- `lib/look/`: colors, pixel boxes, the page with a menu, rainbow tails, and the pictures.
 - `lib/sound/`: playing notes at exact times. Only the web makes sound so far.
 - `lib/staff/grab.dart`: lets notes be dragged without scrolling the page.
 
+## Changing the words
+
+Everything on the screen comes from the YAML files in `content/`, so most edits need no code:
+
+- `app.yaml`: the first page and its menu.
+- `learn.yaml`: which lessons there are, in order, and the words all of them share, such as on buttons.
+- `lessons/`: a file for each lesson.
+- `free-play.yaml`: the words of the free staff.
+
+Put quotes around a text with a colon and a space in it: `tell: "This is a staff: five lines."` Words in {braces} are
+filled in by the app. `flutter test test/content_test.dart` finds typos in a few seconds and says where they are, and
+pull requests run it too. While the app runs, press R (hot restart) to see an edit.
+
+Still in the code are what only screen readers say about the free staff, and the names of notes, places and beats, such
+as "on the middle line", because those are put together from the music.
+
+To add something to the menu, add it to `app.yaml`. It says "Soon" until `_tools` in `lib/main.dart` has a page for its
+id.
+
 ## Lessons
 
-`lib/lessons/lessons.dart` has every lesson, as a list of parts: `Tell` explains, `Explore` has a note to move freely,
-`Choose` asks a question with a few answers, and `Place` asks to put a note on a letter. To add a lesson, write it there
-and add it to the list at the top. The tests go through every lesson on several screen sizes, and check that the answers
-are right.
+A lesson is a list of parts. Each has a kind with what the star says, and `notes`, from D4 just below the staff to G5
+just above it.
+
+| Kind | What it does | What it needs |
+| --- | --- | --- |
+| `tell` | Explains something | |
+| `explore` | Has a note to move freely | |
+| `choose` | Asks a question with a few answers | `choices`, `answer`, `hint`, `praise` |
+| `place` | Asks to put the last note on a letter | `goal` (the letter), `praise` |
+
+These are optional:
+
+- `label`: puts letters at the end of the staff, for its `lines`, its `spaces`, `all`, or a list such as `[G4, B4]`.
+- `light`: lights up lines and spaces, chosen the same way.
+- `letters: false`: leaves out the letters below the notes. For `tell` and `choose`.
+- `secret`: which notes a `choose` is about, so nothing gives their letters away: `all` (unless you say otherwise),
+  `last` or `none`.
+
+To add a lesson, write its file and add its name to `learn.yaml`. The tests go through the lessons on several screen
+sizes, and check that the answers are right.
 
 On a computer, the letter keys answer and Enter goes on. Finished lessons are forgotten when the app closes.
 

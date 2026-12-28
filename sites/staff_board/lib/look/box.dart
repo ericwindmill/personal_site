@@ -10,6 +10,7 @@ const quietBox = (fill: Color(0xFF33225C), edge: Color(0xFF1B1034), line: null);
 const pickedBox = (fill: cream, edge: Color(0xFFA88BE8), line: null);
 const goldBox = (fill: Color(0xFFFFD766), edge: Color(0xFFB9782F), line: null);
 const noteBox = (fill: Color(0xFF1B1238), edge: Color(0xFF6F5BAA), line: Color(0xFF6F5BAA));
+const soonBox = (fill: Color(0xFF120C26), edge: Color(0xFF33285A), line: Color(0xFF33285A));
 const bubbleBox = (fill: Color(0xFFFFF7E6), edge: Color(0xFFD9C7F2), line: null);
 const darkInk = Color(0xFF241640);
 
@@ -64,18 +65,21 @@ class BubblePainter extends CustomPainter {
   bool shouldRepaint(BubblePainter oldDelegate) => false;
 }
 
-/// Goes back to the start page, or to wherever this page was opened from.
+/// Goes back to the page this one was opened from.
 class BackArrow extends StatelessWidget {
-  const BackArrow({super.key});
+  const BackArrow(this.label, {super.key});
+
+  /// For screen readers.
+  final String label;
 
   static const _rows = ['...#...', '..##...', '.######', '#######', '.######', '..##...', '...#...'];
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'Back to all lessons',
+    label: label,
     child: PixelButton(
       '',
-      picture: const _PixelPicture(_rows),
+      picture: const PixelPicture(_rows),
       onPressed: () {
         final navigator = Navigator.of(context);
         navigator.canPop() ? navigator.pop() : navigator.pushReplacementNamed('/');
@@ -85,34 +89,35 @@ class BackArrow extends StatelessWidget {
 }
 
 /// A one-color picture, given as rows of pixels.
-class _PixelPicture extends StatelessWidget {
-  const _PixelPicture(this.rows);
+class PixelPicture extends StatelessWidget {
+  const PixelPicture(this.rows, {super.key});
 
   final List<String> rows;
 
   @override
   Widget build(BuildContext context) => CustomPaint(
     size: Size(rows.first.length * pixel, rows.length * pixel),
-    painter: _PicturePainter(rows),
+    painter: _PicturePainter(rows, DefaultTextStyle.of(context).style.color ?? cream),
   );
 }
 
 class _PicturePainter extends CustomPainter {
-  const _PicturePainter(this.rows);
+  const _PicturePainter(this.rows, this.color);
 
   final List<String> rows;
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
     for (final (y, row) in rows.indexed) {
       for (var x = 0; x < row.length; x++) {
-        if (row[x] == '#') canvas.drawRect(Rect.fromLTWH(x * pixel, y * pixel, pixel, pixel), flat(cream));
+        if (row[x] == '#') canvas.drawRect(Rect.fromLTWH(x * pixel, y * pixel, pixel, pixel), flat(color));
       }
     }
   }
 
   @override
-  bool shouldRepaint(_PicturePainter oldDelegate) => oldDelegate.rows != rows;
+  bool shouldRepaint(_PicturePainter oldDelegate) => oldDelegate.rows != rows || oldDelegate.color != color;
 }
 
 class PixelButton extends StatelessWidget {
@@ -124,6 +129,7 @@ class PixelButton extends StatelessWidget {
     this.picture,
     this.focusNode,
     this.isCard = false,
+    this.canWrap = false,
     super.key,
   });
 
@@ -139,6 +145,9 @@ class PixelButton extends StatelessWidget {
   /// Whether to keep the stepped corners, for buttons with more than a word in them. Others are round at the ends.
   final bool isCard;
 
+  /// Whether a label that is too wide goes on in a second line.
+  final bool canWrap;
+
   @override
   Widget build(BuildContext context) {
     final color = colors == quietBox ? cream : darkInk;
@@ -147,15 +156,20 @@ class PixelButton extends StatelessWidget {
       focusNode: focusNode,
       style: ButtonStyle(
         minimumSize: const WidgetStatePropertyAll(Size(44, 44)),
-        padding: WidgetStatePropertyAll(.fromLTRB(fontSize * .55, 0, fontSize * .55, 4)),
+        padding: WidgetStatePropertyAll(
+          .fromLTRB(fontSize * (canWrap ? .25 : .55), 0, fontSize * (canWrap ? .25 : .55), 4),
+        ),
         shape: isCard ? const WidgetStatePropertyAll(RoundedRectangleBorder()) : null,
         tapTargetSize: .shrinkWrap,
         overlayColor: const WidgetStatePropertyAll(Colors.transparent),
         foregroundColor: .resolveWith((states) => states.contains(WidgetState.disabled) ? staffLine : color),
-        textStyle: WidgetStatePropertyAll(TextStyle(fontFamily: 'Jersey 15', fontSize: fontSize, height: 1)),
+        textStyle: WidgetStatePropertyAll(
+          TextStyle(fontFamily: 'Jersey 15', fontSize: fontSize, height: canWrap ? .85 : 1),
+        ),
         backgroundBuilder: (_, states, child) => CustomPaint(
           painter: PixelBox(
-            states.contains(WidgetState.hovered) || states.contains(WidgetState.pressed)
+            !states.contains(WidgetState.disabled) &&
+                    (states.contains(WidgetState.hovered) || states.contains(WidgetState.pressed))
                 ? (fill: Color.lerp(colors.fill, Colors.white, .15)!, edge: colors.edge, line: colors.line)
                 : colors,
             focused: states.contains(WidgetState.focused),
@@ -163,7 +177,7 @@ class PixelButton extends StatelessWidget {
           child: child,
         ),
       ),
-      child: picture ?? Text(label, maxLines: 1, softWrap: false),
+      child: picture ?? Text(label, maxLines: canWrap ? 2 : 1, softWrap: canWrap, textAlign: .center),
     );
   }
 }

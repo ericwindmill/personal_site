@@ -1,6 +1,8 @@
 import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../content/content.dart';
+import '../content/words.dart';
 import '../look/art.dart';
 import '../look/box.dart';
 import '../look/colors.dart';
@@ -19,8 +21,9 @@ const _smallBoxHeight = 78.0;
 
 /// A staff to play with: drag notes on, off and around.
 class Sandbox extends StatefulWidget {
-  const Sandbox({required this.art, required this.sound, super.key});
+  const Sandbox({required this.content, required this.art, required this.sound, super.key});
 
+  final Content content;
   final Art art;
   final Sound sound;
 
@@ -29,7 +32,9 @@ class Sandbox extends StatefulWidget {
 }
 
 class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
-  late final _controller = StaffController(this, widget.sound)..announce = _announce;
+  Words get _words => widget.content.freePlay;
+
+  late final _controller = StaffController(this, widget.sound, _words)..announce = _announce;
   late final _stage = Stage(_controller, widget.art);
   final _buttonsKey = GlobalKey();
 
@@ -123,7 +128,7 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
           if (_controller.selectionShown.value)
             Padding(
               padding: const .only(top: 14),
-              child: KeyHints(fontSize: isSmall ? 18 : 21),
+              child: KeyHints(_words, fontSize: isSmall ? 18 : 21),
             ),
         ],
       ),
@@ -256,15 +261,15 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
     child: Row(
       spacing: 6,
       children: [
-        const BackArrow(),
+        BackArrow(widget.content.app('back')),
         if (hasTitle)
           Padding(
             padding: const .only(left: 8, right: 14),
             child: Semantics(
               headingLevel: 1,
-              child: const Text(
-                'Staff Board',
-                style: TextStyle(fontSize: 48, height: 1, color: cream),
+              child: Text(
+                widget.content.entry('free-play').title,
+                style: const TextStyle(fontSize: 48, height: 1, color: cream),
               ),
             ),
           ),
@@ -288,12 +293,12 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
     child: Row(
       spacing: 6,
       children: [
-        PixelButton('Start over', fontSize: isSmall ? 21 : 24, onPressed: _controller.startOver),
+        PixelButton(_words('start over'), fontSize: isSmall ? 21 : 24, onPressed: _controller.startOver),
         // Wide enough for either word, so nothing moves when they change places.
         SizedBox(
           width: isSmall ? 66 : 100,
           child: PixelButton(
-            _controller.isPlaying ? 'Stop' : 'Play',
+            _controller.isPlaying ? _words('stop') : _words('play'),
             fontSize: isSmall ? 21 : 24,
             colors: goldBox,
             onPressed: _controller.isPlaying
@@ -319,7 +324,7 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
           alignment: .center,
           padding: const .fromLTRB(12, 5, 12, 9),
           child: Text(
-            _words,
+            _starText,
             textAlign: .center,
             style: TextStyle(fontSize: size, height: 1.05, color: isRefused ? const Color(0xFFB3123A) : darkInk),
           ),
@@ -334,7 +339,7 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
       final score = _controller.score;
       final bar = ((_controller.playhead ?? 0) ~/ score.meter.ticks + 1).clamp(1, score.bars);
       return Text(
-        'Playing bar $bar of ${score.bars}',
+        _words('playing', {'bar': bar, 'count': score.bars}),
         textAlign: .center,
         style: TextStyle(fontSize: size, height: 1.1, color: soft),
       );
@@ -342,31 +347,31 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
   );
 
   /// Names the note in the hand, and says what letting go would do when that isn't plain to see.
-  String get _words {
+  String get _starText {
     final drag = _controller.drag;
     if (drag == null || !drag.hasMoved) {
       if (_controller.outcome case final outcome?) return outcome.text;
-      if (!_controller.showsSelection) return 'Drag a note onto the staff, or move the ones that are there.';
+      if (!_controller.showsSelection) return _words('start');
       final note = _controller.selected;
       if (note == null) {
-        return 'The staff is empty. ${_controller.hasButtons ? 'Tap a box' : 'Press 1 to 6'} to add a note.';
+        return _controller.hasButtons ? _words('empty with buttons') : _words('empty with keys');
       }
-      return 'That’s ${note.letter}, ${placeName(note.step)}. ${_sentence(_controller.score.timeName(note.start))}';
+      return '${_words('note', {'letter': note.letter, 'place': placeName(note.step)})} ${_sentence(_controller.score.timeName(note.start))}';
     }
     final landing = drag.landing;
-    if (landing == null) return drag.isNew ? 'Let go to put it back.' : 'Let go to throw it away.';
+    if (landing == null) return drag.isNew ? _words('put back') : _words('throw away');
     if (drag.isRefused) {
       final count = drag.overflowing.length;
-      return 'No room! ${count == 1 ? '1 note' : '$count notes'} would fall off the end.';
+      return count == 1 ? _words('one falls off') : _words('many fall off', {'count': count});
     }
     final landed = drag.result!.note(drag.note.id)!;
-    final over = landing.over == null ? null : drag.base.note(landing.over!)!.letter;
+    final over = landing.over == null ? '' : drag.base.note(landing.over!)!.letter;
     final more = switch (landing.kind) {
-      .replace => 'It replaces $over.',
-      .insert when over != null => 'Hold still to replace $over.',
+      .replace => _words('replaces', {'letter': over}),
+      .insert when landing.over != null => _words('hold to replace', {'letter': over}),
       _ => _sentence(_controller.score.timeName(landed.start)),
     };
-    return 'That’s ${landed.letter}, ${placeName(landed.step)}. $more';
+    return '${_words('note', {'letter': landed.letter, 'place': placeName(landed.step)})} $more';
   }
 
   static String _sentence(String text) => '${text[0].toUpperCase()}${text.substring(1)}.';
@@ -433,7 +438,7 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
                   painter: PixelBox((fill: noteBox.fill, edge: color, line: color)),
                   child: Center(
                     child: Text(
-                      'Drop here to remove',
+                      _words('drop to remove'),
                       style: TextStyle(fontSize: isSmall ? 22 : 26, height: 1, color: cream),
                     ),
                   ),

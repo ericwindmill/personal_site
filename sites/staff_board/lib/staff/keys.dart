@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../content/words.dart';
 import '../look/box.dart';
 import '../look/colors.dart';
 import '../music/score.dart';
@@ -219,6 +220,7 @@ class NoteButtons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final words = controller.words;
     Widget button(String text, String label, VoidCallback action) => Expanded(
       child: Semantics(
         label: label,
@@ -245,18 +247,18 @@ class NoteButtons extends StatelessWidget {
             Row(
               spacing: 6,
               children: [
-                button('Previous', 'Previous note', () => controller.selectNext(later: false)),
-                button('Next', 'Next note', () => controller.selectNext(later: true)),
-                button('Remove', 'Remove note', controller.removeSelected),
+                button(words('previous'), 'Previous note', () => controller.selectNext(later: false)),
+                button(words('next'), 'Next note', () => controller.selectNext(later: true)),
+                button(words('remove'), 'Remove note', controller.removeSelected),
               ],
             ),
             Row(
               spacing: 6,
               children: [
-                button('Earlier', 'Move earlier', () => controller.moveInTime(later: false)),
-                button('Later', 'Move later', () => controller.moveInTime(later: true)),
-                button('Higher', 'Move higher', () => controller.changePitch(1)),
-                button('Lower', 'Move lower', () => controller.changePitch(-1)),
+                button(words('earlier'), 'Move earlier', () => controller.moveInTime(later: false)),
+                button(words('later'), 'Move later', () => controller.moveInTime(later: true)),
+                button(words('higher'), 'Move higher', () => controller.changePitch(1)),
+                button(words('lower'), 'Move lower', () => controller.changePitch(-1)),
               ],
             ),
           ],
@@ -268,18 +270,19 @@ class NoteButtons extends StatelessWidget {
 
 /// What each key does, for as long as someone uses them. Screen readers get this from the staff itself.
 class KeyHints extends StatelessWidget {
-  const KeyHints({required this.fontSize, super.key});
+  const KeyHints(this.words, {required this.fontSize, super.key});
 
+  final Words words;
   final double fontSize;
 
-  static const _keys = [
-    ('Left Right', 'choose'),
-    ('Up Down', 'pitch'),
-    ('Shift + Left Right', 'move'),
-    ('1 to 6', 'length'),
-    ('Enter', 'add'),
-    ('Delete', 'remove'),
-    ('Space', 'play'),
+  List<(String, String)> get _keys => [
+    ('Left Right', words('key choose')),
+    ('Up Down', words('key pitch')),
+    ('Shift + Left Right', words('key move')),
+    ('1 to 6', words('key length')),
+    ('Enter', words('key add')),
+    ('Delete', words('key remove')),
+    ('Space', words('key play')),
   ];
 
   @override

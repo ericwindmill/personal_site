@@ -1,0 +1,36 @@
+# The list of lessons, and the words that every lesson shares. The lessons themselves are in lessons/.
+
+# In this order. Each is the name of a file in lessons/, and its address.
+lessons:
+  - up-and-down
+  - spaces
+  - lines
+
+# Words in {braces} get filled in by the app.
+words:
+  done: Done
+
+  # Buttons
+  back: Back
+  previous lesson: Prev lesson
+  play: Play
+  stop: Stop
+  check: Check
+  next: Next
+  next lesson: Next lesson
+  all lessons: All lessons
+  higher: Higher
+  lower: Lower
+
+  # What the star says about a note in the wrong place.
+  one place higher: That’s {letter}. {goal} is one place higher.
+  one place lower: That’s {letter}. {goal} is one place lower.
+  places higher: That’s {letter}. {goal} is {count} places higher.
+  places lower: That’s {letter}. {goal} is {count} places lower.
+
+  # Only screen readers say these.
+  part: Part {number} of {count}
+  lesson done: Lesson done
+  staff: Staff
+  staff to move on: Staff. Up and down move the note, and Space plays.
+  staff names: The lines and spaces are labeled {names}.

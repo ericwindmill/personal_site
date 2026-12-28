@@ -95,7 +95,7 @@ class EmptyStaffPainter extends CustomPainter {
     final s = layout.space;
     final line = flat(staffLine);
     for (var row = 0; row < layout.rows; row++) {
-      final right = snap(layout.isPlain ? layout.width : layout.lead + layout.barsIn(row) * layout.barWidth);
+      final right = snap(layout.isPlain ? layout.plainEnd : layout.lead + layout.barsIn(row) * layout.barWidth);
       for (var step = 0; step <= 8; step += 2) {
         canvas.drawRect(Rect.fromLTRB(0, layout.y(step, row) - 1, right, layout.y(step, row) + 1), line);
       }
@@ -158,6 +158,7 @@ class MusicPainter extends CustomPainter {
         _paintLane(canvas, 0, step, pitchColor(step));
       }
       _paintLetters(canvas);
+      _paintNames(canvas);
     } else {
       _paintCounts(canvas);
       for (final rest in engraving.rests) {
@@ -328,10 +329,23 @@ class MusicPainter extends CustomPainter {
     }
   }
 
+  /// The letters of lines and spaces, after the end of the staff.
+  void _paintNames(Canvas canvas) {
+    final s = _layout.space;
+    for (final step in controller.setup.names) {
+      _text(
+        canvas,
+        pitchName(step)[0],
+        Offset(_layout.nameX(step), _layout.y(step, 0) - 1),
+        TextStyle(fontFamily: 'Jersey 15', fontSize: 1.6 * s, height: 1, color: pitchColor(step)),
+      );
+    }
+  }
+
   /// Lights up a line or a space all the way across. For the note in the hand, that shows on both sides of a finger.
   void _paintLane(Canvas canvas, int row, int step, Color color) {
     final y = _layout.y(step, row);
-    final right = snap(_layout.isPlain ? _layout.width : _layout.lead + _layout.barsIn(row) * _layout.barWidth);
+    final right = snap(_layout.isPlain ? _layout.plainEnd : _layout.lead + _layout.barsIn(row) * _layout.barWidth);
     final reach = step.isEven ? 2 * pixel + 1 : _layout.space / 2 - 1;
     canvas.drawRect(Rect.fromLTRB(0, y - reach, right, y + reach), flat(color.withValues(alpha: .32)));
     if (step.isEven) canvas.drawRect(Rect.fromLTRB(0, y - 1, right, y + 1), flat(color));

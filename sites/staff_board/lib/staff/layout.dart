@@ -7,7 +7,9 @@ import '../music/score.dart';
 /// Every bar is the same width and every eighth has its own fixed spot in it, so a place depends only on this and
 /// never on the other notes.
 class StaffLayout {
-  StaffLayout._(this.meter, this.bars, this.barsPerRow, this.space, this.slot, double height) : isPlain = false {
+  StaffLayout._(this.meter, this.bars, this.barsPerRow, this.space, this.slot, double height)
+    : isPlain = false,
+      hasNames = false {
     // Room that is left over goes between the rows, up to a point.
     final tight = (_tightAbove + 4 + _tightBelow) * space;
     final spare = (min(height / rows, 10.8 * space) - tight).clamp(0, double.infinity);
@@ -40,18 +42,20 @@ class StaffLayout {
   }
 
   /// A staff without a time signature or bars, in one row, as large as it can be.
-  factory StaffLayout.plain(double width, {required Meter meter, required int bars}) {
+  factory StaffLayout.plain(double width, {required Meter meter, required int bars, bool hasNames = false}) {
     final ticks = bars * meter.ticks;
     StaffLayout? layout;
     for (final space in [if (width >= 480) 18.0, 14.0, 12.0, 10.0]) {
-      final slot = (width - (_plainLead + 2 * _barPad) * space) / ticks;
-      layout = StaffLayout._plain(meter, bars, space, min(slot, 2.6 * space));
+      final slot = (width - (_plainLead + 2 * _barPad + (hasNames ? _namesWidth : 0)) * space) / ticks;
+      layout = StaffLayout._plain(meter, bars, space, min(slot, 2.6 * space), hasNames: hasNames);
       if (slot >= 1.4 * space) break;
     }
     return layout!;
   }
 
-  StaffLayout._plain(this.meter, this.bars, this.space, this.slot) : isPlain = true, barsPerRow = bars {
+  StaffLayout._plain(this.meter, this.bars, this.space, this.slot, {required this.hasNames})
+    : isPlain = true,
+      barsPerRow = bars {
     // Room for letters below the stems.
     _above = (2.6 * space / 2).floor() * 2;
     rowHeight = (10.6 * space / 2).floor() * 2;
@@ -60,11 +64,17 @@ class StaffLayout {
   /// Whether this is only lines, a clef and notes. Time is even all the way across, because there are no bars.
   final bool isPlain;
 
+  /// Whether there is room after the staff for the letters of its lines and spaces.
+  final bool hasNames;
+
   /// Room for the clef and time signature, in spaces.
   static const _lead = 6.2;
 
   /// Room for just the clef.
   static const _plainLead = 3.9;
+
+  /// Room for the letters of the lines and spaces, which are in two columns.
+  static const _namesWidth = 3.6;
 
   /// From a bar line to the first note after it, in spaces.
   static const _barPad = 1.7;
@@ -96,7 +106,10 @@ class StaffLayout {
   double get lead => (isPlain ? _plainLead : _lead) * space;
   double get barWidth => _barPad * space + meter.ticks * slot;
 
-  double get width => isPlain ? barLeft(bars) + 2 * _barPad * space : lead + barsPerRow * barWidth;
+  double get width => isPlain ? plainEnd + (hasNames ? _namesWidth * space : 0) : lead + barsPerRow * barWidth;
+
+  /// Where the lines of a plain staff end.
+  double get plainEnd => barLeft(bars) + 2 * _barPad * space;
   double get height => rows * rowHeight;
 
   int barsIn(int row) => min(barsPerRow, bars - row * barsPerRow);
@@ -116,6 +129,9 @@ class StaffLayout {
 
   /// The middle of a line or a space. Lines are one pixel of the art thick, so that is one to the side of its edge.
   double y(int step, int row) => row * rowHeight + _above + (8 - step) / 2 * space + 1;
+
+  /// The middle of the letter for a line or a space. Lines come first, and spaces are next to them.
+  double nameX(int step) => plainEnd + (step.isEven ? 1.2 : 2.8) * space;
 
   /// The time and pitch at a point, or null when it is off the staff.
   ({double at, int step})? locate(double x, double y) {

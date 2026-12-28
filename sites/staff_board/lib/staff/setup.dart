@@ -10,7 +10,8 @@ class StaffSetup {
       movable = null,
       labeled = const {},
       hidden = const {},
-      lit = const {};
+      lit = const {},
+      names = const {};
 
   const StaffSetup.plain(
     this.score, {
@@ -18,6 +19,7 @@ class StaffSetup {
     this.labeled = const {},
     this.hidden = const {},
     this.lit = const {},
+    this.names = const {},
   }) : isPlain = true;
 
   final Score score;
@@ -37,6 +39,9 @@ class StaffSetup {
   /// The lines and spaces that light up all the way across.
   final Set<int> lit;
 
-  /// The same staff once the question is answered.
-  StaffSetup revealed() => .plain(score, labeled: {...labeled, ...hidden}, lit: lit);
+  /// The lines and spaces with their letter at the end of the staff.
+  final Set<int> names;
+
+  /// The same staff once the question is answered, with the notes where they are in [score].
+  StaffSetup revealed(Score score) => .plain(score, labeled: {...labeled, ...hidden}, lit: lit, names: names);
 }

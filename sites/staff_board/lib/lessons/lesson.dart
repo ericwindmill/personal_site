@@ -1,3 +1,4 @@
+import '../content/words.dart';
 import '../music/score.dart';
 import '../staff/setup.dart';
 
@@ -14,12 +15,12 @@ class Lesson {
   /// What the star says once every part is done.
   final Tell ending;
 
-  String get route => '/lessons/$id';
+  String get route => '/learn/$id';
 }
 
 /// One screen of a lesson: something the star says, and a staff that goes with it.
 sealed class Part {
-  const Part(this.text, this.notes, {this.lit = const {}});
+  const Part(this.text, this.notes, {this.lit = const {}, this.names = const {}});
 
   final String text;
 
@@ -28,6 +29,9 @@ sealed class Part {
 
   /// The lines and spaces that light up.
   final Set<int> lit;
+
+  /// The lines and spaces with their letter at the end of the staff.
+  final Set<int> names;
 
   Set<int> get _all => {for (var i = 0; i < notes.length; i++) i};
 
@@ -49,25 +53,25 @@ sealed class Part {
 
 /// Explains something. The notes can be heard, but not changed.
 class Tell extends Part {
-  const Tell(super.text, super.notes, {super.lit, this.hasLetters = true});
+  const Tell(super.text, super.notes, {super.lit, super.names, this.hasLetters = true});
 
   final bool hasLetters;
 
   @override
-  StaffSetup get setup => .plain(_score, labeled: hasLetters ? _all : const {}, lit: lit);
+  StaffSetup get setup => .plain(_score, labeled: hasLetters ? _all : const {}, lit: lit, names: names);
 }
 
 /// A note to move up and down, with no wrong answers.
 class Explore extends Part {
-  const Explore(super.text, super.notes);
+  const Explore(super.text, super.notes, {super.lit, super.names});
 
   @override
-  StaffSetup get setup => .plain(_score, movable: _all);
+  StaffSetup get setup => .plain(_score, movable: _all, lit: lit, names: names);
 }
 
 /// A part that has to be answered before the lesson goes on.
 sealed class Question extends Part {
-  const Question(super.text, super.notes, {super.lit, required this.praise});
+  const Question(super.text, super.notes, {super.lit, super.names, required this.praise});
 
   /// What the star says about the right answer.
   final String praise;
@@ -79,6 +83,7 @@ class Choose extends Question {
     super.text,
     super.notes, {
     super.lit,
+    super.names,
     required super.praise,
     required this.choices,
     required this.answer,
@@ -100,32 +105,45 @@ class Choose extends Question {
   final bool hasLetters;
 
   @override
-  StaffSetup get setup =>
-      .plain(_score, hidden: asked, labeled: hasLetters ? _all.difference(asked) : const {}, lit: lit);
+  StaffSetup get setup => .plain(
+    _score,
+    hidden: asked,
+    labeled: hasLetters ? _all.difference(asked) : const {},
+    lit: lit,
+    names: names,
+  );
 }
 
 /// Asks to put the last note on a letter.
 class Place extends Question {
-  const Place(super.text, super.notes, {required super.praise, required this.letter});
+  const Place(super.text, super.notes, {super.lit, super.names, required super.praise, required this.letter});
 
   final String letter;
 
   int get moved => notes.length - 1;
 
   @override
-  StaffSetup get setup => .plain(_score, movable: {moved}, hidden: {moved}, labeled: _all.difference({moved}));
+  StaffSetup get setup => .plain(
+    _score,
+    movable: {moved},
+    hidden: {moved},
+    labeled: _all.difference({moved}),
+    lit: lit,
+    names: names,
+  );
 
   /// Every line and space with that letter counts.
   bool accepts(int step) => pitchName(step)[0] == letter;
 
   /// What the star says about a note in the wrong place: where it is, and which way to go.
-  String explain(int step) {
+  String explain(int step, Words words) {
     // The nearest right place. Lessons stay on the staff.
     final target = [for (var at = -1; at <= 9; at++) at]
         .where(accepts)
         .reduce((best, at) => (at - step).abs() < (best - step).abs() ? at : best);
     final far = (target - step).abs();
-    return 'That’s ${pitchName(step)[0]}. $letter is ${far == 1 ? 'one place' : '$far places'} '
-        '${target > step ? 'higher' : 'lower'}.';
+    final values = {'letter': pitchName(step)[0], 'goal': letter, 'count': far};
+    if (far == 1) return target > step ? words('one place higher', values) : words('one place lower', values);
+    return target > step ? words('places higher', values) : words('places lower', values);
   }
 }

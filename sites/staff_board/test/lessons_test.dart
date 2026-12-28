@@ -1,19 +1,28 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:staff_board/lessons/lesson.dart';
-import 'package:staff_board/lessons/lessons.dart';
+import 'package:staff_board/content/content.dart';
 import 'package:staff_board/look/art.dart';
 import 'package:staff_board/look/box.dart';
 import 'package:staff_board/main.dart';
 import 'package:staff_board/music/score.dart';
 import 'package:staff_board/staff/controller.dart';
 import 'package:staff_board/staff/painters.dart';
+import 'package:staff_board/staff/stage.dart';
 
 import 'fake_sound.dart';
 
 void main() {
   setUpAll(() => (FontLoader('Jersey 15')..addFont(rootBundle.load('fonts/Jersey15-Regular.woff2'))).load());
+
+  // Read from the files themselves, so that there can be a test for each lesson.
+  final lessons = [
+    for (final id in ContentMap.parse('learn', File('content/learn.yaml').readAsStringSync()).texts('lessons'))
+      readLesson(id, ContentMap.parse(id, File('content/lessons/$id.yaml').readAsStringSync())),
+  ];
 
   late FakeSound sound;
 
@@ -24,7 +33,8 @@ void main() {
     tester.platformDispatcher.defaultRouteNameTestValue = route;
     addTearDown(tester.platformDispatcher.clearDefaultRouteNameTestValue);
     final art = (await tester.runAsync(Art.load))!;
-    await tester.pumpWidget(MusicTheoryApp(art: art, sound: sound = FakeSound()));
+    final content = (await tester.runAsync(() => Content.load(rootBundle)))!;
+    await tester.pumpWidget(MusicTheoryApp(content: content, art: art, sound: sound = FakeSound()));
     await tester.pumpAndSettle();
   }
 
@@ -88,33 +98,45 @@ void main() {
 
   test('a note in the wrong place gets directions', () {
     const part = Place('', [4, 1], letter: 'C', praise: '');
-    expect(part.explain(4), 'That’s B. C is one place higher.');
-    expect(part.explain(7), 'That’s E. C is 2 places lower.');
+    final words = ContentMap.parse('learn', File('content/learn.yaml').readAsStringSync()).words('words');
+    expect(part.explain(4, words), 'That’s B. C is one place higher.');
+    expect(part.explain(7, words), 'That’s E. C is 2 places lower.');
   });
 
-  testWidgets('the start page leads to a lesson and back', (tester) async {
+  testWidgets('the first page leads to a lesson and back', (tester) async {
     await open(tester, '/');
+    // What isn't built yet can't be opened.
+    expect(find.text('Soon'), findsNWidgets(2));
+    await tester.tap(find.text('Tuner'));
+    await tester.tap(find.text('Learn Music Theory'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Notes in the spaces'));
     await tester.pumpAndSettle();
     expect(find.textContaining('spell a word'), findsOneWidget);
     await tester.tap(find.byType(BackArrow));
     await tester.pumpAndSettle();
+    expect(find.text('Notes in the spaces'), findsOneWidget);
+    await tester.tap(find.byType(BackArrow));
+    await tester.pumpAndSettle();
     expect(find.text('Staff Board'), findsOneWidget);
-    await tester.tap(find.text('Free play'));
+    await tester.tap(find.text('Free Play'));
     await tester.pumpAndSettle();
     expect(find.text('4/4'), findsOneWidget);
     await tester.tap(find.byType(BackArrow));
     await tester.pumpAndSettle();
-    expect(find.text('Notes in the spaces'), findsOneWidget);
+    expect(find.text('Staff Board'), findsOneWidget);
   });
 
-  testWidgets('an address that doesn’t exist leads to the start page', (tester) async {
-    await open(tester, '/lessons/nope');
+  testWidgets('an address that doesn’t exist leads to the page above it', (tester) async {
+    await open(tester, '/learn/nope');
+    expect(find.text('Notes in the spaces'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, '/tuner');
     expect(find.text('Staff Board'), findsOneWidget);
   });
 
   testWidgets('wrong answers get a hint, and the right one goes on', (tester) async {
-    await open(tester, '/lessons/spaces');
+    await open(tester, '/learn/spaces');
     await tap(tester, 'Next');
     expect(isEnabled(tester, 'Next'), isFalse);
     expect(controller(tester).isNamed(0), isFalse);
@@ -133,7 +155,7 @@ void main() {
 
   testWidgets('a question never gives its letter away', (tester) async {
     final semantics = tester.ensureSemantics();
-    await open(tester, '/lessons/spaces');
+    await open(tester, '/learn/spaces');
     await tap(tester, 'Next');
     expect(find.bySemanticsLabel('Note: in the first space'), findsOneWidget);
     expect(find.bySemanticsLabel('Note: F, in the first space'), findsNothing);
@@ -143,8 +165,8 @@ void main() {
   });
 
   testWidgets('a note to place only goes up and down, and is checked', (tester) async {
-    await open(tester, '/lessons/up-and-down');
-    for (final label in ['Next', 'Next', 'Next', 'The first', 'Next', 'Next', 'Next', 'D', 'Next', 'A', 'Next']) {
+    await open(tester, '/learn/up-and-down');
+    for (final label in ['Next', 'Next', 'Next', 'Next', 'Next', 'D', 'Next', 'D', 'Next', 'A', 'Next']) {
       await tap(tester, label);
     }
     expect(find.textContaining('Drag the second one to C'), findsOneWidget);
@@ -167,7 +189,7 @@ void main() {
     expect(find.text('That’s D. C is one place lower.'), findsNothing);
     await tap(tester, 'Check');
     expect(find.text('Yes! C is one place up from B.'), findsOneWidget);
-    expect(find.text('Lower'), findsNothing);
+    expect(isEnabled(tester, 'Lower'), isFalse);
     await tap(tester, 'Next');
     expect(find.text('Next lesson'), findsOneWidget);
 
@@ -178,8 +200,40 @@ void main() {
     expect(find.text('Done'), findsOneWidget);
   });
 
+  testWidgets('going back shows the parts before, with their answers', (tester) async {
+    await open(tester, '/learn/spaces');
+    await tap(tester, 'Next');
+    await tap(tester, 'F');
+    await tap(tester, 'Next');
+    await tap(tester, 'Back');
+    expect(find.textContaining('Yes! F'), findsOneWidget);
+    expect(controller(tester).isNamed(0), isTrue);
+    expect((isEnabled(tester, 'A'), isEnabled(tester, 'Next')), (false, true));
+    // The next question still waits for its answer.
+    await tap(tester, 'Next');
+    expect(isEnabled(tester, 'Next'), isFalse);
+
+    await tap(tester, 'C');
+    await tap(tester, 'Next');
+    await tap(tester, 'E');
+    await tap(tester, 'Next');
+    await dragTo(tester, 0, 3);
+    await tap(tester, 'Check');
+    await tap(tester, 'Next');
+    await tap(tester, 'Back');
+    expect(controller(tester).score.note(0)!.step, 3);
+    expect(controller(tester).canMove(0), isFalse);
+
+    for (var i = 0; i < 4; i++) {
+      await tap(tester, 'Back');
+    }
+    await tap(tester, 'Prev lesson');
+    expect(find.text('Up and down'), findsOneWidget);
+    expect(isEnabled(tester, 'Prev lesson'), isFalse);
+  });
+
   testWidgets('a lesson works with keys alone', (tester) async {
-    await open(tester, '/lessons/spaces', size: const Size(1200, 800));
+    await open(tester, '/learn/spaces', size: const Size(1200, 800));
     Future<void> press(LogicalKeyboardKey key) async {
       await tester.sendKeyEvent(key);
       await tester.pump();
@@ -223,7 +277,8 @@ void main() {
         await open(tester, lesson.route, size: size);
         for (final part in lesson.parts) {
           expect(find.text(part.text), findsOneWidget);
-          expect(controller(tester).layout.width, lessThan(size.width - 27));
+          expect(controller(tester).layout.width, lessThan(tester.getSize(find.byType(StaffView)).width + .1));
+          expect(tester.getRect(staff()).right, lessThan(size.width - 13));
           switch (part) {
             case Choose(:final answer):
               await tap(tester, answer);

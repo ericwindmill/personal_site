@@ -2,20 +2,30 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../content/content.dart';
+import '../content/words.dart';
 import '../look/art.dart';
 import '../look/box.dart';
 import '../look/colors.dart';
+import '../music/score.dart';
 import '../sound/sound.dart';
 import '../staff/controller.dart';
 import '../staff/stage.dart';
 import 'lesson.dart';
-import 'lessons.dart';
 
 /// Goes through a [Lesson] one part at a time.
 class LessonPage extends StatefulWidget {
-  const LessonPage(this.lesson, {required this.art, required this.sound, required this.onDone, super.key});
+  const LessonPage(
+    this.lesson, {
+    required this.content,
+    required this.art,
+    required this.sound,
+    required this.onDone,
+    super.key,
+  });
 
   final Lesson lesson;
+  final Content content;
   final Art art;
   final Sound sound;
   final VoidCallback onDone;
@@ -25,13 +35,16 @@ class LessonPage extends StatefulWidget {
 }
 
 class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateMixin {
-  late final _controller = StaffController(this, widget.sound, setup: _part.setup);
+  late final _controller = StaffController(this, widget.sound, widget.content.freePlay, setup: _part.setup);
   late final _stage = Stage(_controller, widget.art);
 
   var _index = 0;
 
   /// What the star says about the last answer. Null before there is one.
   ({String text, bool isRight})? _verdict;
+
+  /// The notes of every question that was answered, as they were then. Going back to one shows its answer.
+  final _answered = <int, Score>{};
 
   /// Where the note was when it was last checked.
   int? _checkedStep;
@@ -48,12 +61,15 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
   Lesson get _lesson => widget.lesson;
   bool get _isEnding => _index == _lesson.parts.length;
   Part get _part => _isEnding ? _lesson.ending : _lesson.parts[_index];
-  bool get _isAnswered => _verdict?.isRight ?? false;
+  bool get _isAnswered => _answered.containsKey(_index);
+  Words get _words => widget.content.learn;
   bool get _canGoOn => _part is! Question || _isAnswered;
 
-  Lesson? get _nextLesson {
-    final next = lessons.indexOf(_lesson) + 1;
-    return next < lessons.length ? lessons[next] : null;
+  /// The lesson that is this many places after this one, if there is one.
+  Lesson? _lessonAt(int places) {
+    final lessons = widget.content.lessons;
+    final index = lessons.indexOf(_lesson) + places;
+    return index < 0 ? null : lessons.elementAtOrNull(index);
   }
 
   @override
@@ -85,22 +101,46 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
   void _goOn() {
     if (!_canGoOn) return;
     if (_isEnding) {
-      Navigator.of(context).pushReplacementNamed(_nextLesson?.route ?? '/staff');
+      final next = _lessonAt(1);
+      next == null ? Navigator.of(context).pop() : _openLesson(next);
       return;
     }
-    setState(() {
-      _index++;
-      _verdict = null;
-      _wrong.clear();
-    });
-    _controller.show(_part.setup);
-    _say(_part.text);
+    _show(_index + 1);
+    _moveFocus();
     if (_isEnding) {
       widget.onDone();
       // The star takes a lap to celebrate.
       _controller.play();
     }
-    _moveFocus();
+  }
+
+  /// Goes back one part, or from the first part to the lesson before this one.
+  void _goBack() {
+    final previous = _lessonAt(-1);
+    if (_index > 0) {
+      _show(_index - 1);
+      // The focus stays with this button, for as long as there is somewhere to go back to.
+      if (_index == 0 && previous == null) _moveFocus();
+    } else if (previous != null) {
+      _openLesson(previous);
+    }
+  }
+
+  void _openLesson(Lesson lesson) => Navigator.of(context).pushReplacementNamed(lesson.route);
+
+  void _show(int index) {
+    setState(() {
+      _index = index;
+      _wrong.clear();
+      _verdict = switch (_part) {
+        Question(:final praise) when _isAnswered => (text: praise, isRight: true),
+        _ => null,
+      };
+    });
+    final setup = _part.setup;
+    final answered = _answered[index];
+    _controller.show(answered == null ? setup : setup.revealed(answered));
+    _say(_verdict?.text ?? _part.text);
   }
 
   void _choose(String choice) {
@@ -122,13 +162,14 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
     final step = _controller.score.note(part.moved)!.step;
     final isRight = part.accepts(step);
     _checkedStep = step;
-    setState(() => _verdict = (text: isRight ? part.praise : part.explain(step), isRight: isRight));
+    setState(() => _verdict = (text: isRight ? part.praise : part.explain(step, _words), isRight: isRight));
     if (isRight) _finishQuestion();
     _say(_verdict!.text);
     _moveFocus();
   }
 
   void _finishQuestion() {
+    setState(() => _answered[_index] = _controller.score);
     _controller
       ..reveal()
       ..play();
@@ -217,7 +258,7 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
   Widget _top({required bool isSmall}) => Row(
     spacing: 14,
     children: [
-      const BackArrow(),
+      BackArrow(widget.content.app('back')),
       Expanded(
         child: Column(
           crossAxisAlignment: .start,
@@ -231,7 +272,9 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
               ),
             ),
             Semantics(
-              label: _isEnding ? 'Lesson done' : 'Part ${_index + 1} of ${_lesson.parts.length}',
+              label: _isEnding
+                  ? _words('lesson done')
+                  : _words('part', {'number': _index + 1, 'count': _lesson.parts.length}),
               child: CustomPaint(
                 size: const Size(double.infinity, 8),
                 painter: _ProgressPainter(done: _index, count: _lesson.parts.length),
@@ -281,28 +324,73 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
     );
   }
 
-  Widget _staff() => LayoutBuilder(
-    builder: (_, constraints) {
-      _controller.resize(Size(constraints.maxWidth, double.infinity));
-      return Center(
-        child: ListenableBuilder(
-          listenable: _controller,
-          builder: (_, _) => StaffView(
-            _stage,
-            label: switch (_part) {
-              Explore() || Place() when !_isAnswered => 'Staff. Up and down move the note, and Space plays.',
-              _ => 'Staff',
+  Widget _staff() {
+    final names = _part.names.toList()..sort();
+    final canMove = _isMovable && !_isAnswered;
+    final label = [
+      canMove ? _words('staff to move on') : _words('staff'),
+      if (names.isNotEmpty) _words('staff names', {'names': names.map((step) => pitchName(step)[0]).join(', ')}),
+    ].join(' ');
+    return Row(
+      spacing: 12,
+      children: [
+        Expanded(
+          child: LayoutBuilder(
+            builder: (_, constraints) {
+              _controller.resize(Size(constraints.maxWidth, double.infinity));
+              return Center(
+                child: ListenableBuilder(
+                  listenable: _controller,
+                  builder: (_, _) => StaffView(_stage, label: label),
+                ),
+              );
             },
           ),
         ),
-      );
-    },
+        if (_isMovable) _moveButtons(canMove: canMove),
+      ],
+    );
+  }
+
+  /// Whether this part has a note that moves, or did until it was answered.
+  bool get _isMovable => _part is Explore || _part is Place;
+
+  /// The same as dragging, for people who can't. They stay next to the staff once the answer is right, so that nothing
+  /// jumps.
+  Widget _moveButtons({required bool canMove}) => Column(
+    spacing: 10,
+    children: [
+      for (final (label, rows, steps) in [
+        (_words('higher'), const ['...#...', '..###..', '.#####.', '#######'], 1),
+        (_words('lower'), const ['#######', '.#####.', '..###..', '...#...'], -1),
+      ])
+        SizedBox(
+          width: 68,
+          height: 58,
+          child: PixelButton(
+            label,
+            isCard: true,
+            fontSize: 20,
+            onPressed: canMove ? () => _controller.press(() => _controller.changePitch(steps)) : null,
+            picture: Column(
+              mainAxisSize: .min,
+              spacing: 4,
+              children: [
+                if (steps > 0) PixelPicture(rows),
+                Text(label, maxLines: 1, softWrap: false),
+                if (steps < 0) PixelPicture(rows),
+              ],
+            ),
+          ),
+        ),
+    ],
   );
 
   Widget _buttons({required bool isSmall}) {
     final part = _part;
     final fontSize = isSmall ? 24.0 : 30.0;
     final height = isSmall ? 50.0 : 60.0;
+    final gap = isSmall ? 6.0 : 10.0;
     final isChecking = part is Place && !_isAnswered;
     final answers = switch (part) {
       Choose(:final choices) => [
@@ -323,52 +411,55 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
             height,
           ),
       ],
-      // The same as dragging, for people who can't.
-      Explore() || Place() when !_isAnswered => [
-        for (final (label, steps) in const [('Lower', -1), ('Higher', 1)])
-          _wide(
-            PixelButton(
-              label,
-              fontSize: fontSize,
-              onPressed: () => _controller.press(() => _controller.changePitch(steps)),
-            ),
-            height,
-          ),
-      ],
       _ => const <Widget>[],
     };
+    final isFirst = _index == 0;
     return Focus(
       focusNode: _controls,
       includeSemantics: false,
       child: Column(
-        spacing: isSmall ? 10 : 16,
+        spacing: isSmall ? 14 : 24,
         children: [
           // Takes its room even when empty, so the other buttons stay under the same finger.
           SizedBox(
             height: height,
-            child: Row(spacing: isSmall ? 6 : 10, children: answers),
+            child: Row(spacing: gap, children: answers),
           ),
+          // Keeps the answers apart from the buttons that are always there.
+          const CustomPaint(size: Size(double.infinity, pixel), painter: _DotsPainter()),
           Row(
-            spacing: isSmall ? 6 : 10,
+            spacing: gap,
             children: [
               _wide(
                 PixelButton(
-                  _controller.isPlaying ? 'Stop' : 'Play',
+                  isFirst ? _words('previous lesson') : _words('back'),
+                  fontSize: fontSize,
+                  canWrap: true,
+                  onPressed: isFirst && _lessonAt(-1) == null ? null : _goBack,
+                ),
+                height,
+                flex: 3,
+              ),
+              _wide(
+                PixelButton(
+                  _controller.isPlaying ? _words('stop') : _words('play'),
                   fontSize: fontSize,
                   onPressed: _controller.isPlaying ? _controller.stop : _controller.play,
                 ),
                 height,
+                flex: 3,
               ),
               _wide(
                 PixelButton(
                   isChecking
-                      ? 'Check'
+                      ? _words('check')
                       : !_isEnding
-                      ? 'Next'
-                      : _nextLesson == null
-                      ? 'Free play'
-                      : 'Next lesson',
+                      ? _words('next')
+                      : _lessonAt(1) == null
+                      ? _words('all lessons')
+                      : _words('next lesson'),
                   fontSize: fontSize,
+                  canWrap: true,
                   colors: isChecking || _canGoOn ? goldBox : quietBox,
                   focusNode: _main,
                   onPressed: isChecking
@@ -378,7 +469,7 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
                       : null,
                 ),
                 height,
-                flex: 2,
+                flex: 4,
               ),
             ],
           ),
@@ -391,6 +482,21 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
     flex: flex,
     child: SizedBox(height: height, child: child),
   );
+}
+
+/// A dotted line.
+class _DotsPainter extends CustomPainter {
+  const _DotsPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (var x = 0.0; x < size.width; x += 4 * pixel) {
+      canvas.drawRect(Rect.fromLTWH(x, 0, 2 * pixel, pixel), flat(const Color(0xFF6F5BAA)));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DotsPainter oldDelegate) => false;
 }
 
 /// One block for each part of the lesson.
