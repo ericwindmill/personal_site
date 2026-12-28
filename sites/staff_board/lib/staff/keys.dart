@@ -5,7 +5,6 @@ import '../look/box.dart';
 import '../look/colors.dart';
 import '../music/score.dart';
 import 'controller.dart';
-import 'layout.dart';
 
 /// Everything on the staff for people who use a keyboard or a screen reader.
 ///
@@ -34,6 +33,8 @@ class StaffKeys extends StatelessWidget {
       return key == .tab ? .ignored : .handled;
     }
     final isRepeat = event is KeyRepeatEvent;
+    // Other notes stay as they are in lessons.
+    if (!controller.setup.isFree && key != .arrowUp && key != .arrowDown && key != .space) return .ignored;
     switch (key) {
       case .arrowLeft || .arrowRight:
         final later = key == .arrowRight;
@@ -72,7 +73,7 @@ class StaffKeys extends StatelessWidget {
       child: Stack(
         fit: .expand,
         children: [
-          if (notes.isEmpty)
+          if (notes.isEmpty && controller.setup.isFree)
             _Stop(
               key: const ValueKey(-1),
               isSelected: true,
@@ -97,36 +98,46 @@ class StaffKeys extends StatelessWidget {
                 width: 3 * s,
                 height: 3 * s,
               ),
-              child: _Stop(
-                isSelected: controller.selected == note,
-                wantsFocus: controller.hasFocus && controller.selected == note,
-                onFocus: () => controller.focusOn(note.id),
-                semantics: (focus) => _describe(note, focus),
-              ),
+              child: !controller.canMove(note.id)
+                  ? _describe(note, null)
+                  : _Stop(
+                      isSelected: controller.selected == note,
+                      wantsFocus: controller.hasFocus && controller.selected == note,
+                      onFocus: () => controller.focusOn(note.id),
+                      semantics: (focus) => _describe(note, focus),
+                    ),
             ),
         ],
       ),
     );
   }
 
-  Widget _describe(Note note, FocusNode focus) {
+  /// [focus] is null for a note that can't be changed.
+  Widget _describe(Note note, FocusNode? focus) {
     final score = controller.score;
     final perBar = score.meter.ticks;
     final isTied = note.start ~/ perBar != (note.end - 1) ~/ perBar;
-    final isHighest = note.step == StaffLayout.highestStep;
-    final isLowest = note.step == StaffLayout.lowestStep;
-    String pitch(int step) => '${pitchName(step)[0]}, ${placeName(step)}';
+    final isHighest = note.step == controller.layout.highestStep;
+    final isLowest = note.step == controller.layout.lowestStep;
+    final hasName = controller.isNamed(note.id);
+    String pitch(int step) => '${hasName ? '${pitchName(step)[0]}, ' : ''}${placeName(step)}';
+
+    if (!controller.canMove(note.id)) {
+      return Semantics(label: 'Note: ${pitch(note.step)}', child: const SizedBox.expand());
+    }
 
     return Semantics(
       slider: true,
-      label: '${note.value.label}, ${score.timeName(note.start)}${isTied ? ', tied into the next bar' : ''}',
+      label: controller.setup.isFree
+          ? '${note.value.label}, ${score.timeName(note.start)}${isTied ? ', tied into the next bar' : ''}'
+          : 'The note to move',
       value: pitch(note.step),
       increasedValue: isHighest ? null : pitch(note.step + 1),
       decreasedValue: isLowest ? null : pitch(note.step - 1),
       onIncrease: isHighest ? null : () => controller.slide(note.id, 1),
       onDecrease: isLowest ? null : () => controller.slide(note.id, -1),
       focusable: true,
-      focused: focus.hasPrimaryFocus,
+      focused: focus!.hasPrimaryFocus,
       onFocus: focus.requestFocus,
       hitTestBehavior: .transparent,
       child: const SizedBox.expand(),

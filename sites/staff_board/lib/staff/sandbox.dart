@@ -7,9 +7,9 @@ import '../look/colors.dart';
 import '../music/score.dart';
 import '../sound/sound.dart';
 import 'controller.dart';
-import 'grab.dart';
 import 'keys.dart';
 import 'painters.dart';
+import 'stage.dart';
 
 /// How the page is arranged.
 enum _Shape { phone, sideways, tablet, computer }
@@ -29,14 +29,9 @@ class Sandbox extends StatefulWidget {
 }
 
 class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
-  late final _controller = StaffController(this, widget.sound)
-    ..home = _home
-    ..announce = _announce;
-  final _page = GlobalKey();
-  final _staff = GlobalKey();
-  final _star = GlobalKey();
+  late final _controller = StaffController(this, widget.sound)..announce = _announce;
+  late final _stage = Stage(_controller, widget.art);
   final _buttonsKey = GlobalKey();
-  final _isOverNote = ValueNotifier(false);
 
   @override
   void didChangeDependencies() {
@@ -47,32 +42,10 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
   @override
   void dispose() {
     _controller.dispose();
-    _isOverNote.dispose();
     super.dispose();
   }
 
-  static RenderBox _box(GlobalKey key) => key.currentContext!.findRenderObject()! as RenderBox;
-
-  Offset _onStaff(Offset global) => _box(_staff).globalToLocal(global);
-
-  Offset _staffOffset() => _box(_staff).localToGlobal(.zero, ancestor: _box(_page));
-
-  Offset _home() {
-    final star = _box(_star);
-    // The middle of the star is below the middle of its picture, because of the nightcap.
-    return star.localToGlobal(star.size.center(Offset(0, star.size.height * .09)), ancestor: _box(_page)) -
-        _staffOffset();
-  }
-
   void _announce(String text) => SemanticsService.sendAnnouncement(View.of(context), text, .ltr);
-
-  Widget _grab({required bool Function(PointerDownEvent event) onGrab, required Widget child}) => Grab(
-    onGrab: onGrab,
-    onMove: (position) => _controller.moveTo(_onStaff(position)),
-    onDrop: _controller.drop,
-    onCancel: _controller.cancel,
-    child: child,
-  );
 
   @override
   Widget build(BuildContext context) {
@@ -86,38 +59,16 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
         ? _Shape.tablet
         : _Shape.computer;
     final isSmall = shape == .phone || shape == .sideways;
-    return LayoutBuilder(
-      builder: (_, constraints) => SingleChildScrollView(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minWidth: constraints.maxWidth, minHeight: constraints.maxHeight),
-          child: Stack(
-            key: _page,
-            alignment: .topCenter,
-            children: [
-              Positioned.fill(
-                child: RepaintBoundary(
-                  child: CustomPaint(painter: SkyPainter(widget.art, () => _staffOffset() & _box(_staff).size)),
-                ),
-              ),
-              _overlay(TailPainter(_controller, widget.art, _staffOffset)),
-              SafeArea(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1208),
-                  child: Padding(
-                    padding: isSmall
-                        ? const .fromLTRB(14, _smallTop, 14, _smallBottom)
-                        : const .fromLTRB(24, 20, 24, 20),
-                    child: _content(
-                      shape,
-                      constraints.maxHeight - MediaQuery.paddingOf(context).vertical - _smallTop - _smallBottom,
-                    ),
-                  ),
-                ),
-              ),
-              _overlay(
-                AbovePainter(_controller, widget.art, _staffOffset, isSmall: isSmall, isLow: shape == .sideways),
-              ),
-            ],
+    return _stage.page(
+      isSmall: isSmall,
+      isLow: shape == .sideways,
+      builder: (constraints) => ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1208),
+        child: Padding(
+          padding: isSmall ? const .fromLTRB(14, _smallTop, 14, _smallBottom) : const .fromLTRB(24, 20, 24, 20),
+          child: _content(
+            shape,
+            constraints.maxHeight - MediaQuery.paddingOf(context).vertical - _smallTop - _smallBottom,
           ),
         ),
       ),
@@ -135,12 +86,6 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
 
   static const _smallTop = 8.0;
   static const _smallBottom = 6.0;
-
-  Widget _overlay(CustomPainter painter) => Positioned.fill(
-    child: IgnorePointer(
-      child: RepaintBoundary(child: CustomPaint(painter: painter)),
-    ),
-  );
 
   /// Everything but the background. [height] is what a phone has room for without scrolling.
   Widget _content(_Shape shape, double height) {
@@ -160,7 +105,7 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
         child: GestureDetector(
           behavior: .opaque,
           onTap: _toggleButtons,
-          child: SizedBox(key: _star, width: isSmall ? 92 : 160, height: isSmall ? starHeight : 124),
+          child: SizedBox(key: _stage.star, width: isSmall ? 92 : 160, height: isSmall ? starHeight : 124),
         ),
       ),
     );
@@ -209,7 +154,7 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
                         children: [
                           // Shrinks for people who read with large letters.
                           ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 170),
+                            constraints: const BoxConstraints(maxWidth: 214),
                             child: live(() => _meters(isSmall: true)),
                           ),
                           // The smallest phones have no room for words here.
@@ -311,9 +256,10 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
     child: Row(
       spacing: 6,
       children: [
+        const BackArrow(),
         if (hasTitle)
           Padding(
-            padding: const .only(right: 14),
+            padding: const .only(left: 8, right: 14),
             child: Semantics(
               headingLevel: 1,
               child: const Text(
@@ -367,7 +313,7 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
     return Padding(
       padding: const .only(right: 14),
       child: CustomPaint(
-        painter: const _BubblePainter(),
+        painter: const BubblePainter(),
         child: Container(
           constraints: BoxConstraints(minHeight: size * 2.9),
           alignment: .center,
@@ -426,53 +372,15 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
   static String _sentence(String text) => '${text[0].toUpperCase()}${text.substring(1)}.';
 
   Widget _drawStaff() {
-    final layout = _controller.layout;
     final count = _controller.score.notes.length;
-    return Semantics(
-      container: true,
-      explicitChildNodes: true,
+    return StaffView(
+      _stage,
       label:
           'Staff in ${_controller.score.meter.beats}/4 with ${count == 1 ? '1 note' : '$count notes'}. '
           'Left and right choose a note, and up and down change its pitch. Shift with left or right moves it. '
           '1 to 6 set its length. Enter adds a note after it, Delete removes it, and Space plays. '
           'The star after the staff shows buttons that do the same.',
-      child: MouseRegion(
-        onHover: (event) => _isOverNote.value = _controller.pieceAt(event.localPosition) != null,
-        child: ValueListenableBuilder(
-          valueListenable: _isOverNote,
-          builder: (_, isOverNote, child) =>
-              MouseRegion(cursor: isOverNote ? SystemMouseCursors.grab : .defer, child: child),
-          child: _grab(
-            onGrab: (event) => _controller.pickUp(_onStaff(event.position)),
-            child: SizedBox(
-              key: _staff,
-              width: layout.width,
-              height: layout.height,
-              child: Stack(
-                fit: .expand,
-                clipBehavior: .none,
-                children: [
-                  RepaintBoundary(child: CustomPaint(painter: EmptyStaffPainter(layout, widget.art))),
-                  RepaintBoundary(child: CustomPaint(painter: MusicPainter(_controller, widget.art))),
-                  _staffKeys(),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
     );
-  }
-
-  // A drag tells its listeners about every move. These two don't depend on it, and an unchanged widget costs nothing.
-  StaffKeys? _keys;
-  Object? _keysFor;
-
-  StaffKeys _staffKeys() {
-    final state = (_controller.score, _controller.layout, _controller.selected, _controller.hasFocus);
-    if (_keysFor == state) return _keys!;
-    _keysFor = state;
-    return _keys = StaffKeys(_controller);
   }
 
   Widget _source(NoteValue value, {required bool isSmall}) => ValueListenableBuilder(
@@ -502,9 +410,9 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
                     Expanded(
                       child: MouseRegion(
                         cursor: SystemMouseCursors.grab,
-                        child: _grab(
+                        child: _stage.grab(
                           onGrab: (event) =>
-                              _controller.pickNew(value, _onStaff(event.position), isTouch: event.kind == .touch),
+                              _controller.pickNew(value, _stage.onStaff(event.position), isTouch: event.kind == .touch),
                           child: _source(value, isSmall: isSmall),
                         ),
                       ),
@@ -629,22 +537,4 @@ class _SourceState extends State<_Source> {
       ),
     );
   }
-}
-
-/// A light box, with two loose pixels that lead to the star.
-class _BubblePainter extends CustomPainter {
-  const _BubblePainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const PixelBox(bubbleBox).paint(canvas, size);
-    final paint = flat(bubbleBox.fill);
-    final y = snap(size.height * .6);
-    canvas
-      ..drawRect(Rect.fromLTWH(snap(size.width) + 2 * pixel, y, 3 * pixel, 3 * pixel), paint)
-      ..drawRect(Rect.fromLTWH(snap(size.width) + 7 * pixel, y + 2 * pixel, pixel, pixel), paint);
-  }
-
-  @override
-  bool shouldRepaint(_BubblePainter oldDelegate) => false;
 }

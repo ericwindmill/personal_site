@@ -20,6 +20,8 @@ void main() {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    tester.platformDispatcher.defaultRouteNameTestValue = '/staff';
+    addTearDown(tester.platformDispatcher.clearDefaultRouteNameTestValue);
     final art = (await tester.runAsync(Art.load))!;
     await tester.pumpWidget(MusicTheoryApp(art: art, sound: sound = FakeSound()));
     await tester.pumpAndSettle();

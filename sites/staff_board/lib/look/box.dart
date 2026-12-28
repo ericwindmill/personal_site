@@ -46,22 +46,109 @@ class PixelBox extends CustomPainter {
   bool shouldRepaint(PixelBox oldDelegate) => oldDelegate.colors != colors || oldDelegate.focused != focused;
 }
 
+/// A light box, with two loose pixels that lead to the star.
+class BubblePainter extends CustomPainter {
+  const BubblePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const PixelBox(bubbleBox).paint(canvas, size);
+    final paint = flat(bubbleBox.fill);
+    final y = snap(size.height * .6);
+    canvas
+      ..drawRect(Rect.fromLTWH(snap(size.width) + 2 * pixel, y, 3 * pixel, 3 * pixel), paint)
+      ..drawRect(Rect.fromLTWH(snap(size.width) + 7 * pixel, y + 2 * pixel, pixel, pixel), paint);
+  }
+
+  @override
+  bool shouldRepaint(BubblePainter oldDelegate) => false;
+}
+
+/// Goes back to the start page, or to wherever this page was opened from.
+class BackArrow extends StatelessWidget {
+  const BackArrow({super.key});
+
+  static const _rows = ['...#...', '..##...', '.######', '#######', '.######', '..##...', '...#...'];
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'Back to all lessons',
+    child: PixelButton(
+      '',
+      picture: const _PixelPicture(_rows),
+      onPressed: () {
+        final navigator = Navigator.of(context);
+        navigator.canPop() ? navigator.pop() : navigator.pushReplacementNamed('/');
+      },
+    ),
+  );
+}
+
+/// A one-color picture, given as rows of pixels.
+class _PixelPicture extends StatelessWidget {
+  const _PixelPicture(this.rows);
+
+  final List<String> rows;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    size: Size(rows.first.length * pixel, rows.length * pixel),
+    painter: _PicturePainter(rows),
+  );
+}
+
+class _PicturePainter extends CustomPainter {
+  const _PicturePainter(this.rows);
+
+  final List<String> rows;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final (y, row) in rows.indexed) {
+      for (var x = 0; x < row.length; x++) {
+        if (row[x] == '#') canvas.drawRect(Rect.fromLTWH(x * pixel, y * pixel, pixel, pixel), flat(cream));
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PicturePainter oldDelegate) => oldDelegate.rows != rows;
+}
+
 class PixelButton extends StatelessWidget {
-  const PixelButton(this.label, {required this.onPressed, this.colors = quietBox, this.fontSize = 24, super.key});
+  const PixelButton(
+    this.label, {
+    required this.onPressed,
+    this.colors = quietBox,
+    this.fontSize = 24,
+    this.picture,
+    this.focusNode,
+    this.isCard = false,
+    super.key,
+  });
 
   final String label;
   final VoidCallback? onPressed;
   final BoxColors colors;
   final double fontSize;
 
+  /// Shown instead of the label.
+  final Widget? picture;
+  final FocusNode? focusNode;
+
+  /// Whether to keep the stepped corners, for buttons with more than a word in them. Others are round at the ends.
+  final bool isCard;
+
   @override
   Widget build(BuildContext context) {
     final color = colors == quietBox ? cream : darkInk;
     return TextButton(
       onPressed: onPressed,
+      focusNode: focusNode,
       style: ButtonStyle(
         minimumSize: const WidgetStatePropertyAll(Size(44, 44)),
         padding: WidgetStatePropertyAll(.fromLTRB(fontSize * .55, 0, fontSize * .55, 4)),
+        shape: isCard ? const WidgetStatePropertyAll(RoundedRectangleBorder()) : null,
         tapTargetSize: .shrinkWrap,
         overlayColor: const WidgetStatePropertyAll(Colors.transparent),
         foregroundColor: .resolveWith((states) => states.contains(WidgetState.disabled) ? staffLine : color),
@@ -76,7 +163,7 @@ class PixelButton extends StatelessWidget {
           child: child,
         ),
       ),
-      child: Text(label, maxLines: 1, softWrap: false),
+      child: picture ?? Text(label, maxLines: 1, softWrap: false),
     );
   }
 }

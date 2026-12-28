@@ -1,9 +1,13 @@
 # Staff Board
 
-The app at staff-board.ericwindmill.com: a staff to play with: drag notes on, off and around, and the bars rebalance. Built in Flutter, unlike the rest of the
-site, because it is meant to grow into a learning app for phones as well.
+The app at staff-board.ericwindmill.com: short lessons on reading music, and a staff to play with, where you drag notes
+on, off and around, and the bars rebalance. Built in Flutter, unlike the rest of the site, because it is meant to grow
+into a learning app for phones as well.
 
 - `lib/music/`: the notes and the rules, with no idea of a screen.
+- `lib/lessons/`: the start page, the lessons, and the page that goes through one.
+- `lib/staff/setup.dart`: what a staff starts with, and what can be done with it.
+- `lib/staff/stage.dart`: the staff and the star on a page. The free staff and the lessons share it.
 - `lib/staff/layout.dart`: turns times and pitches into places on the screen, and back.
 - `lib/staff/controller.dart`: the drag in progress, and the springs that move the notes.
 - `lib/staff/painters.dart`: the drawing.
@@ -12,9 +16,18 @@ site, because it is meant to grow into a learning app for phones as well.
 - `lib/sound/`: playing notes at exact times. Only the web makes sound so far.
 - `lib/staff/grab.dart`: lets notes be dragged without scrolling the page.
 
+## Lessons
+
+`lib/lessons/lessons.dart` has every lesson, as a list of parts: `Tell` explains, `Explore` has a note to move freely,
+`Choose` asks a question with a few answers, and `Place` asks to put a note on a letter. To add a lesson, write it there
+and add it to the list at the top. The tests go through every lesson on several screen sizes, and check that the answers
+are right.
+
+On a computer, the letter keys answer and Enter goes on. Finished lessons are forgotten when the app closes.
+
 ## Keys
 
-Tab goes to the staff. There, left and right choose a note, up and down change its pitch, Shift with left or right moves
+These are for the free staff. Tab goes to it. There, left and right choose a note, up and down change its pitch, Shift with left or right moves
 it, 1 to 6 set its length, Enter adds one after it, Delete removes it, and Space plays. Escape lets go of a dragged note.
 
 The star shows and hides buttons that do the same, for people who can't drag and have no keyboard, such as with a screen
