@@ -33,7 +33,7 @@ class Rest {
 
 /// A [Score] as it is written down: split at the bar lines, with rests and beams.
 class Engraving {
-  Engraving(this.score) {
+  Engraving(this.score, {this.hasBars = true}) {
     for (final note in score.notes) {
       pieces.addAll(_split(note));
     }
@@ -42,6 +42,10 @@ class Engraving {
   }
 
   final Score score;
+
+  /// Without bars, there is nothing to split notes at.
+  final bool hasBars;
+
   final List<Piece> pieces = [];
   final List<Rest> rests = [];
 
@@ -49,6 +53,7 @@ class Engraving {
   final List<(Piece, Piece)> beams = [];
 
   Iterable<Piece> _split(Note note) {
+    if (!hasBars) return [Piece(note: note, index: 0, start: note.start, value: note.value, isLast: true)];
     final perBar = score.meter.ticks;
     final parts = <(int, NoteValue)>[];
     var at = note.start;

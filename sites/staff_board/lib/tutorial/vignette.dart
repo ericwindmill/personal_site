@@ -15,7 +15,15 @@ import '../staff/painters.dart';
 
 /// Something about the staff that an animation can show. The names are kept on people's devices, so changing one shows
 /// its animation again.
-enum Vignette { pitch, add, move }
+enum Vignette {
+  pitch,
+  add,
+  move,
+
+  /// Adding the note that a bar is missing, and removing one. For lessons.
+  fill,
+  takeOff,
+}
 
 /// One stretch of an animation: the hand goes [to] a place, or waits, and [then] something happens.
 typedef _Step = ({double seconds, Offset Function()? to, VoidCallback? then});
@@ -29,7 +37,7 @@ class VignetteView extends StatefulWidget {
   final Content content;
   final Art art;
 
-  /// Whether to show a plain staff with Higher and Lower, like in the lessons.
+  /// Whether to change the pitch on a plain staff with Higher and Lower, like in the lessons.
   final bool hasButtons;
 
   @override
@@ -41,16 +49,23 @@ class _VignetteViewState extends State<VignetteView> with TickerProviderStateMix
     this,
     const Silence(),
     widget.content.freePlay,
-    setup: widget.hasButtons
-        ? .plain(_score(const [3], start: 2), movable: const {0})
-        : .free(
-            _score(switch (widget.vignette) {
-              .pitch => const [2, 4, 1],
-              .add => const [2, 4],
-              .move => const [6, 1, 2, 3],
-            }),
-          ),
+    setup: switch (widget.vignette) {
+      .pitch when widget.hasButtons => .lesson(_score(const [3], start: 2), movable: const {0}),
+      .pitch => .free(_score(const [2, 4, 1])),
+      .add => .free(_score(const [2, 4])),
+      .move => .free(_score(const [6, 1, 2, 3])),
+      .fill => .lesson(_score(const [2, 4, 1]), hasBars: true, canAdd: true, count: .shown),
+      .takeOff => .lesson(
+        _score(const [2, 4, 1, 5]),
+        hasBars: true,
+        canAdd: true,
+        movable: const {3},
+        count: .shown,
+      ),
+    },
   )..hasCounts = false;
+
+  bool get _hasButtons => widget.hasButtons && widget.vignette == .pitch;
   late final Ticker _ticker = createTicker(_tick);
 
   final _stack = GlobalKey();
@@ -143,10 +158,20 @@ class _VignetteViewState extends State<VignetteView> with TickerProviderStateMix
       ],
     ];
 
+    Offset box() {
+      final box = _render(_box);
+      return box.localToGlobal(box.size.center(const Offset(0, -4)), ancestor: _render(_stack));
+    }
+
+    void pickNew() {
+      hold(true);
+      _controller.pickNew(.quarter, _hand.value!.at - _staffOffset(), isTouch: false);
+    }
+
     final again = wait(1.2, _controller.startOver);
     switch (widget.vignette) {
       case .pitch:
-        final (tick, step) = widget.hasButtons ? (2.0, 3) : (2.0, 4);
+        final (tick, step) = _hasButtons ? (2.0, 3) : (2.0, 4);
         return [
           go(.7, _spot(tick, step)),
           wait(.25, pickUp),
@@ -155,19 +180,13 @@ class _VignetteViewState extends State<VignetteView> with TickerProviderStateMix
           go(1.2, _spot(tick, 1)),
           wait(.4),
           go(.6, _spot(tick, 3), drop),
-          if (widget.hasButtons) ...[...press(1, 3), ...press(-1, 3)],
+          if (_hasButtons) ...[...press(1, 3), ...press(-1, 3)],
           again,
         ];
       case .add:
         return [
-          go(.7, () {
-            final box = _render(_box);
-            return box.localToGlobal(box.size.center(const Offset(0, -4)), ancestor: _render(_stack));
-          }),
-          wait(.3, () {
-            hold(true);
-            _controller.pickNew(.quarter, _hand.value!.at - _staffOffset(), isTouch: false);
-          }),
+          go(.7, box),
+          wait(.3, pickNew),
           go(1.3, _spot(4, 6)),
           wait(.5, drop),
           again,
@@ -180,6 +199,29 @@ class _VignetteViewState extends State<VignetteView> with TickerProviderStateMix
           wait(.7),
           go(.8, _spot(3, 6)),
           wait(.7, drop),
+          again,
+        ];
+      case .fill:
+        return [
+          // First by dragging, and then with a tap.
+          go(.7, box),
+          wait(.3, pickNew),
+          // Around the other notes, so they stay where they are.
+          go(.6, () => Offset(_spot(6, 3)().dx, box().dy)),
+          go(.8, _spot(6, 3)),
+          wait(.5, drop),
+          again,
+          go(.9, box),
+          wait(.4, pickNew),
+          wait(.2, drop),
+          again,
+        ];
+      case .takeOff:
+        return [
+          go(.7, _spot(6, 5)),
+          wait(.3, pickUp),
+          go(1.1, box),
+          wait(.5, drop),
           again,
         ];
     }
@@ -213,7 +255,7 @@ class _VignetteViewState extends State<VignetteView> with TickerProviderStateMix
 
   @override
   Widget build(BuildContext context) {
-    final VignetteView(:art, :hasButtons, :vignette, :content) = widget;
+    final VignetteView(:art, :vignette, :content) = widget;
     Widget over(CustomPainter painter) => Positioned.fill(child: CustomPaint(painter: painter));
     return ExcludeSemantics(
       child: IgnorePointer(
@@ -228,7 +270,7 @@ class _VignetteViewState extends State<VignetteView> with TickerProviderStateMix
                   spacing: 12,
                   children: [
                     Expanded(child: _drawStaff()),
-                    if (hasButtons)
+                    if (_hasButtons)
                       ExcludeFocus(
                         child: ValueListenableBuilder(
                           key: _higher,
@@ -238,7 +280,7 @@ class _VignetteViewState extends State<VignetteView> with TickerProviderStateMix
                       ),
                   ],
                 ),
-                if (vignette == .add)
+                if (vignette == .add || vignette == .fill || vignette == .takeOff)
                   CustomPaint(
                     key: _box,
                     painter: const PixelBox(noteBox),

@@ -13,6 +13,7 @@ into a learning app for phones as well.
 - `lib/staff/stage.dart`: the staff and the star on a page. The free staff and the lessons share it.
 - `lib/staff/layout.dart`: turns times and pitches into places on the screen, and back.
 - `lib/staff/controller.dart`: the drag in progress, and the springs that move the notes.
+- `lib/staff/palette.dart`: the boxes with notes to drag.
 - `lib/staff/painters.dart`: the drawing.
 - `lib/staff/keys.dart`: the keyboard and screen readers.
 - `lib/look/`: colors, pixel boxes, the page with a menu, rainbow tails, and the pictures.
@@ -44,7 +45,8 @@ id.
 ## Lessons
 
 A lesson is a list of parts. Each has a kind with what the star says, and `notes`, from D4 just below the staff to G5
-just above it.
+just above it. A note is a quarter note unless a length comes after it: `[G4, A4 half, B4 whole]`. An empty place is a
+`rest`, which can have a length too: `rest half`.
 
 | Kind | What it does | What it needs |
 | --- | --- | --- |
@@ -52,26 +54,34 @@ just above it.
 | `explore` | Has a note to move freely | |
 | `choose` | Asks a question with a few answers | `choices`, `answer`, `hint`, `praise` |
 | `place` | Asks to put the last note on a letter | `goal` (the letter), `praise` |
+| `fill` | Asks to add notes until every bar is full | `bars`, `praise` |
 
 These are optional:
 
+- `bars`: 1 or 2. Shows bars of 4/4 with their time signature and rests. Without it, the staff is only lines and notes.
+- `count: true`: counts the beats below the staff, instead of the letters. It counts through each bar, or through each
+  note when there are no `bars`. In a `choose`, the numbers wait for the answer.
 - `label`: puts letters at the end of the staff, for its `lines`, its `spaces`, `all`, or a list such as `[G4, B4]`.
 - `light`: lights up lines and spaces, chosen the same way.
 - `letters: false`: leaves out the letters below the notes. For `tell` and `choose`.
 - `secret`: which notes a `choose` is about, so nothing gives their letters away: `all` (unless you say otherwise),
   `last` or `none`. With `none`, the letters below the notes are there from the start.
+- `use`: how many notes to add, for a `fill`. Without it, any number will do.
+- `goal`: the letter that the added notes should be on, for a `fill`. Best with one bar, because it makes the staff
+  narrower on phones.
 
 To add a lesson, write its file and add its name to `learn.yaml`. The tests go through the lessons on several screen
-sizes, and check that the answers are right.
+sizes, and check that the answers about letters and beats are right, and that every bar can be filled.
 
-On a computer, the letter keys answer and Enter goes on. Finished lessons are remembered on the device.
+On a computer, the letter and number keys answer and Enter goes on. Finished lessons are remembered on the device.
 
 ## Tutorial
 
-`Vignette` lists the animations: changing a pitch, adding a note, and moving one. Each plays on a small staff of its own,
+`Vignette` lists the animations: changing a pitch, adding a note, moving one, and for lessons, filling a bar and taking
+a note off. Each plays on a small staff of its own,
 which is the real one without sound. `Tutorial.show` takes the ones a page needs, in order, and skips those the device
-has seen. The free staff asks for all of them when it opens, and a lesson asks for the first one when it gets to a note
-that moves.
+has seen. The free staff asks for the first three when it opens. A lesson asks for the first one when it gets to a note
+that moves, and for the last two when it gets to a bar to fill.
 
 To see them again, remove `staff-board.tutorial` from the page's local storage. `staff-board.done` has the finished
 lessons.

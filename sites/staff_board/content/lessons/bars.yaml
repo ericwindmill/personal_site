@@ -1,0 +1,79 @@
+title: Beats in a bar
+about: How music is counted
+
+parts:
+  - tell: Music is split into bars, so it’s easier to count. The line between them is a bar line.
+    bars: 2
+    notes: [G4, A4, B4, A4, G4, A4, B4, G4]
+    letters: false
+
+  - tell: See the two numbers at the start? The top one says how many beats go in every bar. Here it’s 4.
+    bars: 2
+    notes: [G4, A4, B4, A4, G4, A4, B4, G4]
+    count: true
+
+  - tell: The bottom 4 stands for a quarter note. It says that a quarter note is what lasts 1 beat.
+    bars: 1
+    notes: [G4, G4, G4, G4]
+    count: true
+
+  - tell: Any notes can go in a bar, as long as they add up to 4 beats. Press Play and count along.
+    bars: 2
+    notes: [G4 half, B4 half, C5 whole]
+    count: true
+
+  - tell: These notes only fill 3 beats. The sign at the end is a rest. It means 1 beat of silence.
+    bars: 1
+    notes: [G4, A4, B4]
+    count: true
+
+  - choose: How many beats do the notes in this bar fill?
+    bars: 1
+    notes: [C5 half, A4]
+    count: true
+    choices: [2, 3, 4]
+    answer: 3
+    hint: &add Not quite. A half note is 2 beats, and a quarter note is 1. Add them up.
+    praise: Yes! 2 and 1 make 3. The last beat is a rest.
+
+  - choose: And in this one?
+    bars: 1
+    notes: [F4, A4, C5 half]
+    count: true
+    choices: [2, 3, 4]
+    answer: 4
+    hint: *add
+    praise: Yes! 1, 1 and 2 make 4, so this bar is full.
+
+  - choose: Which bar is full of notes?
+    bars: 2
+    notes: [G4 half, A4, rest, B4, C5, D5 half]
+    count: true
+    choices: [Bar 1, Bar 2]
+    answer: Bar 2
+    hint: Not that one. Add up the notes in each bar, and look for 4 beats.
+    praise: Yes! Bar 2 has 4 beats of notes. Bar 1 only has 3.
+
+  - choose: Which note would fill the rest of this bar?
+    bars: 1
+    notes: [F4, A4, C5]
+    count: true
+    choices: [Whole, Half, Quarter]
+    answer: Quarter
+    hint: &missing Not quite. Count the beats that are there. How many are missing from 4?
+    praise: Yes! 1 beat is missing, and a quarter note lasts 1 beat.
+
+  - choose: And this one?
+    bars: 1
+    notes: [E5 half]
+    count: true
+    choices: [Whole, Half, Quarter]
+    answer: Half
+    hint: *missing
+    praise: Yes! 2 beats are missing, and a half note lasts 2.
+
+ending:
+  tell: You can count a bar! Next, you get to fill them yourself.
+  bars: 2
+  notes: [G4 half, B4, D5, G4 whole]
+  count: true

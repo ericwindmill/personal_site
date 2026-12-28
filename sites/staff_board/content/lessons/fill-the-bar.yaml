@@ -1,0 +1,55 @@
+title: Fill the bar
+about: Add the notes that are missing
+
+parts:
+  - fill: This bar is missing 1 beat. Drag in the note that fills it, then press Check.
+    bars: 1
+    notes: [G4, A4, B4]
+    count: true
+    praise: Yes! A quarter note lasts 1 beat, and now there are 4.
+
+  - fill: Now 2 beats are missing. Fill them with just one note.
+    bars: 1
+    notes: [C5 half]
+    count: true
+    use: 1
+    praise: Yes! Two half notes fill a bar.
+
+  - fill: This bar is empty. Which one note fills all of it?
+    bars: 1
+    notes: []
+    use: 1
+    praise: Yes! A whole note fills a bar all by itself.
+
+  - fill: Add a note so bar 2 is full.
+    bars: 2
+    notes: [G4, A4, B4, G4, A4 half, B4]
+    praise: Yes! Now both bars have 4 beats.
+
+  - fill: A gap can be anywhere. Fill the one in bar 1.
+    bars: 2
+    notes: [D5 half, rest, B4, G4 whole]
+    praise: Yes! A quarter note fits right in.
+
+  - fill: Now a puzzle. Fill this bar with exactly three notes.
+    bars: 1
+    notes: []
+    use: 3
+    praise: Yes! One half note and two quarter notes. They can go in any order.
+
+  - fill: Remember your letters? Add a note on G so the bar is full.
+    bars: 1
+    notes: [B4, D5, B4]
+    goal: G
+    praise: Yes! A quarter note on G.
+
+  - fill: Last one. Fill both of these bars.
+    bars: 2
+    notes: [E4, G4, rest half, C5 half, rest, E4]
+    praise: Yes! Both bars add up to 4 beats.
+
+ending:
+  tell: You can fill a bar! Go to Free Play to make music of your own, and watch the bars add up.
+  bars: 2
+  notes: [E4, G4, C5 half, B4, G4, C5 half]
+  count: true

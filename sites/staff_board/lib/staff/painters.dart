@@ -157,7 +157,6 @@ class MusicPainter extends CustomPainter {
       for (final step in controller.setup.lit) {
         _paintLane(canvas, 0, step, pitchColor(step));
       }
-      _paintLetters(canvas);
       _paintNames(canvas);
     } else {
       _paintCounts(canvas);
@@ -165,6 +164,7 @@ class MusicPainter extends CustomPainter {
         _paintRest(canvas, rest);
       }
     }
+    controller.setup.count == .shown ? _paintBeats(canvas) : _paintLetters(canvas);
     if (controller.drag case Drag(hasMoved: true, :final landing?, :final isRefused, :final note)) {
       final row = _layout.rowOf(min(landing.start, controller.score.capacity - 1));
       _paintLane(canvas, row, note.step, _pitchColor(controller, note));
@@ -270,7 +270,7 @@ class MusicPainter extends CustomPainter {
   }
 
   void _paintCounts(Canvas canvas) {
-    if (controller.countsFade == 0 || !controller.hasCounts) return;
+    if (controller.countsFade == 0 || !controller.hasCounts || controller.setup.count == .shown) return;
     for (final (bar, ticks) in controller.shown.filled.indexed) {
       final isFull = ticks == _layout.meter.ticks;
       _text(
@@ -315,15 +315,41 @@ class MusicPainter extends CustomPainter {
       ..draw(canvas, '$name.${_size(s)}', Offset(x, y), tint: restColor, opacity: fade);
   }
 
+  /// A number below the staff for every beat, in the color of the note that lasts through it. They count through the
+  /// bar, or through each note where there are no bars. While the music plays, the beat it is at stands out.
+  void _paintBeats(Canvas canvas) {
+    final s = _layout.space;
+    final score = controller.shown;
+    final playhead = controller.playhead;
+    for (var tick = 0; tick < score.capacity; tick += ticksPerBeat) {
+      final note = score.notes.where((note) => note.start <= tick && tick < note.end).firstOrNull;
+      if (note == null && _layout.isPlain) continue;
+      final from = _layout.isPlain ? note!.start : tick ~/ score.meter.ticks * score.meter.ticks;
+      final isNow = playhead == null || playhead >= tick && playhead < tick + ticksPerBeat;
+      final color = note == null ? restColor.withValues(alpha: .6) : _pitchColor(controller, note);
+      _text(
+        canvas,
+        '${(tick - from) ~/ ticksPerBeat + 1}',
+        Offset(_layout.x(tick), _layout.y(0, _layout.rowOf(tick)) + 2.7 * s),
+        TextStyle(
+          fontFamily: 'Jersey 15',
+          fontSize: 2 * s,
+          height: 1,
+          color: isNow ? color : Color.lerp(sky, color, .4),
+        ),
+      );
+    }
+  }
+
   /// The letters of notes, below the staff.
   void _paintLetters(Canvas canvas) {
     final s = _layout.space;
     for (final piece in controller.engraving.pieces) {
-      if (!controller.setup.labeled.contains(piece.note.id)) continue;
+      if (piece.index > 0 || !controller.setup.labeled.contains(piece.note.id)) continue;
       _text(
         canvas,
         piece.note.letter,
-        Offset(controller.sprite(piece).at.dx, _layout.y(0, 0) + 2.7 * s),
+        Offset(controller.sprite(piece).at.dx, _layout.y(0, _layout.rowOf(piece.start)) + 2.7 * s),
         TextStyle(fontFamily: 'Jersey 15', fontSize: 2 * s, height: 1, color: pitchColor(piece.note.step)),
       );
     }

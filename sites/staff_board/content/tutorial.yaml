@@ -6,6 +6,10 @@ words:
   add: Drag a note from its box onto the staff.
   move: Drag a note left or right. The others make room for it.
 
+  # In lessons where bars have to be filled.
+  fill: Drag a note from its box into the bar. Or just tap the box.
+  take off: To take a note away, drag it off the staff.
+
   # Buttons
   skip: Skip
   next: Next

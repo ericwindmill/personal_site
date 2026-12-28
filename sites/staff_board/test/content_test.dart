@@ -52,7 +52,7 @@ void main() {
   test('braces only have names that get filled in', () async {
     final content = await Content.load(rootBundle);
     const known = {
-      'letter', 'goal', 'count', 'number', 'names', 'place', 'bar', 'where', 'when', 'length', //
+      'letter', 'goal', 'count', 'number', 'names', 'place', 'bar', 'where', 'when', 'length', 'filled', 'beats', //
     };
     for (final words in [content.app, content.learn, content.freePlay, content.tutorial]) {
       for (final name in words.names) {
@@ -71,6 +71,11 @@ void main() {
     expect(() => read('tell: Hi'), failsWith('test.yaml, parts 1: "notes" is missing'));
     expect(() => read('tell: Hi, notes: [E9]'), failsWith('there is no note "E9"'));
     expect(() => read('say: Hi, notes: [E4]'), failsWith('one of "tell"'));
+    expect(() => read('tell: Hi, notes: [E4 long]'), failsWith('"long" is not a length'));
+    expect(() => read('tell: Hi, notes: [E4 whole, E4], bars: 1'), failsWith('longer than the bars'));
+    expect(() => read('fill: Hi, notes: [E4], praise: p'), failsWith('"bars" is missing'));
+    expect(() => read('fill: Hi, notes: [E4 whole], bars: 1, praise: p'), failsWith('already full'));
+    expect(() => read('fill: Hi, notes: [], bars: 1, goal: H, praise: p'), failsWith('a letter from A to G'));
     expect(
       () => read('choose: Hi, notes: [E4], choices: [A, B], answer: E, hint: h, praise: p'),
       failsWith('the answer "E" is not one of the choices'),

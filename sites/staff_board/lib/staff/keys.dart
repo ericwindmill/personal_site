@@ -23,6 +23,9 @@ class StaffKeys extends StatelessWidget {
     },
   };
 
+  static final _lessonKeys = <LogicalKeyboardKey>{.arrowUp, .arrowDown, .space};
+  static final _addedKeys = <LogicalKeyboardKey>{.arrowLeft, .arrowRight, .delete, .backspace};
+
   KeyEventResult _onKey(FocusNode _, KeyEvent event) {
     if (event is KeyUpEvent) return .ignored;
     final keyboard = HardwareKeyboard.instance;
@@ -34,8 +37,10 @@ class StaffKeys extends StatelessWidget {
       return key == .tab ? .ignored : .handled;
     }
     final isRepeat = event is KeyRepeatEvent;
-    // Other notes stay as they are in lessons.
-    if (!controller.setup.isFree && key != .arrowUp && key != .arrowDown && key != .space) return .ignored;
+    if (!controller.setup.isFree && !_lessonKeys.contains(key)) {
+      // Only notes that were added can go anywhere else, or away.
+      if (!controller.setup.canAdd || !_addedKeys.contains(key)) return .ignored;
+    }
     switch (key) {
       case .arrowLeft || .arrowRight:
         final later = key == .arrowRight;
@@ -124,12 +129,19 @@ class StaffKeys extends StatelessWidget {
     String pitch(int step) => '${hasName ? '${pitchName(step)[0]}, ' : ''}${placeName(step)}';
 
     if (!controller.canMove(note.id)) {
-      return Semantics(label: 'Note: ${pitch(note.step)}', child: const SizedBox.expand());
+      final setup = controller.setup;
+      final length = switch (setup.count) {
+        .secret => note.value.look,
+        .shown => note.value.label,
+        .off => setup.isPlain ? null : note.value.label,
+      };
+      final when = setup.isPlain ? null : score.timeName(note.start);
+      return Semantics(label: 'Note: ${[?length, ?when, pitch(note.step)].join(', ')}', child: const SizedBox.expand());
     }
 
     return Semantics(
       slider: true,
-      label: controller.setup.isFree
+      label: controller.setup.canAdd
           ? '${note.value.label}, ${score.timeName(note.start)}${isTied ? ', tied into the next bar' : ''}'
           : 'The note to move',
       value: pitch(note.step),

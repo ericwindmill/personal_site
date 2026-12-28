@@ -105,6 +105,19 @@ void main() {
     expect(saved.read('tutorial'), {'pitch'});
   });
 
+  testWidgets('a lesson explains how to fill a bar', (tester) async {
+    final saved = Memory()..add('tutorial', ['pitch', 'add', 'move']);
+    await open(tester, '/learn/fill-the-bar', saved);
+    expect(find.text('1 of 2'), findsOneWidget);
+    expect(await watch(tester), {'0:G 2:B 4:F', '0:G 2:B 4:F 6:A', '0:G 2:B 4:F 6:F'});
+    await tap(tester, 'Next');
+    expect(await watch(tester), {'0:G 2:B 4:F 6:C', '0:G 2:B 4:F'});
+    await tap(tester, 'Got it');
+    expect(view, findsNothing);
+    expect(sound.notes, isEmpty);
+    expect(saved.read('tutorial'), containsAll(['fill', 'takeOff']));
+  });
+
   for (final size in const [Size(320, 568), Size(568, 270), Size(844, 340), Size(1280, 720)]) {
     testWidgets('fits on ${size.width} by ${size.height}', (tester) async {
       await open(tester, '/free-play', Memory(), size: size);

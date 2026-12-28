@@ -7,7 +7,7 @@ import '../music/score.dart';
 /// Every bar is the same width and every eighth has its own fixed spot in it, so a place depends only on this and
 /// never on the other notes.
 class StaffLayout {
-  StaffLayout._(this.meter, this.bars, this.barsPerRow, this.space, this.slot, double height)
+  StaffLayout._(this.meter, this.bars, this.barsPerRow, this.space, this.slot, double height, {this.isLesson = false})
     : isPlain = false,
       hasNames = false {
     // Room that is left over goes between the rows, up to a point.
@@ -41,6 +41,18 @@ class StaffLayout {
     return layout!;
   }
 
+  /// A staff for a lesson: a bar or two in one row, as large as it can be. Without eighths, notes can be closer together
+  /// than on the free staff.
+  factory StaffLayout.lesson(double width, {required Meter meter, required int bars}) {
+    StaffLayout? layout;
+    for (final space in [if (width >= 480) 18.0, 14.0, 12.0, 10.0]) {
+      final slot = (width - (_lead + bars * _barPad) * space - 2) / (bars * meter.ticks);
+      layout = StaffLayout._(meter, bars, bars, space, min(slot, 2.6 * space), .infinity, isLesson: true);
+      if (slot >= 1.4 * space) break;
+    }
+    return layout!;
+  }
+
   /// A staff without a time signature or bars, in one row, as large as it can be.
   factory StaffLayout.plain(double width, {required Meter meter, required int bars, bool hasNames = false}) {
     final ticks = bars * meter.ticks;
@@ -55,6 +67,7 @@ class StaffLayout {
 
   StaffLayout._plain(this.meter, this.bars, this.space, this.slot, {required this.hasNames})
     : isPlain = true,
+      isLesson = true,
       barsPerRow = bars {
     // Room for letters below the stems.
     _above = (2.6 * space / 2).floor() * 2;
@@ -88,9 +101,11 @@ class StaffLayout {
 
   late final double rowHeight;
 
-  /// A plain staff has no ledger lines.
-  int get lowestStep => isPlain ? -1 : -4;
-  int get highestStep => isPlain ? 9 : 12;
+  /// Whether notes stay on the staff, without ledger lines.
+  final bool isLesson;
+
+  int get lowestStep => isLesson ? -1 : -4;
+  int get highestStep => isLesson ? 9 : 12;
 
   final Meter meter;
   final int bars;
@@ -136,7 +151,9 @@ class StaffLayout {
   /// The time and pitch at a point, or null when it is off the staff.
   ({double at, int step})? locate(double x, double y) {
     final margin = 2 * space;
-    if (x < -margin || x > width + margin || y < -margin || y > height + margin) return null;
+    // The boxes to drop a note on are right below the staff of a lesson.
+    final below = isLesson && !isPlain ? 0 : margin;
+    if (x < -margin || x > width + margin || y < -margin || y > height + below) return null;
     final row = (y / rowHeight).floor().clamp(0, rows - 1);
     final step = (8 - 2 * (y - row * rowHeight - _above) / space).round().clamp(lowestStep, highestStep);
     if (isPlain) return (at: (x - lead - _barPad * space) / slot, step: step);

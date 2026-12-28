@@ -98,6 +98,11 @@ class ContentMap {
     return value is bool ? value : fail('"$name" should be true or false');
   }
 
+  int number(String name) {
+    final value = _take(name);
+    return value is int ? value : fail('"$name" should be a whole number');
+  }
+
   List<Object?> _list(String name) {
     final value = _take(name);
     return value is List ? value : fail('"$name" should be a list');
@@ -153,43 +158,88 @@ Lesson readLesson(String id, ContentMap file) {
 }
 
 Part _readPart(ContentMap part) {
-  final kinds = ['tell', 'explore', 'choose', 'place'].where(part.has).toList();
-  if (kinds.length != 1) part.fail('there should be one of "tell", "explore", "choose" and "place"');
-  final text = part.text(kinds.single);
-  final notes = [for (final name in part.texts('notes')) _step(part, name)];
-  if (notes.isEmpty) part.fail('there should be a note');
-  final lit = _places(part, 'light');
-  final names = _places(part, 'label');
-  switch (kinds.single) {
+  final kinds = ['tell', 'explore', 'choose', 'place', 'fill'].where(part.has).toList();
+  if (kinds.length != 1) part.fail('there should be one of "tell", "explore", "choose", "place" and "fill"');
+  final kind = kinds.single;
+  final text = part.text(kind);
+  final music = _readMusic(part);
+  final notes = music.score.notes;
+  if (notes.isEmpty && kind != 'fill') part.fail('there should be a note');
+  // Numbers take the place of the letters.
+  bool hasLetters() => !music.isCounted && part.flag('letters', or: true);
+  switch (kind) {
     case 'tell':
-      return Tell(text, notes, lit: lit, names: names, hasLetters: part.flag('letters', or: true));
+      return Tell(text, music, hasLetters: hasLetters());
     case 'explore':
-      return Explore(text, notes, lit: lit, names: names);
+      return Explore(text, music);
     case 'place':
-      return Place(text, notes, lit: lit, names: names, letter: part.text('goal'), praise: part.text('praise'));
+      return Place(text, music, letter: _letter(part), praise: part.text('praise'));
+    case 'fill':
+      if (!music.hasBars) part.fail('"bars" is missing');
+      if (music.score.isFull) part.fail('the bars are already full');
+      return Fill(
+        text,
+        music,
+        letter: part.has('goal') ? _letter(part) : null,
+        count: part.has('use') ? part.number('use') : null,
+        praise: part.text('praise'),
+      );
     default:
-      final secret = part.has('secret') ? part.text('secret') : 'all';
+      final secret = music.isCounted
+          ? 'none'
+          : part.has('secret')
+          ? part.text('secret')
+          : 'all';
       final choices = part.texts('choices');
       final answer = part.text('answer');
       if (!choices.contains(answer)) part.fail('the answer "$answer" is not one of the choices');
       return Choose(
         text,
-        notes,
-        lit: lit,
-        names: names,
+        music,
         choices: choices,
         answer: answer,
         hint: part.text('hint'),
         praise: part.text('praise'),
-        hasLetters: part.flag('letters', or: true),
+        hasLetters: hasLetters(),
         asked: switch (secret) {
-          'all' => {for (var id = 0; id < notes.length; id++) id},
-          'last' => {notes.length - 1},
+          'all' => {for (final note in notes) note.id},
+          'last' => {notes.last.id},
           'none' => const {},
           _ => part.fail('"secret" should be all, last or none'),
         },
       );
   }
+}
+
+String _letter(ContentMap part) {
+  final letter = part.text('goal');
+  return RegExp(r'^[A-G]$').hasMatch(letter) ? letter : part.fail('"goal" should be a letter from A to G');
+}
+
+Music _readMusic(ContentMap part) {
+  final bars = part.has('bars') ? part.number('bars') : null;
+  // More would be too small on a phone.
+  if (bars != null && (bars < 1 || bars > 2)) part.fail('"bars" should be 1 or 2');
+  final score = Music.lineUp([for (final note in part.texts('notes')) _note(part, note)], bars: bars);
+  if (!score.fits) part.fail('the notes are longer than the bars');
+  return Music(
+    score,
+    hasBars: bars != null,
+    lit: _places(part, 'light'),
+    names: _places(part, 'label'),
+    isCounted: part.flag('count', or: false),
+  );
+}
+
+/// A note such as "G4", "G4 half" or "rest half". It is a quarter note when there is no length.
+(NoteValue, int?) _note(ContentMap part, String text) {
+  final [name, ...rest] = text.split(' ');
+  final length = rest.join(' ');
+  final value = rest.isEmpty ? NoteValue.quarter : NoteValue.values.where((value) => value.kind == length).firstOrNull;
+  if (value == null) {
+    part.fail('"$length" is not a length. There are ${NoteValue.values.map((value) => value.kind).join(', ')}');
+  }
+  return (value, name == 'rest' ? null : _step(part, name));
 }
 
 /// Lines and spaces: all of them, only the ones or the others, or a list of notes that are on them.
