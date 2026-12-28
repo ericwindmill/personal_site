@@ -9,6 +9,7 @@ import '../music/score.dart';
 class StaffLayout {
   StaffLayout._(this.meter, this.bars, this.barsPerRow, this.space, this.slot, double height, {this.isLesson = false})
     : isPlain = false,
+      hasSignature = true,
       hasNames = false {
     // Room that is left over goes between the rows, up to a point.
     final tight = (_tightAbove + 4 + _tightBelow) * space;
@@ -53,19 +54,33 @@ class StaffLayout {
     return layout!;
   }
 
-  /// A staff without a time signature or bars, in one row, as large as it can be.
-  factory StaffLayout.plain(double width, {required Meter meter, required int bars, bool hasNames = false}) {
+  /// A staff without bars, in one row, as large as it can be.
+  factory StaffLayout.plain(
+    double width, {
+    required Meter meter,
+    required int bars,
+    bool hasNames = false,
+    bool hasSignature = false,
+  }) {
     final ticks = bars * meter.ticks;
     StaffLayout? layout;
     for (final space in [if (width >= 480) 18.0, 14.0, 12.0, 10.0]) {
-      final slot = (width - (_plainLead + 2 * _barPad + (hasNames ? _namesWidth : 0)) * space) / ticks;
-      layout = StaffLayout._plain(meter, bars, space, min(slot, 2.6 * space), hasNames: hasNames);
+      final slot =
+          (width - ((hasSignature ? _lead : _plainLead) + 2 * _barPad + (hasNames ? _namesWidth : 0)) * space) / ticks;
+      layout = StaffLayout._plain(
+        meter,
+        bars,
+        space,
+        min(slot, 2.6 * space),
+        hasNames: hasNames,
+        hasSignature: hasSignature,
+      );
       if (slot >= 1.4 * space) break;
     }
     return layout!;
   }
 
-  StaffLayout._plain(this.meter, this.bars, this.space, this.slot, {required this.hasNames})
+  StaffLayout._plain(this.meter, this.bars, this.space, this.slot, {required this.hasNames, required this.hasSignature})
     : isPlain = true,
       isLesson = true,
       barsPerRow = bars {
@@ -74,7 +89,10 @@ class StaffLayout {
     rowHeight = (10.6 * space / 2).floor() * 2;
   }
 
-  /// Whether this is only lines, a clef and notes. Time is even all the way across, because there are no bars.
+  /// Whether there is a time signature.
+  final bool hasSignature;
+
+  /// Whether this has no bars or rests. Time is even all the way across, because there are no bars.
   final bool isPlain;
 
   /// Whether there is room after the staff for the letters of its lines and spaces.
@@ -118,7 +136,7 @@ class StaffLayout {
   final double slot;
 
   int get rows => (bars / barsPerRow).ceil();
-  double get lead => (isPlain ? _plainLead : _lead) * space;
+  double get lead => (hasSignature ? _lead : _plainLead) * space;
   double get barWidth => _barPad * space + meter.ticks * slot;
 
   double get width => isPlain ? plainEnd + (hasNames ? _namesWidth * space : 0) : lead + barsPerRow * barWidth;

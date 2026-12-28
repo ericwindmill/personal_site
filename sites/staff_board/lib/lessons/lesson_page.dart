@@ -91,7 +91,7 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
     if (!mounted) return;
     final vignettes = switch (_part) {
       Explore() || Place() => const [Vignette.pitch],
-      Fill() => const [Vignette.fill, Vignette.takeOff],
+      Swap() => const [Vignette.swap, Vignette.takeOff],
       Tell() || Choose() => const <Vignette>[],
     };
     widget.tutorial.show(context, vignettes, hasButtons: true);
@@ -116,7 +116,7 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
 
   /// Says what a box or a key did. Notes that only go up and down are sliders, which speak for themselves.
   void _announce(String text) {
-    if (_part is Fill) _say(text);
+    if (_part is Swap) _say(text);
   }
 
   void _moveFocus() {
@@ -320,7 +320,7 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
     final size = isSmall ? 20.0 : 27.0;
     // Directions for a staff that has changed since would be wrong.
     final hasChanged = _isChecking && !identical(_controller.score, _checked);
-    final trouble = _part is Fill ? _controller.trouble : null;
+    final trouble = _part is Swap ? _controller.trouble : null;
     final verdict = trouble != null
         ? (text: trouble, isRight: false)
         : hasChanged
@@ -392,11 +392,11 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
   /// Whether this part is about how high a note is, or was until it was answered.
   bool get _isMovable => switch (_part) {
     Explore() || Place() => true,
-    Fill(:final letter) => letter != null,
+    Swap(:final letter) => letter != null,
     Tell() || Choose() => false,
   };
 
-  /// The notes to fill the bars with, and a button to try again. They dim once the answer is right.
+  /// The notes to swap rests for, and a button to try again. They dim once the answer is right.
   Widget _boxes({required bool isSmall}) {
     final hasAdded = _controller.score.notes.length > _part.notes.length;
     return ExcludeFocus(
@@ -408,7 +408,7 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
           child: Row(
             spacing: isSmall ? 6 : 10,
             children: [
-              Expanded(flex: 3, child: Palette(_stage, Fill.values, isSmall: true)),
+              Expanded(flex: 3, child: Palette(_stage, Swap.values, isSmall: true)),
               _wide(
                 PixelButton(
                   _words('start over'),
@@ -459,7 +459,7 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
         spacing: isSmall ? 14 : 24,
         children: [
           // Takes its room even when empty, so the other buttons stay under the same finger.
-          if (part is Fill)
+          if (part is Swap)
             _boxes(isSmall: isSmall)
           else
             SizedBox(

@@ -404,7 +404,13 @@ class StaffController extends ChangeNotifier {
     // Before the first size is known, there is nothing to fit.
     if (_room.isEmpty) return;
     _layout = _setup.isPlain
-        ? .plain(_room.width, meter: _score.meter, bars: _score.bars, hasNames: _setup.names.isNotEmpty)
+        ? .plain(
+            _room.width,
+            meter: _score.meter,
+            bars: _score.bars,
+            hasNames: _setup.names.isNotEmpty,
+            hasSignature: _setup.hasSignature,
+          )
         : !_setup.isFree
         ? .lesson(_room.width, meter: _score.meter, bars: _score.bars)
         : .fit(_room.width, height: _room.height, meter: _score.meter, bars: _score.bars);
@@ -648,7 +654,8 @@ class StaffController extends ChangeNotifier {
     _change(_score.remove(from.id).insert(note), note, words('new length', {'length': value.withArticle}));
   }
 
-  /// Adds a note after the selected one, on the same line or space. In lessons, it goes into the first empty place.
+  /// Adds a note after the selected one, on the same line or space. In lessons, it takes the
+  /// place of the first rest.
   void add([NoteValue? value]) {
     final empty = _score.firstEmpty;
     final from = _setup.isFree ? selected : _score.notes.where((note) => note.end == empty).firstOrNull;

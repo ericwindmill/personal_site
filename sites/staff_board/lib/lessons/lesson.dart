@@ -20,13 +20,23 @@ class Lesson {
 
 /// The staff of a part, before anything is done with it.
 class Music {
-  const Music(this.score, {this.hasBars = false, this.lit = const {}, this.names = const {}, this.isCounted = false});
+  const Music(
+    this.score, {
+    this.hasBars = false,
+    this.lit = const {},
+    this.names = const {},
+    this.isCounted = false,
+    this.hasSignature = false,
+  });
 
   /// A note's id is its place among the others.
   final Score score;
 
-  /// Whether there are bars and a time signature.
+  /// Whether there are bars and rests. Those always come with a time signature.
   final bool hasBars;
+
+  /// Whether to show a time signature without them.
+  final bool hasSignature;
 
   /// The lines and spaces that light up.
   final Set<int> lit;
@@ -40,7 +50,7 @@ class Music {
   /// Puts notes one after another. A step is how far a note is above the bottom line, and null is a rest.
   ///
   /// Without [bars], they go as near the middle of the staff as they can.
-  static Score lineUp(List<(NoteValue, int?)> notes, {int? bars}) {
+  static Score lineUp(List<(NoteValue, int?)> notes, {int? bars, bool hasSignature = false}) {
     final length = notes.fold(0, (sum, note) => sum + note.$1.ticks);
     final isShort = bars == null && length <= 4;
     var at = isShort ? 2 : 0;
@@ -50,10 +60,9 @@ class Music {
       if (step != null) placed.add(Note(id: id++, start: at, value: value, step: step));
       at += value.ticks;
     }
-    // Where no bars show, the shorter ones leave less room over at the end.
-    return bars == null
-        ? Score(meter: .twoFour, bars: isShort ? 2 : (length / 4).ceil(), notes: placed)
-        : Score(meter: .fourFour, bars: bars, notes: placed);
+    // Where nothing shows the bars, shorter ones leave less room over at the end.
+    final Meter meter = bars == null && !hasSignature ? .twoFour : .fourFour;
+    return Score(meter: meter, bars: bars ?? ((isShort ? 8 : length) / meter.ticks).ceil(), notes: placed);
   }
 }
 
@@ -81,6 +90,7 @@ sealed class Part {
   }) => .lesson(
     music.score,
     hasBars: music.hasBars,
+    hasSignature: music.hasSignature,
     movable: movable,
     canAdd: canAdd,
     labeled: labeled,
@@ -189,9 +199,9 @@ class Place extends Task {
   }
 }
 
-/// Asks to add notes until every bar is full.
-class Fill extends Task {
-  const Fill(super.text, super.music, {required super.praise, this.letter, this.count});
+/// Asks to swap rests for notes, until there are only notes.
+class Swap extends Task {
+  const Swap(super.text, super.music, {required super.praise, this.letter, this.count});
 
   /// Where the added notes should go. Null when any line or space will do.
   final String? letter;
@@ -207,17 +217,11 @@ class Fill extends Task {
 
   @override
   String? problem(Score score, Words words) {
-    final perBar = score.meter.ticks;
     for (final (bar, ticks) in score.filled.indexed) {
-      if (ticks == perBar) continue;
-      final missing = (perBar - ticks) ~/ ticksPerBeat;
-      final values = {
-        'bar': bar + 1,
-        'filled': ticks ~/ ticksPerBeat,
-        'beats': score.meter.beats,
-        'count': missing,
-      };
-      return missing == 1 ? words('one beat missing', values) : words('beats missing', values);
+      final left = score.meter.beats - ticks ~/ ticksPerBeat;
+      if (left == 0) continue;
+      final values = {'bar': bar + 1, 'count': left};
+      return left == 1 ? words('one beat of rest', values) : words('beats of rest', values);
     }
     final added = score.notes.where((note) => music.score.note(note.id) == null);
     if (count case final count? when added.length != count) {

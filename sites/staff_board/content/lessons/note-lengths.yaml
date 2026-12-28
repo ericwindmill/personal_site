@@ -1,6 +1,9 @@
 title: How long notes last
 about: Whole, half and quarter notes
 
+# Shows 4/4 at the start of the staff. The next lesson explains it.
+signature: true
+
 parts:
   - tell: Where a note sits says how high it sounds. Its shape says how long it lasts. Listen to these three.
     notes: [G4 whole, G4 half, G4 quarter]
@@ -44,11 +47,11 @@ parts:
 
   - choose: Which of these three lasts the longest?
     notes: [A4, F4 whole, C5 half]
-    count: true
-    choices: [First, Second, Third]
-    answer: Second
+    secret: none
+    choices: [A, C, F]
+    answer: F
     hint: Not that one. Look for the note without a stem.
-    praise: Yes! The whole note lasts 4 beats.
+    praise: Yes! F is a whole note here, so it lasts 4 beats.
 
   - choose: How many quarter notes last as long as this one note?
     notes: [G4 half]
@@ -67,6 +70,6 @@ parts:
     praise: Yes! 2 beats and 1 beat make 3.
 
 ending:
-  tell: Now you know how long notes last! Next, see how their beats fill up a bar.
+  tell: Now you know how long notes last! Next, see how their beats fit into bars.
   notes: [G4, A4, B4 half, G4 whole]
   count: true

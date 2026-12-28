@@ -20,8 +20,8 @@ enum Vignette {
   add,
   move,
 
-  /// Adding the note that a bar is missing, and removing one. For lessons.
-  fill,
+  /// Putting a note in place of a rest, and removing one. For lessons.
+  swap,
   takeOff,
 }
 
@@ -54,7 +54,7 @@ class _VignetteViewState extends State<VignetteView> with TickerProviderStateMix
       .pitch => .free(_score(const [2, 4, 1])),
       .add => .free(_score(const [2, 4])),
       .move => .free(_score(const [6, 1, 2, 3])),
-      .fill => .lesson(_score(const [2, 4, 1]), hasBars: true, canAdd: true, count: .shown),
+      .swap => .lesson(_score(const [2, 4, 1]), hasBars: true, canAdd: true, count: .shown),
       .takeOff => .lesson(
         _score(const [2, 4, 1, 5]),
         hasBars: true,
@@ -201,7 +201,7 @@ class _VignetteViewState extends State<VignetteView> with TickerProviderStateMix
           wait(.7, drop),
           again,
         ];
-      case .fill:
+      case .swap:
         return [
           // First by dragging, and then with a tap.
           go(.7, box),
@@ -280,7 +280,7 @@ class _VignetteViewState extends State<VignetteView> with TickerProviderStateMix
                       ),
                   ],
                 ),
-                if (vignette == .add || vignette == .fill || vignette == .takeOff)
+                if (vignette == .add || vignette == .swap || vignette == .takeOff)
                   CustomPaint(
                     key: _box,
                     painter: const PixelBox(noteBox),

@@ -96,6 +96,25 @@ class StaffKeys extends StatelessWidget {
                 child: const SizedBox.expand(),
               ),
             ),
+          // The free staff leaves them out, because there they are only what is left between the notes.
+          if (!controller.setup.isFree && !controller.setup.isPlain)
+            for (final rest in controller.engraving.rests)
+              Positioned.fromRect(
+                key: ValueKey('rest ${rest.start}'),
+                rect: Rect.fromCenter(
+                  center: Offset(layout.x(rest.start), layout.y(4, layout.rowOf(rest.start))),
+                  width: 3 * s,
+                  height: 3 * s,
+                ),
+                child: Semantics(
+                  // How long it is could be the question.
+                  label: [
+                    controller.setup.count == .secret ? 'Rest' : 'Rest: ${rest.value.kind}',
+                    controller.score.timeName(rest.start),
+                  ].join(', '),
+                  child: const SizedBox.expand(),
+                ),
+              ),
           for (final note in notes)
             Positioned.fromRect(
               key: ValueKey(note.id),
@@ -133,7 +152,8 @@ class StaffKeys extends StatelessWidget {
       final length = switch (setup.count) {
         .secret => note.value.look,
         .shown => note.value.label,
-        .off => setup.isPlain ? null : note.value.label,
+        .off when setup.isPlain => setup.hasSignature ? note.value.look : null,
+        .off => note.value.label,
       };
       final when = setup.isPlain ? null : score.timeName(note.start);
       return Semantics(label: 'Note: ${[?length, ?when, pitch(note.step)].join(', ')}', child: const SizedBox.expand());

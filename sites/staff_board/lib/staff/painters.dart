@@ -109,7 +109,7 @@ class EmptyStaffPainter extends CustomPainter {
       }
       _paintInk(canvas, 'clef', Offset(1.8 * s, layout.y(2, row)));
     }
-    if (layout.isPlain) return;
+    if (!layout.hasSignature) return;
     _paintInk(canvas, 'digit${layout.meter.beats}', Offset(4.6 * s, layout.y(8, 0)));
     _paintInk(canvas, 'digit4', Offset(4.6 * s, layout.y(4, 0)));
   }
@@ -270,7 +270,8 @@ class MusicPainter extends CustomPainter {
   }
 
   void _paintCounts(Canvas canvas) {
-    if (controller.countsFade == 0 || !controller.hasCounts || controller.setup.count == .shown) return;
+    // Lessons go by the rests instead, because a bar with rests isn't short of anything.
+    if (controller.countsFade == 0 || !controller.hasCounts || !controller.setup.isFree) return;
     for (final (bar, ticks) in controller.shown.filled.indexed) {
       final isFull = ticks == _layout.meter.ticks;
       _text(
@@ -326,7 +327,7 @@ class MusicPainter extends CustomPainter {
       if (note == null && _layout.isPlain) continue;
       final from = _layout.isPlain ? note!.start : tick ~/ score.meter.ticks * score.meter.ticks;
       final isNow = playhead == null || playhead >= tick && playhead < tick + ticksPerBeat;
-      final color = note == null ? restColor.withValues(alpha: .6) : _pitchColor(controller, note);
+      final color = note == null ? restColor : _pitchColor(controller, note);
       _text(
         canvas,
         '${(tick - from) ~/ ticksPerBeat + 1}',

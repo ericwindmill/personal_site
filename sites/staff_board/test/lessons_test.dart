@@ -88,10 +88,10 @@ void main() {
   final words = ContentMap.parse('learn', File('content/learn.yaml').readAsStringSync()).words('words');
 
   /// The boxes to tap for a right answer, where every note lands on [step]. Null when there is no such answer.
-  List<NoteValue>? solve(Fill part, Score score, int step, [List<NoteValue> taps = const []]) {
+  List<NoteValue>? solve(Swap part, Score score, int step, [List<NoteValue> taps = const []]) {
     if (part.problem(score, words) == null) return taps;
     if (taps.length == 4) return null;
-    for (final value in Fill.values) {
+    for (final value in Swap.values) {
       final next = score.insert(Note(id: 100 + taps.length, start: score.firstEmpty, value: value, step: step));
       if (!next.fits) continue;
       if (solve(part, next, step, [...taps, value]) case final answer?) return answer;
@@ -100,7 +100,7 @@ void main() {
   }
 
   /// Any place that is right for the notes to add.
-  int stepFor(Fill part) => [for (var step = -1; step <= 9; step++) step].firstWhere(
+  int stepFor(Swap part) => [for (var step = -1; step <= 9; step++) step].firstWhere(
     (step) => part.letter == null || pitchName(step)[0] == part.letter,
   );
 
@@ -120,7 +120,7 @@ void main() {
           case Place(:final moved, :final notes):
             expect(part.accepts(notes[moved]), isFalse, reason: reason);
             expect([for (var step = -1; step <= 9; step++) step].any(part.accepts), isTrue, reason: reason);
-          case Fill():
+          case Swap():
             expect(part.problem(part.music.score, words), isNotNull, reason: reason);
             expect(solve(part, part.music.score, stepFor(part)), isNotNull, reason: reason);
           case Tell() || Explore():
@@ -133,7 +133,7 @@ void main() {
     for (final lesson in lessons) {
       for (final part in lesson.parts.whereType<Choose>()) {
         final asksBeats =
-            part.text.contains('beats') || part.text == 'And this one?' || part.text == 'And in this one?';
+            part.text.contains('How many beats') || part.text == 'And this one?' || part.text == 'And in this one?';
         if (!part.music.isCounted || !asksBeats || int.tryParse(part.answer) == null) continue;
         final ticks = part.music.score.notes.fold(0, (sum, note) => sum + note.value.ticks);
         expect(int.parse(part.answer) * ticksPerBeat, ticks, reason: '${lesson.id}: ${part.text}');
@@ -141,23 +141,23 @@ void main() {
     }
   });
 
-  test('bars that aren’t right say what is missing', () {
-    Fill fill(List<(NoteValue, int?)> notes, {int bars = 1, int? count, String? letter}) => Fill(
+  test('rests that are left are counted', () {
+    Swap swap(List<(NoteValue, int?)> notes, {int bars = 1, int? count, String? letter}) => Swap(
       '',
       Music(Music.lineUp(notes, bars: bars), hasBars: true),
       praise: '',
       count: count,
       letter: letter,
     );
-    final two = fill([(.whole, 2), (.half, 2)], bars: 2);
-    expect(two.problem(two.music.score, words), 'Bar 2 has 2 of 4 beats. It needs 2 more.');
-    final one = fill([(.half, 2)], count: 1, letter: 'G');
+    final two = swap([(.whole, 2), (.half, 2)], bars: 2);
+    expect(two.problem(two.music.score, words), 'Bar 2 still has 2 beats of rest.');
+    final one = swap([(.half, 2)], count: 1, letter: 'G');
     Score add(List<(NoteValue, int)> notes) => notes.indexed.fold(one.music.score, (score, note) {
       final (index, (value, step)) = note;
       return score.insert(Note(id: 100 + index, start: score.firstEmpty, value: value, step: step));
     });
-    expect(one.problem(add([(.quarter, 2)]), words), 'Bar 1 has 3 of 4 beats. It needs 1 more.');
-    expect(one.problem(add([(.quarter, 2), (.quarter, 2)]), words), contains('you added 2. Try it with exactly 1.'));
+    expect(one.problem(add([(.quarter, 2)]), words), 'Bar 1 still has 1 beat of rest.');
+    expect(one.problem(add([(.quarter, 2), (.quarter, 2)]), words), contains('you used 2. Try it with exactly 1.'));
     expect(one.problem(add([(.half, 3)]), words), 'That’s A. G is one place lower.');
     expect(one.problem(add([(.half, 2)]), words), isNull);
   });
@@ -349,10 +349,10 @@ void main() {
     expect(find.textContaining('Yes! A'), findsOneWidget);
   });
 
-  testWidgets('a bar is filled by dragging, and only notes that were added can go', (tester) async {
-    await open(tester, '/learn/fill-the-bar');
+  testWidgets('a rest is swapped by dragging, and only notes that were added can go', (tester) async {
+    await open(tester, '/learn/rests-to-notes');
     await tap(tester, 'Check');
-    expect(find.text('Bar 1 has 3 of 4 beats. It needs 1 more.'), findsOneWidget);
+    expect(find.text('Bar 1 still has 1 beat of rest.'), findsOneWidget);
 
     Offset place(int tick, int step) {
       final layout = controller(tester).layout;
@@ -411,7 +411,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey(NoteValue.quarter)));
     await tap(tester, 'Check');
-    expect(find.textContaining('now there are 4'), findsOneWidget);
+    expect(find.textContaining('so does a quarter note'), findsOneWidget);
     // Nothing changes after that.
     await tester.tap(find.byKey(const ValueKey(NoteValue.quarter)));
     await settle(tester);
@@ -421,8 +421,8 @@ void main() {
     expect(starts(), [0, 2, 4, 6]);
   });
 
-  testWidgets('a bar can be filled with keys', (tester) async {
-    await open(tester, '/learn/fill-the-bar', size: const Size(1200, 800));
+  testWidgets('a rest can be swapped with keys', (tester) async {
+    await open(tester, '/learn/rests-to-notes', size: const Size(1200, 800));
     Future<void> press(LogicalKeyboardKey key) async {
       await tester.sendKeyEvent(key);
       await tester.pump();
@@ -467,6 +467,31 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('a lesson can show a time signature without bars', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await open(tester, '/learn/note-lengths');
+    expect((controller(tester).layout.hasSignature, controller(tester).layout.isPlain), (true, true));
+    expect(controller(tester).layout.meter, Meter.fourFour);
+    expect(controller(tester).engraving.pieces, hasLength(3));
+    expect(find.bySemanticsLabel('Note: open, without a stem, G, on the second line'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, '/learn/spaces');
+    expect(controller(tester).layout.hasSignature, isFalse);
+    semantics.dispose();
+  });
+
+  testWidgets('screen readers hear about rests, but not how long they are when that is the question', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await open(tester, '/learn/bars');
+    for (var i = 0; i < 6; i++) {
+      await tap(tester, 'Next');
+    }
+    expect(find.bySemanticsLabel('Rest, bar 1, beat 4'), findsOneWidget);
+    await tap(tester, '3');
+    expect(find.bySemanticsLabel('Rest: quarter, bar 1, beat 4'), findsOneWidget);
+    semantics.dispose();
+  });
+
   for (final size in const [
     Size(320, 568),
     Size(375, 550),
@@ -492,7 +517,7 @@ void main() {
               await dragTo(tester, part.moved, to);
               expect(controller(tester).score.note(part.moved)!.step, to, reason: 'from $from');
               await tap(tester, 'Check');
-            case Fill():
+            case Swap():
               final step = stepFor(part);
               for (final value in solve(part, part.music.score, step)!) {
                 await tester.ensureVisible(find.byKey(ValueKey(value)));

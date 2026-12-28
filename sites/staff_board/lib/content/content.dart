@@ -143,28 +143,29 @@ const _lines = {0, 2, 4, 6, 8};
 const _spaces = {1, 3, 5, 7};
 
 Lesson readLesson(String id, ContentMap file) {
-  final parts = [for (final part in file.maps('parts')) _readPart(part)];
+  final hasSignature = file.flag('signature', or: false);
+  final parts = [for (final part in file.maps('parts')) _readPart(part, hasSignature: hasSignature)];
   final ending = file.map('ending');
   return Lesson(
     id: id,
     title: file.text('title'),
     about: file.text('about'),
     parts: parts,
-    ending: switch (_readPart(ending)) {
+    ending: switch (_readPart(ending, hasSignature: hasSignature)) {
       final Tell tell => tell,
       _ => ending.fail('the ending should be a "tell"'),
     },
   );
 }
 
-Part _readPart(ContentMap part) {
-  final kinds = ['tell', 'explore', 'choose', 'place', 'fill'].where(part.has).toList();
-  if (kinds.length != 1) part.fail('there should be one of "tell", "explore", "choose", "place" and "fill"');
+Part _readPart(ContentMap part, {required bool hasSignature}) {
+  final kinds = ['tell', 'explore', 'choose', 'place', 'swap'].where(part.has).toList();
+  if (kinds.length != 1) part.fail('there should be one of "tell", "explore", "choose", "place" and "swap"');
   final kind = kinds.single;
   final text = part.text(kind);
-  final music = _readMusic(part);
+  final music = _readMusic(part, hasSignature: hasSignature);
   final notes = music.score.notes;
-  if (notes.isEmpty && kind != 'fill') part.fail('there should be a note');
+  if (notes.isEmpty && kind != 'swap') part.fail('there should be a note');
   // Numbers take the place of the letters.
   bool hasLetters() => !music.isCounted && part.flag('letters', or: true);
   switch (kind) {
@@ -174,10 +175,10 @@ Part _readPart(ContentMap part) {
       return Explore(text, music);
     case 'place':
       return Place(text, music, letter: _letter(part), praise: part.text('praise'));
-    case 'fill':
+    case 'swap':
       if (!music.hasBars) part.fail('"bars" is missing');
-      if (music.score.isFull) part.fail('the bars are already full');
-      return Fill(
+      if (music.score.isFull) part.fail('there is no rest to swap');
+      return Swap(
         text,
         music,
         letter: part.has('goal') ? _letter(part) : null,
@@ -216,15 +217,20 @@ String _letter(ContentMap part) {
   return RegExp(r'^[A-G]$').hasMatch(letter) ? letter : part.fail('"goal" should be a letter from A to G');
 }
 
-Music _readMusic(ContentMap part) {
+Music _readMusic(ContentMap part, {required bool hasSignature}) {
   final bars = part.has('bars') ? part.number('bars') : null;
   // More would be too small on a phone.
   if (bars != null && (bars < 1 || bars > 2)) part.fail('"bars" should be 1 or 2');
-  final score = Music.lineUp([for (final note in part.texts('notes')) _note(part, note)], bars: bars);
+  final score = Music.lineUp(
+    [for (final note in part.texts('notes')) _note(part, note)],
+    bars: bars,
+    hasSignature: hasSignature,
+  );
   if (!score.fits) part.fail('the notes are longer than the bars');
   return Music(
     score,
     hasBars: bars != null,
+    hasSignature: hasSignature,
     lit: _places(part, 'light'),
     names: _places(part, 'label'),
     isCounted: part.flag('count', or: false),

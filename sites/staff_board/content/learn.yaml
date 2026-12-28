@@ -7,7 +7,7 @@ lessons:
   - lines
   - note-lengths
   - bars
-  - fill-the-bar
+  - rests-to-notes
 
 # Words in {braces} get filled in by the app.
 words:
@@ -32,10 +32,10 @@ words:
   places higher: That’s {letter}. {goal} is {count} places higher.
   places lower: That’s {letter}. {goal} is {count} places lower.
 
-  # What the star says about bars that aren't right yet.
-  one beat missing: Bar {bar} has {filled} of {beats} beats. It needs 1 more.
-  beats missing: Bar {bar} has {filled} of {beats} beats. It needs {count} more.
-  other number of notes: That adds up, but you added {number}. Try it with exactly {goal}.
+  # What the star says while there are rests left to swap for notes.
+  one beat of rest: Bar {bar} still has 1 beat of rest.
+  beats of rest: Bar {bar} still has {count} beats of rest.
+  other number of notes: That lasts just as long, but you used {number}. Try it with exactly {goal}.
 
   # Only screen readers say these.
   part: Part {number} of {count}

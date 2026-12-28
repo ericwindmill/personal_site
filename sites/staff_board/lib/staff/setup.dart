@@ -12,10 +12,11 @@ enum Count {
 /// What a staff starts with, and what can be done with it.
 ///
 /// The free staff allows everything. Lessons have a staff in one row, where notes stay put or only go up and down, or
-/// where missing ones can be added. It is plain, without a time signature, bars or rests, until a lesson is about those.
+/// where they can take the place of rests. It is plain, without bars or rests, until a lesson is about those.
 class StaffSetup {
   const StaffSetup.free(this.score)
     : isPlain = false,
+      hasSignature = true,
       movable = null,
       canAdd = true,
       labeled = const {},
@@ -28,6 +29,7 @@ class StaffSetup {
   const StaffSetup.lesson(
     this.score, {
     bool hasBars = false,
+    bool hasSignature = false,
     this.movable = const {},
     this.canAdd = false,
     this.labeled = const {},
@@ -36,10 +38,14 @@ class StaffSetup {
     this.lit = const {},
     this.names = const {},
     this.count = .off,
-  }) : isPlain = !hasBars;
+  }) : isPlain = !hasBars,
+       hasSignature = hasBars || hasSignature;
 
   final Score score;
   final bool isPlain;
+
+  /// Whether there is a time signature. A plain staff can have one too.
+  final bool hasSignature;
 
   /// The notes that can be changed. Null when all of them can.
   final Set<int>? movable;
@@ -71,6 +77,7 @@ class StaffSetup {
   StaffSetup revealed(Score score) => .lesson(
     score,
     hasBars: !isPlain,
+    hasSignature: hasSignature,
     labeled: {...labeled, ...hidden, if (hidesAdded) ...score.notes.map((note) => note.id)},
     lit: lit,
     names: names,
