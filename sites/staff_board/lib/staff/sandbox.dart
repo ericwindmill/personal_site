@@ -1,15 +1,19 @@
 import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../content/content.dart';
+import '../content/words.dart';
 import '../look/art.dart';
 import '../look/box.dart';
 import '../look/colors.dart';
 import '../music/score.dart';
 import '../sound/sound.dart';
+import '../tutorial/tutorial.dart';
+import '../tutorial/vignette.dart';
 import 'controller.dart';
-import 'grab.dart';
 import 'keys.dart';
 import 'painters.dart';
+import 'stage.dart';
 
 /// How the page is arranged.
 enum _Shape { phone, sideways, tablet, computer }
@@ -19,24 +23,31 @@ const _smallBoxHeight = 78.0;
 
 /// A staff to play with: drag notes on, off and around.
 class Sandbox extends StatefulWidget {
-  const Sandbox({required this.art, required this.sound, super.key});
+  const Sandbox({required this.content, required this.art, required this.sound, required this.tutorial, super.key});
 
+  final Content content;
   final Art art;
   final Sound sound;
+  final Tutorial tutorial;
 
   @override
   State<Sandbox> createState() => _SandboxState();
 }
 
 class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
-  late final _controller = StaffController(this, widget.sound)
-    ..home = _home
-    ..announce = _announce;
-  final _page = GlobalKey();
-  final _staff = GlobalKey();
-  final _star = GlobalKey();
+  Words get _words => widget.content.freePlay;
+
+  late final _controller = StaffController(this, widget.sound, _words)..announce = _announce;
+  late final _stage = Stage(_controller, widget.art);
   final _buttonsKey = GlobalKey();
-  final _isOverNote = ValueNotifier(false);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.tutorial.show(context, Vignette.values);
+    });
+  }
 
   @override
   void didChangeDependencies() {
@@ -47,32 +58,10 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
   @override
   void dispose() {
     _controller.dispose();
-    _isOverNote.dispose();
     super.dispose();
   }
 
-  static RenderBox _box(GlobalKey key) => key.currentContext!.findRenderObject()! as RenderBox;
-
-  Offset _onStaff(Offset global) => _box(_staff).globalToLocal(global);
-
-  Offset _staffOffset() => _box(_staff).localToGlobal(.zero, ancestor: _box(_page));
-
-  Offset _home() {
-    final star = _box(_star);
-    // The middle of the star is below the middle of its picture, because of the nightcap.
-    return star.localToGlobal(star.size.center(Offset(0, star.size.height * .09)), ancestor: _box(_page)) -
-        _staffOffset();
-  }
-
   void _announce(String text) => SemanticsService.sendAnnouncement(View.of(context), text, .ltr);
-
-  Widget _grab({required bool Function(PointerDownEvent event) onGrab, required Widget child}) => Grab(
-    onGrab: onGrab,
-    onMove: (position) => _controller.moveTo(_onStaff(position)),
-    onDrop: _controller.drop,
-    onCancel: _controller.cancel,
-    child: child,
-  );
 
   @override
   Widget build(BuildContext context) {
@@ -86,38 +75,16 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
         ? _Shape.tablet
         : _Shape.computer;
     final isSmall = shape == .phone || shape == .sideways;
-    return LayoutBuilder(
-      builder: (_, constraints) => SingleChildScrollView(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minWidth: constraints.maxWidth, minHeight: constraints.maxHeight),
-          child: Stack(
-            key: _page,
-            alignment: .topCenter,
-            children: [
-              Positioned.fill(
-                child: RepaintBoundary(
-                  child: CustomPaint(painter: SkyPainter(widget.art, () => _staffOffset() & _box(_staff).size)),
-                ),
-              ),
-              _overlay(TailPainter(_controller, widget.art, _staffOffset)),
-              SafeArea(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1208),
-                  child: Padding(
-                    padding: isSmall
-                        ? const .fromLTRB(14, _smallTop, 14, _smallBottom)
-                        : const .fromLTRB(24, 20, 24, 20),
-                    child: _content(
-                      shape,
-                      constraints.maxHeight - MediaQuery.paddingOf(context).vertical - _smallTop - _smallBottom,
-                    ),
-                  ),
-                ),
-              ),
-              _overlay(
-                AbovePainter(_controller, widget.art, _staffOffset, isSmall: isSmall, isLow: shape == .sideways),
-              ),
-            ],
+    return _stage.page(
+      isSmall: isSmall,
+      isLow: shape == .sideways,
+      builder: (constraints) => ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1208),
+        child: Padding(
+          padding: isSmall ? const .fromLTRB(14, _smallTop, 14, _smallBottom) : const .fromLTRB(24, 20, 24, 20),
+          child: _content(
+            shape,
+            constraints.maxHeight - MediaQuery.paddingOf(context).vertical - _smallTop - _smallBottom,
           ),
         ),
       ),
@@ -135,12 +102,6 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
 
   static const _smallTop = 8.0;
   static const _smallBottom = 6.0;
-
-  Widget _overlay(CustomPainter painter) => Positioned.fill(
-    child: IgnorePointer(
-      child: RepaintBoundary(child: CustomPaint(painter: painter)),
-    ),
-  );
 
   /// Everything but the background. [height] is what a phone has room for without scrolling.
   Widget _content(_Shape shape, double height) {
@@ -160,7 +121,7 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
         child: GestureDetector(
           behavior: .opaque,
           onTap: _toggleButtons,
-          child: SizedBox(key: _star, width: isSmall ? 92 : 160, height: isSmall ? starHeight : 124),
+          child: SizedBox(key: _stage.star, width: isSmall ? 92 : 160, height: isSmall ? starHeight : 124),
         ),
       ),
     );
@@ -178,7 +139,7 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
           if (_controller.selectionShown.value)
             Padding(
               padding: const .only(top: 14),
-              child: KeyHints(fontSize: isSmall ? 18 : 21),
+              child: KeyHints(_words, fontSize: isSmall ? 18 : 21),
             ),
         ],
       ),
@@ -209,7 +170,7 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
                         children: [
                           // Shrinks for people who read with large letters.
                           ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 170),
+                            constraints: const BoxConstraints(maxWidth: 214),
                             child: live(() => _meters(isSmall: true)),
                           ),
                           // The smallest phones have no room for words here.
@@ -311,14 +272,15 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
     child: Row(
       spacing: 6,
       children: [
+        BackArrow(widget.content.app('back')),
         if (hasTitle)
           Padding(
-            padding: const .only(right: 14),
+            padding: const .only(left: 8, right: 14),
             child: Semantics(
               headingLevel: 1,
-              child: const Text(
-                'Staff Board',
-                style: TextStyle(fontSize: 48, height: 1, color: cream),
+              child: Text(
+                widget.content.entry('free-play').title,
+                style: const TextStyle(fontSize: 48, height: 1, color: cream),
               ),
             ),
           ),
@@ -342,12 +304,12 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
     child: Row(
       spacing: 6,
       children: [
-        PixelButton('Start over', fontSize: isSmall ? 21 : 24, onPressed: _controller.startOver),
+        PixelButton(_words('start over'), fontSize: isSmall ? 21 : 24, onPressed: _controller.startOver),
         // Wide enough for either word, so nothing moves when they change places.
         SizedBox(
           width: isSmall ? 66 : 100,
           child: PixelButton(
-            _controller.isPlaying ? 'Stop' : 'Play',
+            _controller.isPlaying ? _words('stop') : _words('play'),
             fontSize: isSmall ? 21 : 24,
             colors: goldBox,
             onPressed: _controller.isPlaying
@@ -367,13 +329,13 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
     return Padding(
       padding: const .only(right: 14),
       child: CustomPaint(
-        painter: const _BubblePainter(),
+        painter: const BubblePainter(),
         child: Container(
           constraints: BoxConstraints(minHeight: size * 2.9),
           alignment: .center,
           padding: const .fromLTRB(12, 5, 12, 9),
           child: Text(
-            _words,
+            _starText,
             textAlign: .center,
             style: TextStyle(fontSize: size, height: 1.05, color: isRefused ? const Color(0xFFB3123A) : darkInk),
           ),
@@ -388,7 +350,7 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
       final score = _controller.score;
       final bar = ((_controller.playhead ?? 0) ~/ score.meter.ticks + 1).clamp(1, score.bars);
       return Text(
-        'Playing bar $bar of ${score.bars}',
+        _words('playing', {'bar': bar, 'count': score.bars}),
         textAlign: .center,
         style: TextStyle(fontSize: size, height: 1.1, color: soft),
       );
@@ -396,83 +358,45 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
   );
 
   /// Names the note in the hand, and says what letting go would do when that isn't plain to see.
-  String get _words {
+  String get _starText {
     final drag = _controller.drag;
     if (drag == null || !drag.hasMoved) {
       if (_controller.outcome case final outcome?) return outcome.text;
-      if (!_controller.showsSelection) return 'Drag a note onto the staff, or move the ones that are there.';
+      if (!_controller.showsSelection) return _words('start');
       final note = _controller.selected;
       if (note == null) {
-        return 'The staff is empty. ${_controller.hasButtons ? 'Tap a box' : 'Press 1 to 6'} to add a note.';
+        return _controller.hasButtons ? _words('empty with buttons') : _words('empty with keys');
       }
-      return 'That’s ${note.letter}, ${placeName(note.step)}. ${_sentence(_controller.score.timeName(note.start))}';
+      return '${_words('note', {'letter': note.letter, 'place': placeName(note.step)})} ${_sentence(_controller.score.timeName(note.start))}';
     }
     final landing = drag.landing;
-    if (landing == null) return drag.isNew ? 'Let go to put it back.' : 'Let go to throw it away.';
+    if (landing == null) return drag.isNew ? _words('put back') : _words('throw away');
     if (drag.isRefused) {
       final count = drag.overflowing.length;
-      return 'No room! ${count == 1 ? '1 note' : '$count notes'} would fall off the end.';
+      return count == 1 ? _words('one falls off') : _words('many fall off', {'count': count});
     }
     final landed = drag.result!.note(drag.note.id)!;
-    final over = landing.over == null ? null : drag.base.note(landing.over!)!.letter;
+    final over = landing.over == null ? '' : drag.base.note(landing.over!)!.letter;
     final more = switch (landing.kind) {
-      .replace => 'It replaces $over.',
-      .insert when over != null => 'Hold still to replace $over.',
+      .replace => _words('replaces', {'letter': over}),
+      .insert when landing.over != null => _words('hold to replace', {'letter': over}),
       _ => _sentence(_controller.score.timeName(landed.start)),
     };
-    return 'That’s ${landed.letter}, ${placeName(landed.step)}. $more';
+    return '${_words('note', {'letter': landed.letter, 'place': placeName(landed.step)})} $more';
   }
 
   static String _sentence(String text) => '${text[0].toUpperCase()}${text.substring(1)}.';
 
   Widget _drawStaff() {
-    final layout = _controller.layout;
     final count = _controller.score.notes.length;
-    return Semantics(
-      container: true,
-      explicitChildNodes: true,
+    return StaffView(
+      _stage,
       label:
           'Staff in ${_controller.score.meter.beats}/4 with ${count == 1 ? '1 note' : '$count notes'}. '
           'Left and right choose a note, and up and down change its pitch. Shift with left or right moves it. '
           '1 to 6 set its length. Enter adds a note after it, Delete removes it, and Space plays. '
           'The star after the staff shows buttons that do the same.',
-      child: MouseRegion(
-        onHover: (event) => _isOverNote.value = _controller.pieceAt(event.localPosition) != null,
-        child: ValueListenableBuilder(
-          valueListenable: _isOverNote,
-          builder: (_, isOverNote, child) =>
-              MouseRegion(cursor: isOverNote ? SystemMouseCursors.grab : .defer, child: child),
-          child: _grab(
-            onGrab: (event) => _controller.pickUp(_onStaff(event.position)),
-            child: SizedBox(
-              key: _staff,
-              width: layout.width,
-              height: layout.height,
-              child: Stack(
-                fit: .expand,
-                clipBehavior: .none,
-                children: [
-                  RepaintBoundary(child: CustomPaint(painter: EmptyStaffPainter(layout, widget.art))),
-                  RepaintBoundary(child: CustomPaint(painter: MusicPainter(_controller, widget.art))),
-                  _staffKeys(),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
     );
-  }
-
-  // A drag tells its listeners about every move. These two don't depend on it, and an unchanged widget costs nothing.
-  StaffKeys? _keys;
-  Object? _keysFor;
-
-  StaffKeys _staffKeys() {
-    final state = (_controller.score, _controller.layout, _controller.selected, _controller.hasFocus);
-    if (_keysFor == state) return _keys!;
-    _keysFor = state;
-    return _keys = StaffKeys(_controller);
   }
 
   Widget _source(NoteValue value, {required bool isSmall}) => ValueListenableBuilder(
@@ -502,9 +426,9 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
                     Expanded(
                       child: MouseRegion(
                         cursor: SystemMouseCursors.grab,
-                        child: _grab(
+                        child: _stage.grab(
                           onGrab: (event) =>
-                              _controller.pickNew(value, _onStaff(event.position), isTouch: event.kind == .touch),
+                              _controller.pickNew(value, _stage.onStaff(event.position), isTouch: event.kind == .touch),
                           child: _source(value, isSmall: isSmall),
                         ),
                       ),
@@ -525,7 +449,7 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
                   painter: PixelBox((fill: noteBox.fill, edge: color, line: color)),
                   child: Center(
                     child: Text(
-                      'Drop here to remove',
+                      _words('drop to remove'),
                       style: TextStyle(fontSize: isSmall ? 22 : 26, height: 1, color: cream),
                     ),
                   ),
@@ -629,22 +553,4 @@ class _SourceState extends State<_Source> {
       ),
     );
   }
-}
-
-/// A light box, with two loose pixels that lead to the star.
-class _BubblePainter extends CustomPainter {
-  const _BubblePainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const PixelBox(bubbleBox).paint(canvas, size);
-    final paint = flat(bubbleBox.fill);
-    final y = snap(size.height * .6);
-    canvas
-      ..drawRect(Rect.fromLTWH(snap(size.width) + 2 * pixel, y, 3 * pixel, 3 * pixel), paint)
-      ..drawRect(Rect.fromLTWH(snap(size.width) + 7 * pixel, y + 2 * pixel, pixel, pixel), paint);
-  }
-
-  @override
-  bool shouldRepaint(_BubblePainter oldDelegate) => false;
 }

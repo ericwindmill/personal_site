@@ -4,12 +4,14 @@ import 'package:flutter/painting.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../content/words.dart';
 import '../look/trail.dart';
 import '../music/engraving.dart';
 import '../music/landing.dart';
 import '../music/score.dart';
 import '../sound/sound.dart';
 import 'layout.dart';
+import 'setup.dart';
 
 /// Where a [Piece] is on screen right now, on its way to where it belongs.
 class Sprite {
@@ -123,12 +125,16 @@ class Flight {
 /// Listeners hear about changes to the music and the drag. [frames] also ticks for every frame that something moves,
 /// and is what the painters follow.
 class StaffController extends ChangeNotifier {
-  StaffController(TickerProvider vsync, this.sound) {
+  StaffController(TickerProvider vsync, this.sound, this.words, {StaffSetup? setup})
+    : _setup = setup ?? StaffSetup.free(start) {
     _ticker = vsync.createTicker(_tick);
     sound.start();
   }
 
   final Sound sound;
+
+  /// The words of the free staff.
+  final Words words;
 
   static const beatsPerMinute = 90;
   static const _secondsPerTick = 60 / beatsPerMinute / ticksPerBeat;
@@ -167,8 +173,34 @@ class StaffController extends ChangeNotifier {
   /// Skips the springs for people who ask for less motion.
   bool prefersStill = false;
 
+  StaffSetup get setup => _setup;
+  StaffSetup _setup;
+
+  bool canMove(int id) => _setup.movable?.contains(id) ?? true;
+
+  /// Whether a note's letter is no secret.
+  bool isNamed(int id) => !_setup.hidden.contains(id);
+
+  /// Puts another staff in place of this one.
+  void show(StaffSetup setup) {
+    _setup = setup;
+    _selected = setup.movable?.firstOrNull ?? -1;
+    _hasButtons = false;
+    _sprites.clear();
+    _reset(setup.score);
+  }
+
+  /// Gives away the letters that were a question. The notes stay where they are.
+  void reveal() {
+    _setup = _setup.revealed(_score);
+    selectionShown.value = _hasButtons = false;
+    _let = null;
+    frames.tick();
+    notifyListeners();
+  }
+
   Score get score => _score;
-  Score _score = start;
+  late Score _score = _setup.score;
 
   Drag? get drag => _drag;
   Drag? _drag;
@@ -189,6 +221,7 @@ class StaffController extends ChangeNotifier {
 
   /// The note to show the name of: the one in the hand, and for a moment the one that was just let go.
   ({int step, Offset at, double opacity})? get named {
+    if (!isNamed(_drag?.note.id ?? _let ?? -1)) return null;
     if (_drag case final drag?) {
       return drag.hasMoved && drag.landing == null || drag.isNew && !drag.hasMoved
           ? null
@@ -232,6 +265,9 @@ class StaffController extends ChangeNotifier {
 
   /// How visible the beats in each bar are. They only show during a drag.
   double countsFade = 0;
+
+  /// Whether to show those beats at all.
+  bool hasCounts = true;
 
   @override
   void dispose() {
@@ -278,7 +314,7 @@ class StaffController extends ChangeNotifier {
 
   void setMeter(Meter meter) => _reset(_score.withMeter(meter));
 
-  void startOver() => _reset(start);
+  void startOver() => _reset(_setup.score);
 
   void _reset(Score score) {
     stop();
@@ -333,7 +369,11 @@ class StaffController extends ChangeNotifier {
   }
 
   void _relayout() {
-    _layout = StaffLayout.fit(_room.width, height: _room.height, meter: _score.meter, bars: _score.bars);
+    // Before the first size is known, there is nothing to fit.
+    if (_room.isEmpty) return;
+    _layout = _setup.isPlain
+        ? .plain(_room.width, meter: _score.meter, bars: _score.bars, hasNames: _setup.names.isNotEmpty)
+        : .fit(_room.width, height: _room.height, meter: _score.meter, bars: _score.bars);
     _place();
     for (final sprite in _sprites.values) {
       sprite.jump();
@@ -524,7 +564,7 @@ class StaffController extends ChangeNotifier {
     if (from == null) return;
     final index = _score.notes.indexOf(from) + (later ? 1 : -1);
     if (index < 0 || index >= _score.notes.length) {
-      return _finish(from, later ? 'That’s the last note.' : 'That’s the first note.', isTrouble: true);
+      return _finish(from, later ? words('last note') : words('first note'), isTrouble: true);
     }
     _finish(_score.notes[index], null, isHeard: true);
     // Otherwise the focus moves to the note, and that reads it out.
@@ -533,14 +573,18 @@ class StaffController extends ChangeNotifier {
 
   void changePitch(int steps) {
     final from = selected;
-    if (from == null) return;
+    if (from == null || !canMove(from.id)) return;
     final step = from.step + steps;
-    if (step < StaffLayout.lowestStep || step > StaffLayout.highestStep) {
-      return _finish(from, 'That’s as ${steps > 0 ? 'high' : 'low'} as it goes.', isTrouble: true);
+    if (step < layout.lowestStep || step > layout.highestStep) {
+      return _finish(from, steps > 0 ? words('as high as it goes') : words('as low as it goes'), isTrouble: true);
     }
     final note = Note(id: from.id, start: from.start, value: from.value, step: step);
     // On the note itself, screen readers already read the new pitch, because it is the value of the slider.
-    _change(_score.remove(from.id).insert(note), note, _isPressed ? 'Now ${note.letter}, ${placeName(step)}.' : null);
+    _change(
+      _score.remove(from.id).insert(note),
+      note,
+      _isPressed ? words('now at', {'where': '${isNamed(note.id) ? '${note.letter}, ' : ''}${placeName(step)}'}) : null,
+    );
   }
 
   void moveInTime({required bool later}) {
@@ -548,21 +592,25 @@ class StaffController extends ChangeNotifier {
     if (from == null) return;
     final score = _score.nudge(from.id, later: later);
     if (score == null) {
-      return _finish(from, 'That’s the ${later ? 'end' : 'start'} of the staff.', isTrouble: true);
+      return _finish(from, later ? words('end of staff') : words('start of staff'), isTrouble: true);
     }
     final note = score.note(from.id)!;
     final passed = _score.notes.where((other) => other.start != score.note(other.id)!.start && other.id != from.id);
-    final what = passed.isEmpty ? 'Moved to' : 'Traded places with ${passed.first.letter}. Now at';
-    _change(score, note, '$what ${score.timeName(note.start)}.');
+    final when = score.timeName(note.start);
+    _change(
+      score,
+      note,
+      passed.isEmpty ? words('moved', {'when': when}) : words('traded', {'letter': passed.first.letter, 'when': when}),
+    );
   }
 
   /// Gives the note another length, or adds the first note.
   void changeLength(NoteValue value) {
     final from = selected;
     if (from == null) return add(value);
-    if (value == from.value) return _finish(from, 'That’s already ${value.withArticle}.');
+    if (value == from.value) return _finish(from, words('already that long', {'length': value.withArticle}));
     final note = Note(id: from.id, start: from.start, value: value, step: from.step);
-    _change(_score.remove(from.id).insert(note), note, 'Now ${value.withArticle}.');
+    _change(_score.remove(from.id).insert(note), note, words('new length', {'length': value.withArticle}));
   }
 
   /// Adds a note after the selected one, on the same line or space.
@@ -574,7 +622,11 @@ class StaffController extends ChangeNotifier {
       value: value ?? from?.value ?? .quarter,
       step: from?.step ?? 2,
     );
-    _change(_score.insert(note), note, 'Added ${note.value.withArticle} at ${_score.timeName(note.start)}.');
+    _change(
+      _score.insert(note),
+      note,
+      words('added', {'length': note.value.withArticle, 'when': _score.timeName(note.start)}),
+    );
   }
 
   void removeSelected() {
@@ -590,12 +642,12 @@ class StaffController extends ChangeNotifier {
     stop();
     _score = score;
     _place();
-    _finish(next, 'Removed ${from.letter}.');
+    _finish(next, words('removed', {'letter': from.letter}));
   }
 
   void _change(Score score, Note note, String? text) {
     if (!score.fits) {
-      return _finish(selected, 'No room! Something would fall off the end.', isTrouble: true);
+      return _finish(selected, words('no room'), isTrouble: true);
     }
     stop();
     _score = score;
@@ -634,6 +686,11 @@ class StaffController extends ChangeNotifier {
     if (_drag != null) return false;
     final piece = pieceAt(point);
     if (piece == null) return false;
+    if (!canMove(piece.note.id)) {
+      // It stays put, but it can be heard.
+      if (!isPlaying) sound.playNote(midiPitch(piece.note.step));
+      return false;
+    }
     stop();
     _outcome = null;
     selectionShown.value = false;
@@ -677,6 +734,13 @@ class StaffController extends ChangeNotifier {
     final drag = _drag;
     if (drag == null) return;
     drag.at = point + drag.grab;
+    if (!_setup.isFree) {
+      // Only up and down, and never off the staff.
+      drag.at = Offset(
+        layout.x(drag.note.start),
+        drag.at.dy.clamp(layout.y(layout.highestStep, 0), layout.y(layout.lowestStep, 0)),
+      );
+    }
     if (!drag.hasMoved) {
       if ((point - drag._start).distance < 4) return;
       drag.hasMoved = true;
@@ -703,12 +767,15 @@ class StaffController extends ChangeNotifier {
         home: home,
         replacing: drag._replacing,
       );
+      final heardStep = drag.note.step;
       final note = drag.note = Note(
         id: drag.note.id,
         start: drag.note.start,
         value: drag.note.value,
         step: spot.step,
       );
+      // Every line and space can be heard on the way, because the notes are what lessons are about.
+      if (!_setup.isFree && note.step != heardStep) sound.playNote(midiPitch(note.step));
       final result = landing.apply(drag.original, note);
       drag
         ..landing = landing

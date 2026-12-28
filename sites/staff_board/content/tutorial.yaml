@@ -1,0 +1,15 @@
+# What goes with the short animations that show how the staff works. Each one shows the first time it is relevant.
+words:
+  pitch: Drag a note up or down to change how high it sounds.
+  # In lessons, which have those two buttons.
+  pitch with buttons: Drag the note up or down. Or press Higher and Lower.
+  add: Drag a note from its box onto the staff.
+  move: Drag a note left or right. The others make room for it.
+
+  # Buttons
+  skip: Skip
+  next: Next
+  done: Got it
+
+  # When there are a few in a row
+  step: "{number} of {count}"

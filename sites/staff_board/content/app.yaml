@@ -1,0 +1,23 @@
+# The first page, and what the whole app shares.
+title: Staff Board
+
+# Everything the app can do, in this order. An entry whose page isn't built yet can't be opened and says `soon`.
+# The `id` is its address, such as staff-board.ericwindmill.com/#/learn, so leave it when changing the words.
+menu:
+  - id: learn
+    title: Learn Music Theory
+    about: Short lessons, from the very beginning
+  - id: free-play
+    title: Free Play
+    about: A staff to fill with your own notes
+  - id: metronome
+    title: Metronome
+    about: A steady beat to practice with
+  - id: tuner
+    title: Tuner
+    about: Hear whether your instrument is in tune
+
+words:
+  soon: Soon
+  # Only screen readers say this, about the arrow at the top.
+  back: Back

@@ -15,6 +15,9 @@ import 'layout.dart';
 /// The art for a staff with this much room between its lines.
 int _size(double space) => space ~/ pixel;
 
+/// The color of a note's letter, unless that would give it away.
+Color _pitchColor(StaffController controller, Note note) => controller.isNamed(note.id) ? pitchColor(note.step) : cream;
+
 void _text(Canvas canvas, String text, Offset center, TextStyle style) {
   final painter = TextPainter(
     text: TextSpan(text: text, style: style),
@@ -92,13 +95,13 @@ class EmptyStaffPainter extends CustomPainter {
     final s = layout.space;
     final line = flat(staffLine);
     for (var row = 0; row < layout.rows; row++) {
-      final right = snap(layout.lead + layout.barsIn(row) * layout.barWidth);
+      final right = snap(layout.isPlain ? layout.plainEnd : layout.lead + layout.barsIn(row) * layout.barWidth);
       for (var step = 0; step <= 8; step += 2) {
         canvas.drawRect(Rect.fromLTRB(0, layout.y(step, row) - 1, right, layout.y(step, row) + 1), line);
       }
-      for (var bar = 1; bar <= layout.barsIn(row); bar++) {
-        final x = snap(layout.lead + bar * layout.barWidth);
-        final isEnd = row == layout.rows - 1 && bar == layout.barsIn(row);
+      for (var bar = layout.isPlain ? layout.bars : 1; bar <= layout.barsIn(row); bar++) {
+        final x = layout.isPlain ? right : snap(layout.lead + bar * layout.barWidth);
+        final isEnd = !layout.isPlain && row == layout.rows - 1 && bar == layout.barsIn(row);
         canvas.drawRect(
           Rect.fromLTRB(x - (isEnd ? 3 : 1) * pixel, layout.y(8, row) - 1, x, layout.y(0, row) + 1),
           line,
@@ -106,6 +109,7 @@ class EmptyStaffPainter extends CustomPainter {
       }
       _paintInk(canvas, 'clef', Offset(1.8 * s, layout.y(2, row)));
     }
+    if (layout.isPlain) return;
     _paintInk(canvas, 'digit${layout.meter.beats}', Offset(4.6 * s, layout.y(8, 0)));
     _paintInk(canvas, 'digit4', Offset(4.6 * s, layout.y(4, 0)));
   }
@@ -138,7 +142,7 @@ class MusicPainter extends CustomPainter {
   bool _isLit(Piece piece) => (controller.playhead ?? double.infinity) >= piece.start;
 
   (Color head, Color stem) _colors(Piece piece) {
-    final color = pitchColor(piece.note.step);
+    final color = _pitchColor(controller, piece.note);
     if (controller.isHeld(piece.note.id)) return (Color.lerp(sky, color, .55)!, Color.lerp(sky, cream, .45)!);
     if (!_isLit(piece)) return (Color.lerp(color, const Color(0xFF77719C), .5)!, const Color(0xFFB7AFD6));
     return (color, cream);
@@ -149,12 +153,21 @@ class MusicPainter extends CustomPainter {
     final engraving = controller.engraving;
     final s = _layout.space;
 
-    _paintCounts(canvas);
-    for (final rest in engraving.rests) {
-      _paintRest(canvas, rest);
+    if (_layout.isPlain) {
+      for (final step in controller.setup.lit) {
+        _paintLane(canvas, 0, step, pitchColor(step));
+      }
+      _paintLetters(canvas);
+      _paintNames(canvas);
+    } else {
+      _paintCounts(canvas);
+      for (final rest in engraving.rests) {
+        _paintRest(canvas, rest);
+      }
     }
     if (controller.drag case Drag(hasMoved: true, :final landing?, :final isRefused, :final note)) {
-      _paintPitch(canvas, landing, note.step);
+      final row = _layout.rowOf(min(landing.start, controller.score.capacity - 1));
+      _paintLane(canvas, row, note.step, _pitchColor(controller, note));
       _paintLanding(canvas, landing, note, isRefused ? bad : gold);
     }
     if (controller.isPlaying) _paintConstellation(canvas);
@@ -234,7 +247,7 @@ class MusicPainter extends CustomPainter {
         canvas,
         'glow.${_size(s)}',
         controller.sprite(piece).at,
-        tint: pitchColor(piece.note.step),
+        tint: _pitchColor(controller, piece.note),
         opacity: isSounding ? 1 : .7,
       );
     }
@@ -257,7 +270,7 @@ class MusicPainter extends CustomPainter {
   }
 
   void _paintCounts(Canvas canvas) {
-    if (controller.countsFade == 0) return;
+    if (controller.countsFade == 0 || !controller.hasCounts) return;
     for (final (bar, ticks) in controller.shown.filled.indexed) {
       final isFull = ticks == _layout.meter.ticks;
       _text(
@@ -302,12 +315,37 @@ class MusicPainter extends CustomPainter {
       ..draw(canvas, '$name.${_size(s)}', Offset(x, y), tint: restColor, opacity: fade);
   }
 
-  /// Lights up the line or the space the note is on, all the way across, so it shows on both sides of a finger.
-  void _paintPitch(Canvas canvas, Landing landing, int step) {
-    final row = _layout.rowOf(min(landing.start, controller.score.capacity - 1));
+  /// The letters of notes, below the staff.
+  void _paintLetters(Canvas canvas) {
+    final s = _layout.space;
+    for (final piece in controller.engraving.pieces) {
+      if (!controller.setup.labeled.contains(piece.note.id)) continue;
+      _text(
+        canvas,
+        piece.note.letter,
+        Offset(controller.sprite(piece).at.dx, _layout.y(0, 0) + 2.7 * s),
+        TextStyle(fontFamily: 'Jersey 15', fontSize: 2 * s, height: 1, color: pitchColor(piece.note.step)),
+      );
+    }
+  }
+
+  /// The letters of lines and spaces, after the end of the staff.
+  void _paintNames(Canvas canvas) {
+    final s = _layout.space;
+    for (final step in controller.setup.names) {
+      _text(
+        canvas,
+        pitchName(step)[0],
+        Offset(_layout.nameX(step), _layout.y(step, 0) - 1),
+        TextStyle(fontFamily: 'Jersey 15', fontSize: 1.6 * s, height: 1, color: pitchColor(step)),
+      );
+    }
+  }
+
+  /// Lights up a line or a space all the way across. For the note in the hand, that shows on both sides of a finger.
+  void _paintLane(Canvas canvas, int row, int step, Color color) {
     final y = _layout.y(step, row);
-    final right = snap(_layout.lead + _layout.barsIn(row) * _layout.barWidth);
-    final color = pitchColor(step);
+    final right = snap(_layout.isPlain ? _layout.plainEnd : _layout.lead + _layout.barsIn(row) * _layout.barWidth);
     final reach = step.isEven ? 2 * pixel + 1 : _layout.space / 2 - 1;
     canvas.drawRect(Rect.fromLTRB(0, y - reach, right, y + reach), flat(color.withValues(alpha: .32)));
     if (step.isEven) canvas.drawRect(Rect.fromLTRB(0, y - 1, right, y + 1), flat(color));
@@ -459,7 +497,7 @@ class AbovePainter extends _PagePainter {
       ..paint(
         canvas,
         art,
-        color: isOff ? restColor : pitchColor(drag.note.step),
+        color: isOff ? restColor : _pitchColor(controller, drag.note),
         stemColor: isOff ? restColor : cream,
       );
 
