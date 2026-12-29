@@ -294,24 +294,27 @@ class MusicPainter extends CustomPainter {
   }
 
   /// A number below the staff for every beat, in the color of the note that lasts through it. They count through the
-  /// bar, or through each note where there are no bars. While the music plays, the beat it is at stands out.
+  /// bar, or through each note where there are no bars. The "and" halfway through a beat is a sign. While the music
+  /// plays, the beat it is at stands out.
   void _paintBeats(Canvas canvas) {
     final s = _layout.space;
     final score = controller.shown;
     final playhead = controller.playhead;
-    for (var tick = 0; tick < score.capacity; tick += ticksPerBeat) {
+    final step = controller.setup.countsHalves ? 1 : ticksPerBeat;
+    for (var tick = 0; tick < score.capacity; tick += step) {
       final note = score.notes.where((note) => note.start <= tick && tick < note.end).firstOrNull;
       if (note == null && _layout.isPlain) continue;
       final from = _layout.isPlain ? note!.start : tick ~/ score.meter.ticks * score.meter.ticks;
-      final isNow = playhead == null || playhead >= tick && playhead < tick + ticksPerBeat;
+      final isNow = playhead == null || playhead >= tick && playhead < tick + step;
+      final isHalf = (tick - from).isOdd;
       final color = note == null ? restColor : _pitchColor(controller, note);
       _text(
         canvas,
-        '${(tick - from) ~/ ticksPerBeat + 1}',
+        isHalf ? '&' : '${(tick - from) ~/ ticksPerBeat + 1}',
         Offset(_layout.x(tick), _layout.y(0, _layout.rowOf(tick)) + 2.7 * s),
         TextStyle(
           fontFamily: 'Jersey 15',
-          fontSize: 2 * s,
+          fontSize: isHalf ? 1.5 * s : 2 * s,
           height: 1,
           color: isNow ? color : Color.lerp(sky, color, .4),
         ),
