@@ -8,12 +8,15 @@ import 'words.dart';
 /// Something the app can do, as it is listed on the first page.
 typedef MenuEntry = ({String id, String title, String about});
 
+/// A few lessons that belong together.
+typedef Chapter = ({String title, List<Lesson> lessons});
+
 /// Every text in the app, and the lessons. It all comes from the files in `content/`.
 class Content {
   const Content({
     required this.title,
     required this.menu,
-    required this.lessons,
+    required this.chapters,
     required this.app,
     required this.learn,
     required this.freePlay,
@@ -22,13 +25,16 @@ class Content {
 
   final String title;
   final List<MenuEntry> menu;
-  final List<Lesson> lessons;
+  final List<Chapter> chapters;
 
   /// The words of the whole app, of the lessons, of the free staff, and of the animations that explain it.
   final Words app;
   final Words learn;
   final Words freePlay;
   final Words tutorial;
+
+  /// All of them, in order.
+  List<Lesson> get lessons => [for (final chapter in chapters) ...chapter.lessons];
 
   MenuEntry entry(String id) => menu.firstWhere((entry) => entry.id == id);
 
@@ -39,21 +45,29 @@ class Content {
       for (final name in ['app', 'learn', 'free-play', 'tutorial']) open('$name.yaml'),
     ].wait;
     final [app, learn, freePlay, tutorial] = files;
-    final ids = learn.texts('lessons');
-    final lessons = await [for (final id in ids) open('lessons/$id.yaml')].wait;
+    final chapters = [
+      for (final chapter in learn.maps('chapters')) (title: chapter.text('title'), ids: chapter.texts('lessons')),
+    ];
+    final lessons = await [
+      for (final (title: _, :ids) in chapters)
+        for (final id in ids) open('lessons/$id.yaml').then((file) => (id, file)),
+    ].wait;
+    final byId = Map.fromEntries(lessons.map((lesson) => MapEntry(lesson.$1, readLesson(lesson.$1, lesson.$2))));
     final content = Content(
       title: app.text('title'),
       menu: [
         for (final entry in app.maps('menu'))
           (id: entry.text('id'), title: entry.text('title'), about: entry.text('about')),
       ],
-      lessons: [for (final (index, id) in ids.indexed) readLesson(id, lessons[index])],
+      chapters: [
+        for (final (:title, :ids) in chapters) (title: title, lessons: [for (final id in ids) byId[id]!]),
+      ],
       app: app.words('words'),
       learn: learn.words('words'),
       freePlay: freePlay.words('words'),
       tutorial: tutorial.words('words'),
     );
-    for (final file in [...files, ...lessons]) {
+    for (final file in [...files, for (final (_, file) in lessons) file]) {
       file.finish();
     }
     return content;
@@ -302,6 +316,8 @@ Music _readMusic(ContentMap part, {required bool hasSignature, required List<Cle
   final hasStaff = part.flag('staff', or: true);
   if (!hasStaff && (piano == null || bars != null)) part.fail('without a staff, there should be a piano and no bars');
   final meter = part.has('meter') ? _meter(part) : null;
+  final (lit, litClefs) = _readLight(part, clefs);
+  if (litClefs.isNotEmpty && !hasStaff) part.fail('without a staff, there is no clef to light up');
   final score = Music.lineUp(
     [for (final (value, step, _) in notes) (value, step)],
     bars: bars,
@@ -338,7 +354,8 @@ Music _readMusic(ContentMap part, {required bool hasSignature, required List<Cle
     hasLedger: hasLedger,
     hasStaff: hasStaff,
     piano: piano,
-    lit: _places(part, 'light', clefs),
+    lit: lit,
+    litClefs: litClefs,
     names: _places(part, 'label', clefs),
     isCounted: countsHalves || part.flag('count', or: false),
     countsHalves: countsHalves,
@@ -365,6 +382,30 @@ _WrittenNote _note(ContentMap part, String text) {
 NoteValue _length(ContentMap part, String name) =>
     NoteValue.values.where((value) => value.kind == name).firstOrNull ??
     part.fail('"$name" is not a length. There are ${NoteValue.values.map((value) => value.kind).join(', ')}');
+
+/// What lights up: clefs by their name, along with lines and spaces.
+(Set<int>, Set<Clef>) _readLight(ContentMap part, List<Clef> clefs) {
+  if (!part.has('light')) return (const {}, const {});
+  Set<Clef>? clefsOf(String name) => switch (name) {
+    'clef' => {...clefs},
+    'treble clef' || 'bass clef' => {
+      clefs.where((clef) => '${clef.name} clef' == name).firstOrNull ?? part.fail('there is no $name to light up'),
+    },
+    _ => null,
+  };
+  if (!part.isList('light')) {
+    final lit = clefsOf(part.text('light'));
+    return lit == null ? (_places(part, 'light', clefs), const {}) : (const {}, lit);
+  }
+  final names = part.texts('light');
+  return (
+    {
+      for (final name in names)
+        if (clefsOf(name) == null) _step(part, name),
+    },
+    {for (final name in names) ...?clefsOf(name)},
+  );
+}
 
 /// Lines and spaces: all of them, only the ones or the others, or a list of notes that are on them.
 Set<int> _places(ContentMap part, String name, List<Clef> clefs) {

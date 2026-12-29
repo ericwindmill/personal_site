@@ -92,7 +92,7 @@ parts:
     praise: Yes! Not a rest left. Press Play to hear your march.
 
 ending:
-  tell: You can count bars of 2, 3 and 4 beats! Next, find these notes on a piano.
+  tell: You can count bars of 2, 3 and 4 beats! Next, see what a piano has to do with all this.
   meter: 3/4
   bars: 2
   notes: [E5, D5, C5, G4 dotted half]

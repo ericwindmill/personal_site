@@ -29,6 +29,7 @@ class Music {
     this.score, {
     this.hasBars = false,
     this.lit = const {},
+    this.litClefs = const {},
     this.names = const {},
     this.isCounted = false,
     this.countsHalves = false,
@@ -49,6 +50,9 @@ class Music {
 
   /// The lines and spaces that light up.
   final Set<int> lit;
+
+  /// The clefs that light up.
+  final Set<Clef> litClefs;
 
   /// The lines and spaces with their letter at the end of the staff.
   final Set<int> names;
@@ -157,6 +161,7 @@ sealed class Part {
     hidden: hidden,
     hidesAdded: hidesAdded,
     lit: music.lit,
+    litClefs: music.litClefs,
     names: music.names,
     count: music.isCounted ? count : .off,
     countsHalves: music.countsHalves,

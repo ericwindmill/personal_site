@@ -3,13 +3,14 @@ about: Both clefs at once, with middle C between them
 clef: both
 
 parts:
-  - tell: Piano music needs room for low and high notes, so it uses two staves at once. Together, they’re the grand staff.
+  - tell: You’ve read each clef on its own. Here they are together, joined by a brace. This is called the grand staff.
     notes: [C3, G3, E4, C5]
 
-  - tell: The top staff is usually for the right hand, and the bottom one for the left. The curly brace joins them.
+  - tell: Each staff keeps its own letters. The top one still goes by the treble clef, and the bottom one by the bass clef.
+    light: clef
     notes: [E4, G4, C5, C3, E3, G3]
 
-  - tell: Middle C is right between them. It can go with either staff, but it’s always the same key.
+  - tell: Middle C is right between them. It can be written with either staff, but it’s the same note and the same key.
     piano: [F3, G4]
     notes: [C4, rest]
     left: [rest, C4]
@@ -61,5 +62,5 @@ parts:
     praise: Yes! You went up two octaves, from one staff to the other.
 
 ending:
-  tell: You can find your way around the grand staff! Next, play with both hands at once.
+  tell: You can find your way around the grand staff! Next, read both staves at once.
   notes: [C3, E3, G3, C4, E4, G4, C5]

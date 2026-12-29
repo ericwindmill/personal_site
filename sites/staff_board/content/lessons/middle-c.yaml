@@ -5,7 +5,7 @@ parts:
   - tell: This is middle C. It’s too low for the staff, so it gets a short line of its own. That’s a ledger line.
     notes: [C4]
 
-  - tell: On a piano, middle C is the C closest to the middle. Piano players use it to find their place.
+  - tell: On a piano, middle C is the C closest to the middle. It’s a good place to count from, on the piano and on the staff.
     piano: [C3, B4]
     notes: [C4]
 
@@ -60,5 +60,5 @@ parts:
     praise: Yes! You went from middle C up to the next C, a whole octave.
 
 ending:
-  tell: You can read notes above and below the staff! Next, meet a clef for even lower ones.
+  tell: You can read notes above and below the staff! Next, see how music for the piano is written.
   notes: [C4, E4, G4, C5, E5, G5, C6]

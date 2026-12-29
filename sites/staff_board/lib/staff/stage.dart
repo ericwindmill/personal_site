@@ -143,7 +143,12 @@ class _StaffViewState extends State<StaffView> {
                 children: [
                   RepaintBoundary(
                     child: CustomPaint(
-                      painter: EmptyStaffPainter(layout, art, hidesMeter: controller.setup.hidesMeter),
+                      painter: EmptyStaffPainter(
+                        layout,
+                        art,
+                        hidesMeter: controller.setup.hidesMeter,
+                        lit: controller.setup.litClefs,
+                      ),
                     ),
                   ),
                   RepaintBoundary(child: CustomPaint(painter: MusicPainter(controller, art))),

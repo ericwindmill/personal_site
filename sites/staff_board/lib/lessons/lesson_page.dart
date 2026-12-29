@@ -9,6 +9,7 @@ import '../content/words.dart';
 import '../look/art.dart';
 import '../look/box.dart';
 import '../look/colors.dart';
+import '../look/copyable.dart';
 import '../look/move_buttons.dart';
 import '../music/score.dart';
 import '../piano/piano.dart';
@@ -74,6 +75,10 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
   final _firstAnswer = FocusNode();
   final _main = FocusNode();
 
+  // Text that can be copied takes the focus when it is clicked, but Tab goes past it.
+  final _titleText = FocusNode(skipTraversal: true);
+  final _starText = FocusNode(skipTraversal: true);
+
   Lesson get _lesson => widget.lesson;
   bool get _isEnding => _index == _lesson.parts.length;
   Part get _part => _isEnding ? _lesson.ending : _lesson.parts[_index];
@@ -117,13 +122,17 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
   void dispose() {
     _encore?.cancel();
     _controller.dispose();
-    for (final node in [_page, _controls, _firstAnswer, _main]) {
+    for (final node in [_page, _controls, _firstAnswer, _main, _titleText, _starText]) {
       node.dispose();
     }
     super.dispose();
   }
 
-  void _say(String text) => SemanticsService.sendAnnouncement(View.of(context), text, .ltr);
+  void _say(String text) {
+    // What was selected in the words before would stay selected in these.
+    if (_starText.hasFocus) _page.requestFocus();
+    SemanticsService.sendAnnouncement(View.of(context), text, .ltr);
+  }
 
   /// Says what a box or a key did. Notes that only go up and down are sliders, which speak for themselves.
   void _announce(String text) {
@@ -300,7 +309,7 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
     }
     // Everywhere else, Enter belongs to what has the focus.
     final isEnter = event.logicalKey == .enter || event.logicalKey == .numpadEnter;
-    if (!isEnter || !node.hasPrimaryFocus) return .ignored;
+    if (!isEnter || ![node, _titleText, _starText].any((node) => node.hasPrimaryFocus)) return .ignored;
     _isChecking ? _check() : _goOn();
     return .handled;
   }
@@ -334,8 +343,9 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
   }
 
   Widget _upright({required bool isSmall}) {
-    // Two staves and a piano take a lot of room, so everything else makes some.
-    final isFull = _part.music.score.isGrand && _part.music.piano != null;
+    // A piano takes a lot of room next to two staves, or to a staff and answers, so everything else makes some.
+    final Music(:score, :hasStaff, :piano) = _part.music;
+    final isFull = piano != null && (score.isGrand || hasStaff && _part is Choose);
     return Column(
       // Phones keep the buttons near the thumb. Bigger screens keep everything together.
       mainAxisAlignment: isSmall ? .spaceBetween : .start,
@@ -390,9 +400,13 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
           children: [
             Semantics(
               headingLevel: 1,
-              child: Text(
-                _lesson.title,
-                style: TextStyle(fontSize: isSmall ? 20 : 28, height: 1, color: soft),
+              child: Copyable(
+                focusNode: _titleText,
+                child: Text(
+                  _lesson.title,
+                  selectionColor: const Color(0xFF5A3FA0),
+                  style: TextStyle(fontSize: isSmall ? 20 : 28, height: 1, color: soft),
+                ),
               ),
             ),
             Semantics(
@@ -427,18 +441,23 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
             padding: const .only(right: 14),
             child: CustomPaint(
               painter: const BubblePainter(),
-              child: Container(
-                // Room for a few lines, so the staff stays put when the star says more.
-                constraints: BoxConstraints(minHeight: size * 5.1),
-                alignment: .center,
-                padding: const .fromLTRB(14, 7, 14, 11),
-                child: Text(
-                  verdict?.text ?? _part.text,
-                  textAlign: .center,
-                  style: TextStyle(
-                    fontSize: size,
-                    height: 1.08,
-                    color: verdict != null && !verdict.isRight ? const Color(0xFFB3123A) : darkInk,
+              // Around all of the bubble, so that a drag can start next to the words.
+              child: Copyable(
+                focusNode: _starText,
+                child: Container(
+                  // Room for a few lines, so the staff stays put when the star says more.
+                  constraints: BoxConstraints(minHeight: size * 5.1),
+                  alignment: .center,
+                  padding: const .fromLTRB(14, 7, 14, 11),
+                  child: Text(
+                    verdict?.text ?? _part.text,
+                    textAlign: .center,
+                    selectionColor: const Color(0xFFCDB5FF),
+                    style: TextStyle(
+                      fontSize: size,
+                      height: 1.08,
+                      color: verdict != null && !verdict.isRight ? const Color(0xFFB3123A) : darkInk,
+                    ),
                   ),
                 ),
               ),

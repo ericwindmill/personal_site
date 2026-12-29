@@ -23,6 +23,7 @@ class StaffSetup {
       hidden = const {},
       hidesAdded = false,
       lit = const {},
+      litClefs = const {},
       names = const {},
       count = .off,
       countsHalves = false,
@@ -40,6 +41,7 @@ class StaffSetup {
     this.hidden = const {},
     this.hidesAdded = false,
     this.lit = const {},
+    this.litClefs = const {},
     this.names = const {},
     this.count = .off,
     this.countsHalves = false,
@@ -76,6 +78,9 @@ class StaffSetup {
   /// The lines and spaces that light up all the way across.
   final Set<int> lit;
 
+  /// The clefs that light up.
+  final Set<Clef> litClefs;
+
   /// The lines and spaces with their letter at the end of the staff.
   final Set<int> names;
 
@@ -100,6 +105,7 @@ class StaffSetup {
     hasSignature: hasSignature,
     labeled: {...labeled, ...hidden, if (hidesAdded) ...score.notes.map((note) => note.id)},
     lit: lit,
+    litClefs: litClefs,
     names: names,
     count: count == .off ? .off : .shown,
     countsHalves: countsHalves,
@@ -115,6 +121,7 @@ class StaffSetup {
     labeled: {...labeled, id},
     hidden: hidden.difference({id}),
     lit: lit,
+    litClefs: litClefs,
     names: names,
     count: count,
     countsHalves: countsHalves,

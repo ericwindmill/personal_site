@@ -7,25 +7,57 @@ import 'colors.dart';
 
 /// One of the things to choose from on a [MenuPage].
 ///
-/// [note] is a word at its end, such as "Done". Without [onPressed], it can't be opened.
-typedef MenuItem = ({String title, String about, String? mark, String? note, VoidCallback? onPressed});
+/// [note] is a word at its end, such as "Done". The one that [isNext] stands out. Without [onPressed], it can't be opened.
+typedef MenuItem = ({String title, String about, String? mark, bool isNext, String? note, VoidCallback? onPressed});
+
+/// Things to choose from that belong together, below a title that shows and hides them. [note] is at the end of the title.
+typedef MenuChapter = ({String title, String note, List<MenuItem> items});
 
 /// A page to choose where to go next: the first page, and the list of lessons.
-class MenuPage extends StatelessWidget {
-  const MenuPage({required this.art, required this.title, required this.items, this.next, this.back, super.key});
+class MenuPage extends StatefulWidget {
+  const MenuPage({
+    required this.art,
+    required this.title,
+    this.items = const [],
+    this.chapters = const [],
+    this.back,
+    super.key,
+  });
 
   final Art art;
   final String title;
   final List<MenuItem> items;
 
-  /// The place in [items] of the one that stands out.
-  final int? next;
+  /// Go below the [items]. The one with what is next starts open.
+  final List<MenuChapter> chapters;
 
   /// Goes at the top of every page but the first.
   final BackArrow? back;
 
+  /// The place of the chapter with what is next. It is -1 when there is none.
+  int get _current => chapters.indexWhere((chapter) => chapter.items.any((item) => item.isNext));
+
+  @override
+  State<MenuPage> createState() => _MenuPageState();
+}
+
+class _MenuPageState extends State<MenuPage> {
+  /// The places of the chapters that are open.
+  late var _open = {widget._current};
+
+  @override
+  void didUpdateWidget(MenuPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget._current != widget._current) _open = {widget._current};
+  }
+
+  void _toggle(int chapter) => setState(() {
+    if (!_open.remove(chapter)) _open.add(chapter);
+  });
+
   @override
   Widget build(BuildContext context) {
+    final MenuPage(:art, :title, :items, :chapters, :back) = widget;
     final isSmall = MediaQuery.widthOf(context) < 600;
     return LayoutBuilder(
       builder: (_, constraints) => SingleChildScrollView(
@@ -64,7 +96,17 @@ class MenuPage extends StatelessWidget {
                         ),
                       ],
                     ),
-                    for (final (index, item) in items.indexed) _Entry(item, isNext: index == next, isSmall: isSmall),
+                    for (final item in items) _Entry(item, isSmall: isSmall),
+                    for (final (index, chapter) in chapters.indexed) ...[
+                      _Heading(
+                        chapter,
+                        isOpen: _open.contains(index),
+                        isSmall: isSmall,
+                        onPressed: () => _toggle(index),
+                      ),
+                      if (_open.contains(index))
+                        for (final item in chapter.items) _Entry(item, isSmall: isSmall),
+                    ],
                   ],
                 ),
               ),
@@ -76,16 +118,58 @@ class MenuPage extends StatelessWidget {
   }
 }
 
+/// The title of a chapter, which shows and hides what is in it.
+class _Heading extends StatelessWidget {
+  const _Heading(this.chapter, {required this.isOpen, required this.isSmall, required this.onPressed});
+
+  final MenuChapter chapter;
+  final bool isOpen;
+  final bool isSmall;
+  final VoidCallback onPressed;
+
+  static const _right = ['.#....', '.##...', '.###..', '.####.', '.###..', '.##...', '.#....'];
+  static const _down = ['.......', '#######', '.#####.', '..###..', '...#...', '.......', '.......'];
+
+  @override
+  Widget build(BuildContext context) => PixelButton(
+    chapter.title,
+    isCard: true,
+    onPressed: onPressed,
+    // Inside the button, so that screen readers hear it as one thing.
+    picture: Semantics(
+      expanded: isOpen,
+      child: Padding(
+        padding: .fromLTRB(4, isSmall ? 12 : 14, 4, isSmall ? 12 : 14),
+        child: Row(
+          spacing: 14,
+          children: [
+            SizedBox(width: 16, child: PixelPicture(isOpen ? _down : _right)),
+            Expanded(
+              child: Text(
+                chapter.title,
+                style: TextStyle(fontSize: isSmall ? 26 : 32, height: 1, color: cream),
+              ),
+            ),
+            Text(
+              chapter.note,
+              style: TextStyle(fontSize: isSmall ? 18 : 22, height: 1, color: soft),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 class _Entry extends StatelessWidget {
-  const _Entry(this.item, {required this.isNext, required this.isSmall});
+  const _Entry(this.item, {required this.isSmall});
 
   final MenuItem item;
-  final bool isNext;
   final bool isSmall;
 
   @override
   Widget build(BuildContext context) {
-    final (:title, :about, :mark, :note, :onPressed) = item;
+    final (:title, :about, :mark, :isNext, :note, :onPressed) = item;
     final isOpen = onPressed != null;
     final quiet = isNext ? darkInk : soft;
     return PixelButton(

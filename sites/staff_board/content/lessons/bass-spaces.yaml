@@ -3,7 +3,8 @@ about: A second set of letters, for low notes
 clef: bass
 
 parts:
-  - tell: Meet the bass clef. It’s for low notes, the ones that the left hand usually plays on a piano.
+  - tell: Here’s the bass clef again. It’s for low notes, such as those of a cello, a bass guitar, or the left side of a piano.
+    light: clef
     notes: [C3, E3, G3, E3]
 
   - tell: "The letters still go up one at a time, but they start in another place. Here, the bottom space is A instead of F."
@@ -67,7 +68,7 @@ parts:
     piano: [C3, E4]
     keys: [C4]
     notes: [C3, E3, G3, E3]
-    praise: Yes! Left hands play patterns like this one all the time.
+    praise: Yes! Lots of songs have a pattern like this one under the melody.
 
 ending:
   tell: That’s all four spaces! Next come the lines of the bass clef.

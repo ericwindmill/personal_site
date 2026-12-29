@@ -1,27 +1,41 @@
-# The list of lessons, and the words that every lesson shares. The lessons themselves are in lessons/.
+# The chapters with their lessons, and the words that every lesson shares. The lessons themselves are in lessons/.
 
-# In this order. Each is the name of a file in lessons/, and its address.
-lessons:
-  - up-and-down
-  - spaces
-  - lines
-  - note-lengths
-  - bars
-  - rests-to-notes
-  - eighth-notes
-  - dotted-notes
-  - ties
-  - three-or-two
-  - piano-keyboard
-  - middle-c
-  - bass-spaces
-  - bass-lines
-  - grand-staff
-  - two-hands
+# In this order. Each lesson is the name of a file in lessons/, and its address.
+chapters:
+  - title: The staff
+    lessons:
+      - up-and-down
+      - spaces
+      - lines
+
+  - title: Note lengths and bars
+    lessons:
+      - note-lengths
+      - bars
+      - rests-to-notes
+      - eighth-notes
+      - dotted-notes
+      - ties
+      - three-or-two
+
+  - title: The piano
+    lessons:
+      - why-piano
+      - piano-keyboard
+      - middle-c
+      - left-and-right
+
+  - title: Bass clef and both staves
+    lessons:
+      - bass-spaces
+      - bass-lines
+      - grand-staff
+      - two-staves
 
 # Words in {braces} get filled in by the app.
 words:
   done: Done
+  chapter: "{number} of {count} done"
 
   # Buttons
   back: Back

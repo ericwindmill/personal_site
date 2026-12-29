@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../look/art.dart';
@@ -85,13 +86,16 @@ class _NoteShape {
 
 /// The lines, clefs, bar lines and time signature: everything that never moves.
 class EmptyStaffPainter extends CustomPainter {
-  const EmptyStaffPainter(this.layout, this.art, {this.hidesMeter = false});
+  const EmptyStaffPainter(this.layout, this.art, {this.hidesMeter = false, this.lit = const {}});
 
   final StaffLayout layout;
   final Art art;
 
   /// Whether there is a question mark in place of the time signature.
   final bool hidesMeter;
+
+  /// The clefs that light up, while the star talks about them.
+  final Set<Clef> lit;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -116,12 +120,11 @@ class EmptyStaffPainter extends CustomPainter {
       }
       for (final clef in layout.clefs) {
         // Each is drawn from the line that it is named after: G or F.
-        switch (clef) {
-          case .treble:
-            _paintInk(canvas, 'clef', Offset(1.8 * s, layout.y(2, row, clef)));
-          case .bass:
-            _paintInk(canvas, 'bassClef', Offset(1.7 * s, layout.y(6, row, clef)));
-        }
+        final (name, at) = switch (clef) {
+          .treble => ('clef', Offset(1.8 * s, layout.y(2, row, clef))),
+          .bass => ('bassClef', Offset(1.7 * s, layout.y(6, row, clef))),
+        };
+        _paintInk(canvas, name, at, isLit: lit.contains(clef));
       }
       if (layout.clefs.length > 1) {
         canvas.drawRect(Rect.fromLTRB(0, top, pixel, bottom), line);
@@ -158,15 +161,25 @@ class EmptyStaffPainter extends CustomPainter {
     }
   }
 
-  void _paintInk(Canvas canvas, String name, Offset at) {
+  void _paintInk(Canvas canvas, String name, Offset at, {bool isLit = false}) {
+    final edge = '$name.edge.${_size(layout.space)}';
+    if (isLit) {
+      // Its own shape all around it, which fades on the way out.
+      for (final reach in [4, 3, 2]) {
+        for (var i = 0; i < 8; i++) {
+          final way = Offset.fromDirection(i * pi / 4, reach * pixel);
+          art.draw(canvas, edge, at + Offset(snap(way.dx), snap(way.dy)), tint: gold, opacity: .09);
+        }
+      }
+    }
     art
-      ..draw(canvas, '$name.edge.${_size(layout.space)}', at, tint: sky)
-      ..draw(canvas, '$name.${_size(layout.space)}', at, tint: cream);
+      ..draw(canvas, edge, at, tint: sky)
+      ..draw(canvas, '$name.${_size(layout.space)}', at, tint: isLit ? gold : cream);
   }
 
   @override
   bool shouldRepaint(EmptyStaffPainter oldDelegate) =>
-      oldDelegate.layout != layout || oldDelegate.hidesMeter != hidesMeter;
+      oldDelegate.layout != layout || oldDelegate.hidesMeter != hidesMeter || !setEquals(oldDelegate.lit, lit);
 }
 
 /// Everything on the staff that can move.

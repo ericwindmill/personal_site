@@ -28,7 +28,7 @@ into a learning app for phones as well.
 Everything on the screen comes from the YAML files in `content/`, so most edits need no code:
 
 - `app.yaml`: the first page and its menu.
-- `learn.yaml`: which lessons there are, in order, and the words all of them share, such as on buttons.
+- `learn.yaml`: the chapters with their lessons, in order, and the words all of them share, such as on buttons.
 - `lessons/`: a file for each lesson.
 - `free-play.yaml`: the words of the free staff.
 - `tutorial.yaml`: what goes with the animations.
@@ -67,8 +67,8 @@ These are optional:
 - `meter`: the time signature: `4/4`, `3/4` or `2/4`. Without it, bars are in 4/4.
 - `clef`: `treble`, `bass`, or `both` for the two staves of a piano. Without it, there is a treble clef. With `both`, a
   note goes on the staff for its pitch, and middle C on the top one.
-- `left`: with `clef: both`, what the left hand plays at the same time as the `notes`, which are then all for the right
-  hand. Use a `rest` where a hand waits.
+- `left`: with `clef: both`, the notes of the bottom staff, at the same time as the `notes`, which then all go on the top one.
+  Use a `rest` where a staff waits.
 - `piano`: the first and the last white key of a piano to go with the staff, such as `[C4, C5]`. It can have 5 to 15 white
   keys. The keys of the notes stand out, unless they are the question. In an `explore`, the keys move the note. In a
   `place`, the key of the `goal` has a question mark.
@@ -79,10 +79,11 @@ These are optional:
 - `count: true`: counts the beats below the staff, instead of the letters. It counts through each bar, or through each
   note when there are no `bars`. In a `choose`, the numbers wait for the answer. `count: halves` also puts an & halfway through each beat.
 - `label`: puts letters at the end of the staff, for its `lines`, its `spaces`, `all`, or a list such as `[G4, B4]`.
-- `light`: lights up lines and spaces, chosen the same way.
+- `light`: lights up lines and spaces, chosen the same way. `clef`, `treble clef` and `bass clef` light up the sign at the
+  start, also in a list: `[clef, G4]`.
 - `letters: false`: leaves out the letters below the notes. For `tell` and `choose`.
 - `secret`: which notes a `choose` is about, so nothing gives their letters away: `all` (unless you say otherwise),
-  `last` or `none`, or the `left` or `right` hand when both play. With `none`, the letters below the notes are there from the start. With `meter`, the question is about
+  `last` or `none`, or those on the bottom staff (`left`) or the top one (`right`) when both play. With `none`, the letters below the notes are there from the start. With `meter`, the question is about
   the time signature, which is a question mark until the answer.
 - `boxes`: which lengths there are to choose from, for a `swap`: `[half, quarter, eighth]`. Without it, there are whole,
   half and quarter notes.
@@ -93,7 +94,7 @@ These are optional:
 
 `clef` can also go above the parts, for all of a lesson. `signature: true` goes there too, and shows 4/4 in all of a lesson, also where there are no bars.
 
-To add a lesson, write its file and add its name to `learn.yaml`. The tests go through the lessons on several screen
+To add a lesson, write its file and add its name to a chapter in `learn.yaml`. The tests go through the lessons on several screen
 sizes, and check that the answers about letters and beats are right, and that every rest can be swapped.
 
 On a computer, the letter and number keys answer and Enter goes on. Finished lessons are remembered on the device.

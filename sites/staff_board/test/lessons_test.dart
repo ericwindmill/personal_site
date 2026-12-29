@@ -25,8 +25,9 @@ void main() {
 
   // Read from the files themselves, so that there can be a test for each lesson.
   final lessons = [
-    for (final id in ContentMap.parse('learn', File('content/learn.yaml').readAsStringSync()).texts('lessons'))
-      readLesson(id, ContentMap.parse(id, File('content/lessons/$id.yaml').readAsStringSync())),
+    for (final chapter in ContentMap.parse('learn', File('content/learn.yaml').readAsStringSync()).maps('chapters'))
+      for (final id in chapter.texts('lessons'))
+        readLesson(id, ContentMap.parse(id, File('content/lessons/$id.yaml').readAsStringSync())),
   ];
 
   late FakeSound sound;
@@ -324,6 +325,111 @@ void main() {
   testWidgets('finished lessons are remembered', (tester) async {
     await open(tester, '/learn', saved: Memory()..add('done', ['spaces']));
     expect(find.text('Done'), findsOneWidget);
+  });
+
+  testWidgets('chapters open and close, and the one with the next lesson starts open', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final saved = Memory()..add('done', ['up-and-down', 'spaces']);
+    await open(tester, '/learn', saved: saved);
+    expect(find.text('2 of 3 done'), findsOneWidget);
+    expect(find.text('Notes on the lines'), findsOneWidget);
+    expect(find.text('Middle C and ledger lines'), findsNothing);
+    expect(
+      tester.getSemantics(find.widgetWithText(PixelButton, 'The staff')),
+      isSemantics(isButton: true, hasExpandedState: true, isExpanded: true),
+    );
+
+    Future<void> press(String chapter) async {
+      final button = find.widgetWithText(PixelButton, chapter);
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    }
+
+    await press('The piano');
+    expect(find.text('Middle C and ledger lines'), findsOneWidget);
+    expect(find.text('Notes on the lines'), findsOneWidget);
+    await press('The staff');
+    expect(find.text('Notes on the lines'), findsNothing);
+
+    // With the last lesson of a chapter done, the next chapter takes its place.
+    saved.add('done', ['lines']);
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, '/learn', saved: saved);
+    expect(find.text('Notes on the lines'), findsNothing);
+    expect(find.text(lessons[3].title), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('finishing a chapter opens the next one', (tester) async {
+    final saved = Memory()
+      ..add('done', ['spaces', 'lines'])
+      ..add('tutorial', Vignette.values.map((vignette) => vignette.name));
+    await open(tester, '/learn', saved: saved);
+    await tester.tap(find.text('Up and down'));
+    await tester.pumpAndSettle();
+    // Straight to the end.
+    for (final part in lessons.first.parts) {
+      switch (part) {
+        case Choose(:final answer):
+          await tap(tester, answer);
+        case Place(:final moved):
+          await dragTo(tester, moved, [for (var step = 0; step <= 8; step++) step].firstWhere(part.accepts));
+          await tap(tester, 'Check');
+        default:
+      }
+      await tap(tester, 'Next');
+    }
+    await tester.tap(find.byType(BackArrow));
+    await tester.pumpAndSettle();
+    expect(find.text('Up and down'), findsNothing);
+    expect(find.text(lessons[3].title), findsOneWidget);
+  });
+
+  testWidgets('what the star says can be copied, and Enter still goes on', (tester) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String;
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    await open(tester, '/learn/spaces', size: const Size(1200, 800));
+    final box = tester.getRect(find.text(lessons[1].parts.first.text));
+    final gesture = await tester.startGesture(box.topLeft + const Offset(1, 2), kind: .mouse);
+    await gesture.moveTo(box.bottomRight - const Offset(1, 2));
+    await tester.pump();
+    await gesture.up();
+    await tester.pump();
+    await tester.sendKeyDownEvent(.controlLeft);
+    await tester.sendKeyEvent(.keyC);
+    await tester.sendKeyUpEvent(.controlLeft);
+    await tester.pump();
+    expect(copied, lessons[1].parts.first.text);
+    await tester.sendKeyEvent(.enter);
+    await tester.pump();
+    await settle(tester);
+    final next = find.text(lessons[1].parts[1].text);
+    expect(next, findsOneWidget);
+    // Nothing of it is selected yet.
+    copied = null;
+    await tester.sendKeyDownEvent(.controlLeft);
+    await tester.sendKeyEvent(.keyC);
+    await tester.sendKeyUpEvent(.controlLeft);
+    await tester.pump();
+    expect(copied, isNull);
+  }, variant: TargetPlatformVariant.only(.linux));
+
+  testWidgets('a clef lights up while the star talks about it', (tester) async {
+    Set<Clef> lit() => tester
+        .widgetList<CustomPaint>(find.byType(CustomPaint))
+        .map((widget) => widget.painter)
+        .whereType<EmptyStaffPainter>()
+        .single
+        .lit;
+    await open(tester, '/learn/bass-spaces');
+    expect(lit(), {Clef.bass});
+    await tap(tester, 'Next');
+    expect(lit(), isEmpty);
   });
 
   testWidgets('an address that doesn’t exist leads to the page above it', (tester) async {
@@ -699,7 +805,7 @@ void main() {
   });
 
   testWidgets('a note and its key move together', (tester) async {
-    await goTo(tester, 'piano-keyboard', (part) => part is Explore);
+    await goTo(tester, 'why-piano', (part) => part is Explore);
     Set<int> marked() => tester.widget<Piano>(find.byType(Piano)).marks().keys.toSet();
     expect(marked(), {3});
     await dragTo(tester, 0, 6);
@@ -793,7 +899,7 @@ void main() {
   });
 
   testWidgets('keys for two hands go in any order, one pair at a time', (tester) async {
-    await goTo(tester, 'two-hands', (part) => part is Press && part.notes.length == 4);
+    await goTo(tester, 'two-staves', (part) => part is Press && part.notes.length == 4);
     expect(controller(tester).asked, {0, 1});
     // This one is for the second pair.
     await pressKey(tester, -5);
@@ -804,7 +910,7 @@ void main() {
     expect(controller(tester).asked, {2, 3});
     await pressKey(tester, -5);
     await pressKey(tester, -1);
-    expect(find.textContaining('the left hand went up'), findsOneWidget);
+    expect(find.textContaining('the bottom one went up'), findsOneWidget);
     await tester.tap(find.widgetWithText(PixelButton, 'Play'));
     await tester.pump();
     final [right, left, ...] = sound.line!;
@@ -817,7 +923,7 @@ void main() {
   });
 
   testWidgets('a hand stays on its own staff while both play', (tester) async {
-    await goTo(tester, 'two-hands', (part) => part is Place);
+    await goTo(tester, 'two-staves', (part) => part is Place);
     await dragTo(tester, 1, middleC);
     expect(controller(tester).score.note(1)!.clef, Clef.bass);
     expect(isEnabled(tester, 'Higher'), isTrue);

@@ -9,7 +9,7 @@ parts:
 
   - tell: The clef helps here, too. The line between its two dots is F.
     notes: [F3]
-    light: [F3]
+    light: [clef, F3]
 
   - choose: What is this note?
     notes: [F3]

@@ -8,7 +8,7 @@ parts:
 
   - tell: The big sign at the start helps too. It’s a treble clef, and its curl wraps around the line for G.
     notes: [G4]
-    light: [G4]
+    light: [clef, G4]
 
   - choose: What is this note?
     notes: [G4]

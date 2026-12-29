@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:staff_board/content/content.dart';
 import 'package:staff_board/content/words.dart';
+import 'package:staff_board/music/score.dart';
 
 /// Checks the files in `content/`, so that a typo there never goes live.
 void main() {
@@ -102,6 +103,20 @@ void main() {
       failsWith('both hands should play together'),
     );
     expect(() => read('swap: Hi, notes: [], bars: 1, clef: both, praise: p'), failsWith('needs just one staff'));
+    final part = readLesson(
+      'test',
+      ContentMap.parse(
+        'test.yaml',
+        'title: T\nabout: A\nparts: [{tell: Hi, notes: [E4], light: [clef, G4]}]\nending: {tell: Bye, notes: [E4]}',
+      ),
+    ).parts.single;
+    expect((part.music.lit.single, part.music.litClefs.single), (2, Clef.treble));
+    read('tell: Hi, notes: [E4], clef: both, light: bass clef');
+    expect(() => read('tell: Hi, notes: [E4], light: bass clef'), failsWith('there is no bass clef to light up'));
+    expect(
+      () => read('tell: Hi, notes: [E4], staff: false, piano: [C4, C5], light: clef'),
+      failsWith('there is no clef to light up'),
+    );
     final file = ContentMap.parse('test.yaml', 'title: T\ntitel: T')..text('title');
     expect(file.finish, failsWith('nothing uses "titel"'));
   });
