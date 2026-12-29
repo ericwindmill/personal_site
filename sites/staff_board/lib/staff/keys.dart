@@ -150,10 +150,10 @@ class StaffKeys extends StatelessWidget {
     if (!controller.canMove(note.id)) {
       final setup = controller.setup;
       final length = switch (setup.count) {
-        .secret => note.look,
-        .shown => note.label,
-        .off when setup.isPlain => setup.hasSignature ? note.look : null,
-        .off => note.label,
+        .secret => note.value.look,
+        .shown => note.value.label,
+        .off when setup.isPlain => setup.hasSignature ? note.value.look : null,
+        .off => note.value.label,
       };
       final when = setup.isPlain ? null : score.timeName(note.start);
       return Semantics(label: 'Note: ${[?length, ?when, pitch(note.step)].join(', ')}', child: const SizedBox.expand());

@@ -35,7 +35,7 @@ const jobs = <Job>[
     role: 'Software Engineer',
     from: 2020,
     about:
-        'Built backend services for the streaming infrastructure behind Discovery+ (now HBO Max)'
+        'Built backend services for the streaming infrastructure behind Discovery+ (now HBO Max) '
         'and worked on the internal web tools that product teams used to run them.',
     color: apricot,
   ),
@@ -48,7 +48,7 @@ const jobs = <Job>[
         '[open source evals](https://github.com/flutter/evals) that came before it. '
         'I defined Flutter’s recommended '
         '[app architecture](https://docs.flutter.dev/app-architecture), '
-        'and built the [Getting Started experience](https://docs.flutter.dev/get-started)'
+        'and built the [Getting Started experience](https://docs.flutter.dev/get-started) '
         'for Dart and Flutter.',
     color: orange,
   ),

@@ -111,7 +111,6 @@ class ContentMap {
   List<String> texts(String name) => [for (final value in _list(name)) _text(name, value)];
 
   bool isList(String name) => _values[name] is List;
-  bool isText(String name) => _values[name] is String;
 
   ContentMap map(String name) => _open('$_where, $name', _take(name));
 
@@ -184,7 +183,6 @@ Part _readPart(ContentMap part, {required bool hasSignature}) {
         music,
         letter: part.has('goal') ? _letter(part) : null,
         count: part.has('use') ? part.number('use') : null,
-        values: part.has('boxes') ? [for (final box in part.texts('boxes')) _length(part, box)] : Swap.usual,
         praise: part.text('praise'),
       );
     default:
@@ -223,46 +221,32 @@ Music _readMusic(ContentMap part, {required bool hasSignature}) {
   final bars = part.has('bars') ? part.number('bars') : null;
   // More would be too small on a phone.
   if (bars != null && (bars < 1 || bars > 2)) part.fail('"bars" should be 1 or 2');
-  final notes = [for (final note in part.texts('notes')) _note(part, note)];
   final score = Music.lineUp(
-    [for (final (value, step, _) in notes) (value, step)],
+    [for (final note in part.texts('notes')) _note(part, note)],
     bars: bars,
     hasSignature: hasSignature,
-    ties: {for (final (index, (_, _, tiedTo)) in notes.indexed) index: ?tiedTo},
   );
   if (!score.fits) part.fail('the notes are longer than the bars');
-  // The "and" between the beats is only worth counting once there are eighths.
-  final countsHalves = part.has('count') && part.isText('count');
-  if (countsHalves && part.text('count') != 'halves') part.fail('"count" should be true, false or halves');
   return Music(
     score,
     hasBars: bars != null,
     hasSignature: hasSignature,
     lit: _places(part, 'light'),
     names: _places(part, 'label'),
-    isCounted: countsHalves || part.flag('count', or: false),
-    countsHalves: countsHalves,
+    isCounted: part.flag('count', or: false),
   );
 }
 
-/// A note such as "G4", "G4 half" or "rest half", and what is tied on to it, as in "G4 half + quarter". It is a quarter
-/// note when there is no length.
-(NoteValue, int?, NoteValue?) _note(ContentMap part, String text) {
-  final [first, ...ties] = text.split(' + ');
-  if (ties.length > 1) part.fail('"$text" has more than one tie');
-  final [name, ...rest] = first.split(' ');
-  if (name == 'rest' && ties.isNotEmpty) part.fail('a rest has no ties');
-  return (
-    rest.isEmpty ? .quarter : _length(part, rest.join(' ')),
-    name == 'rest' ? null : _step(part, name),
-    ties.isEmpty ? null : _length(part, ties.single),
-  );
+/// A note such as "G4", "G4 half" or "rest half". It is a quarter note when there is no length.
+(NoteValue, int?) _note(ContentMap part, String text) {
+  final [name, ...rest] = text.split(' ');
+  final length = rest.join(' ');
+  final value = rest.isEmpty ? NoteValue.quarter : NoteValue.values.where((value) => value.kind == length).firstOrNull;
+  if (value == null) {
+    part.fail('"$length" is not a length. There are ${NoteValue.values.map((value) => value.kind).join(', ')}');
+  }
+  return (value, name == 'rest' ? null : _step(part, name));
 }
-
-/// A length such as "half" or "dotted half".
-NoteValue _length(ContentMap part, String name) =>
-    NoteValue.values.where((value) => value.kind == name).firstOrNull ??
-    part.fail('"$name" is not a length. There are ${NoteValue.values.map((value) => value.kind).join(', ')}');
 
 /// Lines and spaces: all of them, only the ones or the others, or a list of notes that are on them.
 Set<int> _places(ContentMap part, String name) {

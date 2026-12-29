@@ -46,8 +46,7 @@ id.
 
 A lesson is a list of parts. Each has a kind with what the star says, and `notes`, from D4 just below the staff to G5
 just above it. A note is a quarter note unless a length comes after it: `[G4, A4 half, B4 whole]`. Silence is a
-`rest`, which can have a length too: `rest half`. The lengths are whole, dotted half, half, dotted quarter, quarter and
-eighth. `G4 half + quarter` is two notes with a tie. A note that crosses a bar line gets its tie by itself.
+`rest`, which can have a length too: `rest half`.
 
 | Kind | What it does | What it needs |
 | --- | --- | --- |
@@ -62,14 +61,12 @@ These are optional:
 - `bars`: 1 or 2. Shows bars of 4/4 with their time signature, and rests in the places without notes. Without it, the staff is
   only lines and notes.
 - `count: true`: counts the beats below the staff, instead of the letters. It counts through each bar, or through each
-  note when there are no `bars`. In a `choose`, the numbers wait for the answer. `count: halves` also puts an & halfway through each beat.
+  note when there are no `bars`. In a `choose`, the numbers wait for the answer.
 - `label`: puts letters at the end of the staff, for its `lines`, its `spaces`, `all`, or a list such as `[G4, B4]`.
 - `light`: lights up lines and spaces, chosen the same way.
 - `letters: false`: leaves out the letters below the notes. For `tell` and `choose`.
 - `secret`: which notes a `choose` is about, so nothing gives their letters away: `all` (unless you say otherwise),
   `last` or `none`. With `none`, the letters below the notes are there from the start.
-- `boxes`: which lengths there are to choose from, for a `swap`: `[half, quarter, eighth]`. Without it, there are whole,
-  half and quarter notes.
 - `use`: how many notes to add, for a `swap`. Without it, any number will do.
 - `goal`: the letter that the added notes should be on, for a `swap`. Best with one bar, because it makes the staff
   narrower on phones.

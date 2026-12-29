@@ -397,8 +397,8 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
   };
 
   /// The notes to swap rests for, and a button to try again. They dim once the answer is right.
-  Widget _boxes(Swap part, {required bool isSmall}) {
-    final hasAdded = _controller.score.notes.length > part.notes.length;
+  Widget _boxes({required bool isSmall}) {
+    final hasAdded = _controller.score.notes.length > _part.notes.length;
     return ExcludeFocus(
       excluding: !_isChecking,
       child: ExcludeSemantics(
@@ -408,7 +408,7 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
           child: Row(
             spacing: isSmall ? 6 : 10,
             children: [
-              Expanded(flex: 3, child: Palette(_stage, part.values, isSmall: true)),
+              Expanded(flex: 3, child: Palette(_stage, Swap.values, isSmall: true)),
               _wide(
                 PixelButton(
                   _words('start over'),
@@ -439,7 +439,6 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
               child: PixelButton(
                 choice,
                 fontSize: fontSize,
-                canWrap: true,
                 colors: _isAnswered && choice == part.answer ? pickedBox : quietBox,
                 focusNode: index == choices.indexWhere((choice) => !_wrong.contains(choice)) ? _firstAnswer : null,
                 onPressed: _wrong.contains(choice) || _isAnswered && choice != part.answer
@@ -461,7 +460,7 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
         children: [
           // Takes its room even when empty, so the other buttons stay under the same finger.
           if (part is Swap)
-            _boxes(part, isSmall: isSmall)
+            _boxes(isSmall: isSmall)
           else
             SizedBox(
               height: height,

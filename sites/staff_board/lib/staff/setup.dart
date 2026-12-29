@@ -24,8 +24,7 @@ class StaffSetup {
       hidesAdded = false,
       lit = const {},
       names = const {},
-      count = .off,
-      countsHalves = false;
+      count = .off;
 
   const StaffSetup.lesson(
     this.score, {
@@ -39,7 +38,6 @@ class StaffSetup {
     this.lit = const {},
     this.names = const {},
     this.count = .off,
-    this.countsHalves = false,
   }) : isPlain = !hasBars,
        hasSignature = hasBars || hasSignature;
 
@@ -75,9 +73,6 @@ class StaffSetup {
 
   final Count count;
 
-  /// Whether the "and" between two beats is counted too.
-  final bool countsHalves;
-
   /// The same staff once the question is answered, with the notes where they are in [score].
   StaffSetup revealed(Score score) => .lesson(
     score,
@@ -87,6 +82,5 @@ class StaffSetup {
     lit: lit,
     names: names,
     count: count == .off ? .off : .shown,
-    countsHalves: countsHalves,
   );
 }

@@ -51,25 +51,14 @@ enum Meter {
 ///
 /// [step] counts lines and spaces up from the bottom line of the staff, so 0 is E4 and 8 is F5.
 class Note {
-  const Note({required this.id, required this.start, required this.value, required this.step, this.tiedTo});
+  const Note({required this.id, required this.start, required this.value, required this.step});
 
   final int id;
   final int start;
   final NoteValue value;
   final int step;
 
-  /// What a tie adds, for a note that is written as two. Ties at a bar line aren't here, because `Engraving` adds those
-  /// by itself.
-  final NoteValue? tiedTo;
-
-  int get ticks => value.ticks + (tiedTo?.ticks ?? 0);
-  int get end => start + ticks;
-
-  /// Such as "half note" or "half note tied to a quarter note".
-  String get label => '${value.label}${tiedTo == null ? '' : ' tied to ${tiedTo!.withArticle}'}';
-
-  /// What it looks like, for people who can't see it when its length is the question.
-  String get look => '${value.look}${tiedTo == null ? '' : ', tied to one that is ${tiedTo!.look}'}';
+  int get end => start + value.ticks;
 
   /// Such as "G4".
   String get name => pitchName(step);
@@ -77,23 +66,17 @@ class Note {
   /// Such as "G".
   String get letter => name[0];
 
-  Note at(int start) => Note(id: id, start: start, value: value, step: step, tiedTo: tiedTo);
-  Note on(int step) => Note(id: id, start: start, value: value, step: step, tiedTo: tiedTo);
+  Note at(int start) => Note(id: id, start: start, value: value, step: step);
 
   @override
   bool operator ==(Object other) =>
-      other is Note &&
-      other.id == id &&
-      other.start == start &&
-      other.value == value &&
-      other.step == step &&
-      other.tiedTo == tiedTo;
+      other is Note && other.id == id && other.start == start && other.value == value && other.step == step;
 
   @override
-  int get hashCode => Object.hash(id, start, value, step, tiedTo);
+  int get hashCode => Object.hash(id, start, value, step);
 
   @override
-  String toString() => '$id:$name@$start+$ticks';
+  String toString() => '$id:$name@$start+${value.ticks}';
 }
 
 /// The number of a step's pitch in MIDI, where middle C is 60 and every half step is one.
@@ -188,7 +171,7 @@ class Score {
   /// outside of that stretch stays put.
   Score reorder(Note moved, int gap) {
     final from = note(moved.id)!.start;
-    final length = moved.ticks;
+    final length = moved.value.ticks;
     return withNotes([
       for (final note in notes)
         if (note.id == moved.id)
@@ -214,7 +197,7 @@ class Score {
       final wall = next?.start ?? capacity;
       if (moved.end >= wall) return next == null ? null : reorder(moved, next.end);
       final spot = moved.start + (isShort || moved.start.isOdd ? 1 : ticksPerBeat);
-      return remove(id).insert(moved.at(min(spot, wall - moved.ticks)));
+      return remove(id).insert(moved.at(min(spot, wall - moved.value.ticks)));
     }
     final previous = index > 0 ? notes[index - 1] : null;
     final wall = previous?.end ?? 0;

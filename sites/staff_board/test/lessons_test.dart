@@ -91,7 +91,7 @@ void main() {
   List<NoteValue>? solve(Swap part, Score score, int step, [List<NoteValue> taps = const []]) {
     if (part.problem(score, words) == null) return taps;
     if (taps.length == 4) return null;
-    for (final value in part.values) {
+    for (final value in Swap.values) {
       final next = score.insert(Note(id: 100 + taps.length, start: score.firstEmpty, value: value, step: step));
       if (!next.fits) continue;
       if (solve(part, next, step, [...taps, value]) case final answer?) return answer;
@@ -134,9 +134,9 @@ void main() {
       for (final part in lesson.parts.whereType<Choose>()) {
         final asksBeats =
             part.text.contains('How many beats') || part.text == 'And this one?' || part.text == 'And in this one?';
-        if (!part.music.isCounted || !asksBeats || double.tryParse(part.answer) == null) continue;
-        final ticks = part.music.score.notes.fold(0, (sum, note) => sum + note.ticks);
-        expect(double.parse(part.answer) * ticksPerBeat, ticks, reason: '${lesson.id}: ${part.text}');
+        if (!part.music.isCounted || !asksBeats || int.tryParse(part.answer) == null) continue;
+        final ticks = part.music.score.notes.fold(0, (sum, note) => sum + note.value.ticks);
+        expect(int.parse(part.answer) * ticksPerBeat, ticks, reason: '${lesson.id}: ${part.text}');
       }
     }
   });
@@ -169,53 +169,6 @@ void main() {
       NoteValue.whole,
       NoteValue.half,
     ]);
-  });
-
-  test('half beats that are left are counted', () {
-    Swap swap(NoteValue value) => Swap('', Music(Music.lineUp([(value, 2)], bars: 1), hasBars: true), praise: '');
-    String? explain(Swap part, List<NoteValue> added) {
-      var score = part.music.score;
-      for (final (index, value) in added.indexed) {
-        score = score.insert(Note(id: 100 + index, start: score.firstEmpty, value: value, step: 2));
-      }
-      return part.problem(score, words);
-    }
-
-    expect(explain(swap(.half), [.eighth]), 'Bar 1 still has 1.5 beats of rest.');
-    expect(explain(swap(.half), [.dottedQuarter]), 'Bar 1 still has half a beat of rest.');
-    expect(explain(swap(.half), [.dottedQuarter, .eighth]), isNull);
-  });
-
-  test('a tie joins two notes into one', () {
-    final notes = Music.lineUp([(.half, 2), (.quarter, 3)], bars: 2, ties: {0: .quarter}).notes;
-    expect([for (final note in notes) (note.start, note.end)], [(0, 6), (6, 8)]);
-    // With or without bars, it is written as two.
-    for (final hasBars in [true, false]) {
-      final pieces = Engraving(
-        Score(meter: .fourFour, bars: 2, notes: notes),
-        hasBars: hasBars,
-      ).pieces;
-      expect(
-        [for (final piece in pieces) (piece.start, piece.value, piece.isLast)],
-        [
-          (0, NoteValue.half, false),
-          (4, NoteValue.quarter, true),
-          (6, NoteValue.quarter, true),
-        ],
-      );
-    }
-    expect(notes.first.on(5).tiedTo, NoteValue.quarter);
-    expect(notes.first.label, 'half note tied to a quarter note');
-  });
-
-  testWidgets('tied notes play as one', (tester) async {
-    await open(tester, '/learn/ties');
-    await tester.tap(find.widgetWithText(PixelButton, 'Play'));
-    await tester.pump();
-    final tone = sound.line!.single;
-    // 3 beats at 90 a minute.
-    expect((tone.midi, tone.length), (midiPitch(2), const Duration(seconds: 2)));
-    await settle(tester);
   });
 
   test('a note in the wrong place gets directions', () {
