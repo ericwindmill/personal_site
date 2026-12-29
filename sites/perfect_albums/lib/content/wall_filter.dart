@@ -1,9 +1,9 @@
 import 'album.dart';
 
 enum SortField {
+  tier('by tier'),
   year('by year'),
-  title('A to Z'),
-  tier('by tier');
+  title('A to Z');
 
   const SortField(this.label);
 
@@ -11,12 +11,12 @@ enum SortField {
 }
 
 enum WallSort {
+  tier(.tier, 'Perfect first'),
+  tierReversed(.tier, 'Perfect last', isReversed: true),
   oldest(.year, 'Oldest first'),
   newest(.year, 'Newest first', isReversed: true),
   title(.title, 'A to Z'),
-  titleReversed(.title, 'Z to A', isReversed: true),
-  tier(.tier, 'Perfect first'),
-  tierReversed(.tier, 'Perfect last', isReversed: true);
+  titleReversed(.title, 'Z to A', isReversed: true);
 
   const WallSort(this.field, this.label, {this.isReversed = false});
 
@@ -43,7 +43,7 @@ class WallFilter {
     this.genres = const {},
     this.from,
     this.to,
-    this.sort = .oldest,
+    this.sort = .tier,
     this.layout = .grid,
   });
 
@@ -55,7 +55,7 @@ class WallFilter {
     },
     from: parseYear(query['from'] ?? ''),
     to: parseYear(query['to'] ?? ''),
-    sort: WallSort.values.asNameMap()[query['sort']] ?? .oldest,
+    sort: WallSort.values.asNameMap()[query['sort']] ?? .tier,
     layout: WallLayout.values.asNameMap()[query['view']] ?? .grid,
   );
 
@@ -156,7 +156,7 @@ class WallFilter {
       if (genres.isNotEmpty) 'genre': [for (final genre in genres) genre.name].join(','),
       if (from != null) 'from': '$from',
       if (to != null) 'to': '$to',
-      if (sort != .oldest) 'sort': sort.name,
+      if (sort != .tier) 'sort': sort.name,
       if (layout != .grid) 'view': layout.name,
     };
     return query.isEmpty ? '/' : '/?${[for (final entry in query.entries) '${entry.key}=${entry.value}'].join('&')}';

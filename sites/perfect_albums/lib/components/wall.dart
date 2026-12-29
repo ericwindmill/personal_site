@@ -258,6 +258,15 @@ class Wall extends StatefulComponent {
       ),
       css('input::placeholder').styles(raw: {'color': white, 'opacity': '1', 'font-weight': '200'}),
     ]),
+    css('.tiers', [
+      css('&').styles(
+        raw: {'--heading': 'clamp(40px, 5.6vw, 84px)', 'display': 'grid', 'grid-template-columns': 'minmax(0, 1fr)'},
+      ),
+      css('> section > h2').styles(raw: {'padding-bottom': '.4em', 'font-size': 'var(--heading)'}),
+      css('> section + section').styles(raw: {'margin-top': 'clamp(56px, 7vw, 104px)'}),
+      // Jumping to the first album of a tier keeps its heading in view.
+      css('.list > li:first-child').styles(raw: {'scroll-margin-top': 'calc(var(--heading) * 1.6)'}),
+    ]),
     css('.wall', [
       css('&').styles(
         raw: {
@@ -421,18 +430,41 @@ class _WallState extends State<Wall> with ViewTransitionMixin {
         else if (_filter.layout == .list)
           _list(shown)
         else
-          ul(classes: 'wall${_lit == null ? '' : ' picking'}', [
-            for (final album in shown) _tile(album),
-          ]),
+          _tiers(
+            shown,
+            (albums) => ul(classes: 'wall${_lit == null ? '' : ' picking'}', [
+              for (final album in albums) _tile(album),
+            ]),
+          ),
       ]),
+    ]);
+  }
+
+  /// Lays out [shown] with [layOut]. When it's sorted by tier, each tier gets a heading and a layout of its own.
+  Component _tiers(List<AlbumEntry> shown, Component Function(List<AlbumEntry> albums) layOut) {
+    if (_filter.sort.field != .tier) return layOut(shown);
+    return div(classes: 'tiers', [
+      for (final (:start, :count, label: _, mark: _) in _filter.sections(shown))
+        if (shown[start].tier case final tier)
+          section(
+            key: ValueKey(tier),
+            attributes: {'aria-labelledby': 'tier-${tier.name}'},
+            [
+              h2(id: 'tier-${tier.name}', [.text(tier.heading)]),
+              layOut(shown.sublist(start, start + count)),
+            ],
+          ),
     ]);
   }
 
   Component _list(List<AlbumEntry> shown) {
     return div(classes: 'list-layout', [
-      ul(classes: 'list', [
-        for (final album in shown) li(key: ValueKey(album.slug), id: album.slug, [AlbumView(album, isInList: true)]),
-      ]),
+      _tiers(
+        shown,
+        (albums) => ul(classes: 'list', [
+          for (final album in albums) li(key: ValueKey(album.slug), id: album.slug, [AlbumView(album, isInList: true)]),
+        ]),
+      ),
       Scrubber(albums: shown, sections: _filter.sections(shown)),
     ]);
   }
@@ -580,7 +612,8 @@ class _WallState extends State<Wall> with ViewTransitionMixin {
           span(classes: 'caption', [
             span(classes: 'heavy', [.text(album.title)]),
             span([.text(album.artist)]),
-            if (album.tier == .perfect) TierName(album.tier),
+            // The heading already says so when it's sorted by tier.
+            if (album.tier == .perfect && _filter.sort.field != .tier) TierName(album.tier),
           ]),
         ]),
       ],

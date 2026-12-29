@@ -2,14 +2,17 @@ import 'package:jaspr/jaspr.dart';
 
 /// How good a 10/10 is. Each tier sits completely inside the one before it.
 enum Tier {
-  ten('10/10', '10/10'),
-  masterpiece('Masterpiece', 'Masterpieces'),
-  perfect('Perfect', 'Perfect');
+  ten('10/10', '10/10', '10/10 albums'),
+  masterpiece('Masterpiece', 'Masterpieces', 'Masterpieces'),
+  perfect('Perfect', 'Perfect', 'Perfect albums');
 
-  const Tier(this.label, this.plural);
+  const Tier(this.label, this.plural, this.heading);
 
   final String label;
   final String plural;
+
+  /// Goes above the tier's albums when they're sorted by tier.
+  final String heading;
 
   /// Whether an album in [other] also counts as this tier.
   bool includes(Tier other) => other.index >= index;

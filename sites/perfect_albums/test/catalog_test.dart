@@ -144,7 +144,7 @@ void main() {
     List<String> titles(WallFilter filter) => [for (final album in filter.apply(albums)) album.title];
 
     test('sorts', () {
-      expect(titles(const WallFilter()), ['Beta', 'Alpha', 'The Zoo']);
+      expect(titles(const WallFilter(sort: .oldest)), ['Beta', 'Alpha', 'The Zoo']);
       expect(titles(const WallFilter(sort: .newest)), ['The Zoo', 'Alpha', 'Beta']);
       expect(titles(const WallFilter(sort: .title)), ['Alpha', 'Beta', 'The Zoo']);
       expect(titles(const WallFilter(sort: .titleReversed)), ['The Zoo', 'Beta', 'Alpha']);
@@ -158,7 +158,7 @@ void main() {
     });
 
     test('a tier shows every tier inside it', () {
-      expect(titles(const WallFilter(tier: .masterpiece)), ['Beta', 'The Zoo']);
+      expect(titles(const WallFilter(tier: .masterpiece)), ['The Zoo', 'Beta']);
       expect(titles(const WallFilter(tier: .perfect)), ['The Zoo']);
     });
 
@@ -166,7 +166,7 @@ void main() {
       expect(titles(const WallFilter(genres: {.rock})), ['Beta']);
       expect(titles(const WallFilter(genres: {.punk, .rock})), ['Beta']);
       expect(titles(const WallFilter(genres: {.punk, .pop})), isEmpty);
-      expect(titles(const WallFilter(from: 1990)), ['Alpha', 'The Zoo']);
+      expect(titles(const WallFilter(from: 1990)), ['The Zoo', 'Alpha']);
       expect(titles(const WallFilter(from: 1981, to: 1990)), ['Alpha']);
     });
 
@@ -176,7 +176,7 @@ void main() {
           '${section.label} ${section.start} ${section.count}',
       ];
       final more = [...albums, _wall('An Apple', 1980), _wall('1999', 1982)];
-      expect(labels(const WallFilter(), more), ['1980 0 2', '1982 2 1', '1990 3 1', '2001 4 1']);
+      expect(labels(const WallFilter(sort: .oldest), more), ['1980 0 2', '1982 2 1', '1990 3 1', '2001 4 1']);
       expect(labels(const WallFilter(sort: .title), more), ['# 0 1', 'A 1 2', 'B 3 1', 'Z 4 1']);
       expect(labels(const WallFilter(sort: .tier), more), ['Perfect 0 1', 'Masterpiece 1 1', '10/10 2 3']);
     });
@@ -184,6 +184,8 @@ void main() {
     test('survives a trip through the address', () {
       const path = '/?tier=perfect&genre=pop,rnb&from=1990&to=2005&sort=title&view=list';
       expect(WallFilter.fromQuery(Uri.parse(path).queryParameters).toPath(), path);
+      expect(WallFilter.fromQuery({'sort': 'oldest'}).toPath(), '/?sort=oldest');
+      expect(WallFilter.fromQuery({'sort': 'tier'}).toPath(), '/');
       expect(WallFilter.fromQuery({'tier': 'huh', 'genre': 'polka', 'from': '19'}).toPath(), '/');
     });
   });
