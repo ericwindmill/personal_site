@@ -70,6 +70,10 @@ class Stage {
     ),
   );
 
+  /// Puts [child] where the staff would be, for a page without one.
+  Widget insteadOfStaff({required Size size, required Widget child}) =>
+      SizedBox.fromSize(key: _staff, size: size, child: child);
+
   Widget _overlay(CustomPainter painter) => Positioned.fill(
     child: IgnorePointer(
       child: RepaintBoundary(child: CustomPaint(painter: painter)),
@@ -137,7 +141,11 @@ class _StaffViewState extends State<StaffView> {
                 fit: .expand,
                 clipBehavior: .none,
                 children: [
-                  RepaintBoundary(child: CustomPaint(painter: EmptyStaffPainter(layout, art))),
+                  RepaintBoundary(
+                    child: CustomPaint(
+                      painter: EmptyStaffPainter(layout, art, hidesMeter: controller.setup.hidesMeter),
+                    ),
+                  ),
                   RepaintBoundary(child: CustomPaint(painter: MusicPainter(controller, art))),
                   _staffKeys(controller),
                 ],

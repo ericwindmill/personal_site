@@ -8,6 +8,7 @@ into a learning app for phones as well.
 - `lib/content/`: reads those files.
 - `lib/main.dart`: the addresses, and which page is behind each entry of the menu.
 - `lib/music/`: the notes and the rules, with no idea of a screen.
+- `lib/piano/`: the piano keys that go with the staff in lessons, or take its place.
 - `lib/lessons/`: what a lesson is made of, and the page that goes through one.
 - `lib/staff/setup.dart`: what a staff starts with, and what can be done with it.
 - `lib/staff/stage.dart`: the staff and the star on a page. The free staff and the lessons share it.
@@ -44,8 +45,8 @@ id.
 
 ## Lessons
 
-A lesson is a list of parts. Each has a kind with what the star says, and `notes`, from D4 just below the staff to G5
-just above it. A note is a quarter note unless a length comes after it: `[G4, A4 half, B4 whole]`. Silence is a
+A lesson is a list of parts. Each has a kind with what the star says, and `notes`, from A3 to C6. Middle C is C4. Notes
+below D4 or above G5 get ledger lines. A note is a quarter note unless a length comes after it: `[G4, A4 half, B4 whole]`. Silence is a
 `rest`, which can have a length too: `rest half`. The lengths are whole, dotted half, half, dotted quarter, quarter and
 eighth. `G4 half + quarter` is two notes with a tie. A note that crosses a bar line gets its tie by itself.
 
@@ -54,25 +55,36 @@ eighth. `G4 half + quarter` is two notes with a tie. A note that crosses a bar l
 | `tell` | Explains something | |
 | `explore` | Has a note to move freely | |
 | `choose` | Asks a question with a few answers | `choices`, `answer`, `hint`, `praise` |
+| `press` | Asks to press the piano keys of all the notes, in order | `piano`, `praise` |
 | `place` | Asks to put the last note on a letter | `goal` (the letter), `praise` |
 | `swap` | Asks to swap all the rests for notes | `bars`, `praise` |
 
 These are optional:
 
-- `bars`: 1 or 2. Shows bars of 4/4 with their time signature, and rests in the places without notes. Without it, the staff is
+- `bars`: 1 or 2. Shows bars with their time signature, and rests in the places without notes. Without it, the staff is
   only lines and notes.
+- `meter`: the time signature: `4/4`, `3/4` or `2/4`. Without it, bars are in 4/4.
+- `piano`: the first and the last white key of a piano to go with the staff, such as `[C4, C5]`. It can have 5 to 15 white
+  keys. The keys of the notes stand out, unless they are the question. In an `explore`, the keys move the note. In a
+  `place`, the key of the `goal` has a question mark.
+- `keys`: puts letters on the piano's keys: `all`, or a list such as `[C4, C5]`.
+- `staff: false`: only shows the piano. For `tell`, `choose` and `press`. In a `press`, any key with the right letter will
+  do.
+- `ledger: true`: leaves room for ledger lines when none of the notes need them, so notes can also be dragged there.
 - `count: true`: counts the beats below the staff, instead of the letters. It counts through each bar, or through each
   note when there are no `bars`. In a `choose`, the numbers wait for the answer. `count: halves` also puts an & halfway through each beat.
 - `label`: puts letters at the end of the staff, for its `lines`, its `spaces`, `all`, or a list such as `[G4, B4]`.
 - `light`: lights up lines and spaces, chosen the same way.
 - `letters: false`: leaves out the letters below the notes. For `tell` and `choose`.
 - `secret`: which notes a `choose` is about, so nothing gives their letters away: `all` (unless you say otherwise),
-  `last` or `none`. With `none`, the letters below the notes are there from the start.
+  `last` or `none`. With `none`, the letters below the notes are there from the start. With `meter`, the question is about
+  the time signature, which is a question mark until the answer.
 - `boxes`: which lengths there are to choose from, for a `swap`: `[half, quarter, eighth]`. Without it, there are whole,
   half and quarter notes.
 - `use`: how many notes to add, for a `swap`. Without it, any number will do.
-- `goal`: the letter that the added notes should be on, for a `swap`. Best with one bar, because it makes the staff
-  narrower on phones.
+- `goal`: for a `place`, a letter accepts every line and space with that letter, and a note such as `C4` only that one.
+  With a `piano`, it has to be a note. For a `swap`, the letter that the added notes should be on. Best with one bar,
+  because it makes the staff narrower on phones.
 
 `signature: true` goes above the parts, and shows 4/4 in all of a lesson, also where there are no bars.
 

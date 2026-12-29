@@ -192,6 +192,7 @@ class StaffController extends ChangeNotifier {
     _setup = setup;
     _selected = setup.movable?.firstOrNull ?? -1;
     _hasButtons = false;
+    asked = null;
     _sprites.clear();
     _reset(setup.score);
   }
@@ -201,6 +202,18 @@ class StaffController extends ChangeNotifier {
     _setup = _setup.revealed(_score);
     selectionShown.value = _hasButtons = false;
     _let = null;
+    asked = null;
+    frames.tick();
+    notifyListeners();
+  }
+
+  /// The note that a question is at, when it goes through several.
+  int? asked;
+
+  /// Gives away the letter of one note, and goes on to the [next] one.
+  void name(int id, {int? next}) {
+    _setup = _setup.naming(id);
+    asked = next;
     frames.tick();
     notifyListeners();
   }
@@ -261,11 +274,18 @@ class StaffController extends ChangeNotifier {
   /// The star's own place, from the top left of the staff.
   Offset Function()? home;
 
-  /// Where the star flies while the music plays: above the staff, hopping on every beat.
+  /// The middle of a piano key's top, for when there is a piano in place of the staff.
+  Offset Function(int step)? overKey;
+
+  /// Where the star flies while the music plays: above the staff or the piano, hopping on every beat.
   Offset get _overMusic {
     final time = min(playhead!, _score.capacity - .01);
     final s = layout.space;
     final hop = prefersStill ? 0 : 5 * sin(time / ticksPerBeat % 1 * pi);
+    if (overKey case final overKey? when !_setup.hasStaff) {
+      final note = _score.notes.lastWhere((note) => note.start <= time, orElse: () => _score.notes.first);
+      return overKey(note.step) - Offset(0, 30.0 + hop);
+    }
     return Offset(layout.xAt(time), layout.y(8, layout.rowOf(time.floor())) - max(24, 2.8 * s) - hop);
   }
 
@@ -403,9 +423,10 @@ class StaffController extends ChangeNotifier {
             bars: _score.bars,
             hasNames: _setup.names.isNotEmpty,
             hasSignature: _setup.hasSignature,
+            hasLedger: _setup.hasLedger,
           )
         : !_setup.isFree
-        ? .lesson(_room.width, meter: _score.meter, bars: _score.bars)
+        ? .lesson(_room.width, meter: _score.meter, bars: _score.bars, hasLedger: _setup.hasLedger)
         : .fit(_room.width, height: _room.height, meter: _score.meter, bars: _score.bars);
     _place();
     for (final sprite in _sprites.values) {

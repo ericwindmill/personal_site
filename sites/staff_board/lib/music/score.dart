@@ -45,6 +45,9 @@ enum Meter {
   final int beats;
 
   int get ticks => beats * ticksPerBeat;
+
+  /// Such as "3/4".
+  String get label => '$beats/4';
 }
 
 /// A note at a place in time.

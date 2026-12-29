@@ -96,7 +96,7 @@ class WebSound implements Sound {
   }
 
   @override
-  void playNote(int midi) => _play([(midi: midi, at: .zero, length: const Duration(milliseconds: 700))], delay: 0);
+  void playNote(int midi) => _play([(midi: midi, at: .zero, length: Sound.noteLength)], delay: 0);
 
   @override
   // A moment to get everything queued before the first note is due.

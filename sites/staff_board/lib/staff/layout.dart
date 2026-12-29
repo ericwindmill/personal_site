@@ -2,20 +2,33 @@ import 'dart:math';
 
 import '../music/score.dart';
 
+/// The lowest and the highest step without ledger lines, and with them.
+const staffRange = (-1, 9);
+const ledgerRange = (-4, 12);
+
 /// Turns times and pitches into places on the screen, and back.
 ///
 /// Every bar is the same width and every eighth has its own fixed spot in it, so a place depends only on this and
 /// never on the other notes.
 class StaffLayout {
-  StaffLayout._(this.meter, this.bars, this.barsPerRow, this.space, this.slot, double height, {this.isLesson = false})
-    : isPlain = false,
-      hasSignature = true,
-      hasNames = false {
+  StaffLayout._(
+    this.meter,
+    this.bars,
+    this.barsPerRow,
+    this.space,
+    this.slot,
+    double height, {
+    this.isLesson = false,
+    this.hasLedger = true,
+  }) : isPlain = false,
+       hasSignature = true,
+       hasNames = false {
     // Room that is left over goes between the rows, up to a point.
-    final tight = (_tightAbove + 4 + _tightBelow) * space;
-    final spare = (min(height / rows, 10.8 * space) - tight).clamp(0, double.infinity);
+    final more = isLesson && hasLedger ? _ledgerRoom * space : 0;
+    final tight = (_tightAbove + 4 + _tightBelow) * space + 2 * more;
+    final spare = (min(height / rows, 10.8 * space + 2 * more) - tight).clamp(0, double.infinity);
     // Whole pixels of the art, like [space], so every row is drawn the same.
-    _above = ((_tightAbove * space + spare / 2) / 2).floor() * 2;
+    _above = ((_tightAbove * space + more + spare / 2) / 2).floor() * 2;
     rowHeight = ((tight + spare) / 2).floor() * 2;
   }
 
@@ -44,11 +57,20 @@ class StaffLayout {
 
   /// A staff for a lesson: a bar or two in one row, as large as it can be. Without eighths, notes can be closer together
   /// than on the free staff.
-  factory StaffLayout.lesson(double width, {required Meter meter, required int bars}) {
+  factory StaffLayout.lesson(double width, {required Meter meter, required int bars, bool hasLedger = false}) {
     StaffLayout? layout;
     for (final space in [if (width >= 480) 18.0, 14.0, 12.0, 10.0]) {
       final slot = (width - (_lead + bars * _barPad) * space - 2) / (bars * meter.ticks);
-      layout = StaffLayout._(meter, bars, bars, space, min(slot, 2.6 * space), .infinity, isLesson: true);
+      layout = StaffLayout._(
+        meter,
+        bars,
+        bars,
+        space,
+        min(slot, 2.6 * space),
+        .infinity,
+        isLesson: true,
+        hasLedger: hasLedger,
+      );
       if (slot >= 1.4 * space) break;
     }
     return layout!;
@@ -61,6 +83,7 @@ class StaffLayout {
     required int bars,
     bool hasNames = false,
     bool hasSignature = false,
+    bool hasLedger = false,
   }) {
     final ticks = bars * meter.ticks;
     StaffLayout? layout;
@@ -74,19 +97,28 @@ class StaffLayout {
         min(slot, 2.6 * space),
         hasNames: hasNames,
         hasSignature: hasSignature,
+        hasLedger: hasLedger,
       );
       if (slot >= 1.4 * space) break;
     }
     return layout!;
   }
 
-  StaffLayout._plain(this.meter, this.bars, this.space, this.slot, {required this.hasNames, required this.hasSignature})
-    : isPlain = true,
-      isLesson = true,
-      barsPerRow = bars {
+  StaffLayout._plain(
+    this.meter,
+    this.bars,
+    this.space,
+    this.slot, {
+    required this.hasNames,
+    required this.hasSignature,
+    required this.hasLedger,
+  }) : isPlain = true,
+       isLesson = true,
+       barsPerRow = bars {
     // Room for letters below the stems.
-    _above = (2.6 * space / 2).floor() * 2;
-    rowHeight = (10.6 * space / 2).floor() * 2;
+    final more = hasLedger ? _ledgerRoom : 0;
+    _above = ((2.6 + more) * space / 2).floor() * 2;
+    rowHeight = ((10.6 + 2 * more) * space / 2).floor() * 2;
   }
 
   /// Whether there is a time signature.
@@ -119,11 +151,16 @@ class StaffLayout {
 
   late final double rowHeight;
 
-  /// Whether notes stay on the staff, without ledger lines.
+  /// More room above and below the staff of a lesson with ledger lines, in spaces.
+  static const _ledgerRoom = .9;
+
   final bool isLesson;
 
-  int get lowestStep => isLesson ? -1 : -4;
-  int get highestStep => isLesson ? 9 : 12;
+  /// Whether notes can be on ledger lines.
+  final bool hasLedger;
+
+  int get lowestStep => hasLedger ? ledgerRange.$1 : staffRange.$1;
+  int get highestStep => hasLedger ? ledgerRange.$2 : staffRange.$2;
 
   final Meter meter;
   final int bars;
@@ -162,6 +199,9 @@ class StaffLayout {
 
   /// The middle of a line or a space. Lines are one pixel of the art thick, so that is one to the side of its edge.
   double y(int step, int row) => row * rowHeight + _above + (8 - step) / 2 * space + 1;
+
+  /// The middle of the letters or numbers below a row.
+  double belowY(int row) => y(0, row) + (isLesson && hasLedger ? 2.7 + _ledgerRoom : 2.7) * space;
 
   /// The middle of the letter for a line or a space. Lines come first, and spaces are next to them.
   double nameX(int step) => plainEnd + (step.isEven ? 1.2 : 2.8) * space;

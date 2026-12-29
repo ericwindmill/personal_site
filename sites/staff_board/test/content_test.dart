@@ -52,7 +52,7 @@ void main() {
   test('braces only have names that get filled in', () async {
     final content = await Content.load(rootBundle);
     const known = {
-      'letter', 'goal', 'count', 'number', 'names', 'place', 'bar', 'where', 'when', 'length', //
+      'letter', 'goal', 'count', 'number', 'names', 'place', 'bar', 'where', 'when', 'length', 'meter', //
     };
     for (final words in [content.app, content.learn, content.freePlay, content.tutorial]) {
       for (final name in words.names) {
@@ -83,6 +83,14 @@ void main() {
       () => read('choose: Hi, notes: [E4], choices: [A, B], answer: E, hint: h, praise: p'),
       failsWith('the answer "E" is not one of the choices'),
     );
+    read('tell: Hi, notes: [C4], piano: [C4, C5], meter: 3/4, keys: all');
+    expect(() => read('tell: Hi, notes: [E4], meter: 5/4'), failsWith('"meter" should be 4/4, 3/4, 2/4'));
+    expect(() => read('press: Hi, notes: [E4], praise: p'), failsWith('"piano" is missing'));
+    expect(() => read('tell: Hi, notes: [E5], piano: [C4, C5]'), failsWith('"piano" has no key for E5'));
+    expect(() => read('tell: Hi, notes: [E4], piano: [C4, D4]'), failsWith('5 to 15 white keys'));
+    expect(() => read('tell: Hi, notes: [E4], staff: false'), failsWith('there should be a piano'));
+    expect(() => read('explore: Hi, notes: [E4], staff: false, piano: [C4, C5]'), failsWith('needs a staff'));
+    expect(() => read('tell: Hi, notes: [C3]'), failsWith('C3 is too far from the staff'));
     final file = ContentMap.parse('test.yaml', 'title: T\ntitel: T')..text('title');
     expect(file.finish, failsWith('nothing uses "titel"'));
   });

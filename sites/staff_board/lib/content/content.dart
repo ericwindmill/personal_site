@@ -3,6 +3,7 @@ import 'package:yaml/yaml.dart';
 
 import '../lessons/lesson.dart';
 import '../music/score.dart';
+import '../staff/layout.dart';
 import 'words.dart';
 
 /// Something the app can do, as it is listed on the first page.
@@ -160,13 +161,15 @@ Lesson readLesson(String id, ContentMap file) {
 }
 
 Part _readPart(ContentMap part, {required bool hasSignature}) {
-  final kinds = ['tell', 'explore', 'choose', 'place', 'swap'].where(part.has).toList();
-  if (kinds.length != 1) part.fail('there should be one of "tell", "explore", "choose", "place" and "swap"');
+  final kinds = ['tell', 'explore', 'choose', 'press', 'place', 'swap'].where(part.has).toList();
+  if (kinds.length != 1) part.fail('there should be one of "tell", "explore", "choose", "press", "place" and "swap"');
   final kind = kinds.single;
   final text = part.text(kind);
   final music = _readMusic(part, hasSignature: hasSignature);
   final notes = music.score.notes;
-  if (notes.isEmpty && kind != 'swap') part.fail('there should be a note');
+  // A bar can be all rest.
+  if (notes.isEmpty && kind != 'swap' && !(kind == 'choose' && music.hasBars)) part.fail('there should be a note');
+  if (!music.hasStaff && !['tell', 'choose', 'press'].contains(kind)) part.fail('a "$kind" needs a staff');
   // Numbers take the place of the letters.
   bool hasLetters() => !music.isCounted && part.flag('letters', or: true);
   switch (kind) {
@@ -174,8 +177,12 @@ Part _readPart(ContentMap part, {required bool hasSignature}) {
       return Tell(text, music, hasLetters: hasLetters());
     case 'explore':
       return Explore(text, music);
+    case 'press':
+      if (music.piano == null) part.fail('"piano" is missing');
+      return Press(text, music, praise: part.text('praise'));
     case 'place':
-      return Place(text, music, letter: _letter(part), praise: part.text('praise'));
+      final (letter, exactly) = _goal(part, music);
+      return Place(text, music, letter: letter, exactly: exactly, praise: part.text('praise'));
     case 'swap':
       if (!music.hasBars) part.fail('"bars" is missing');
       if (music.score.isFull) part.fail('there is no rest to swap');
@@ -188,10 +195,10 @@ Part _readPart(ContentMap part, {required bool hasSignature}) {
         praise: part.text('praise'),
       );
     default:
-      final secret = music.isCounted
-          ? 'none'
-          : part.has('secret')
+      final secret = part.has('secret')
           ? part.text('secret')
+          : music.isCounted
+          ? 'none'
           : 'all';
       final choices = part.texts('choices');
       final answer = part.text('answer');
@@ -204,11 +211,14 @@ Part _readPart(ContentMap part, {required bool hasSignature}) {
         hint: part.text('hint'),
         praise: part.text('praise'),
         hasLetters: hasLetters(),
+        hidesMeter: secret == 'meter',
         asked: switch (secret) {
           'all' => {for (final note in notes) note.id},
           'last' => {notes.last.id},
           'none' => const {},
-          _ => part.fail('"secret" should be all, last or none'),
+          'meter' when music.hasBars => const {},
+          'meter' => part.fail('"bars" is missing'),
+          _ => part.fail('"secret" should be all, last, none or meter'),
         },
       );
   }
@@ -219,25 +229,90 @@ String _letter(ContentMap part) {
   return RegExp(r'^[A-G]$').hasMatch(letter) ? letter : part.fail('"goal" should be a letter from A to G');
 }
 
+/// A goal such as "C4". Null when it is only a letter.
+int? _exactGoal(ContentMap part) =>
+    part.has('goal') && part.text('goal').length > 1 ? _step(part, part.text('goal')) : null;
+
+/// Where a note should go: any place with a letter, or just one of them, such as "C4".
+(String, int?) _goal(ContentMap part, Music music) {
+  final goal = part.text('goal');
+  if (goal.length == 1 && music.piano == null) return (_letter(part), null);
+  final step = _step(part, goal, range: music.range);
+  _checkKeys(part, music.piano, [step]);
+  return (goal[0], step);
+}
+
+/// The first and the last key of a piano, such as [C4, C5].
+Keys? _readPiano(ContentMap part) {
+  if (!part.has('piano')) return null;
+  final ends = part.texts('piano');
+  if (ends.length != 2) part.fail('"piano" should be its first and its last white key, such as [C4, C5]');
+  final [from, to] = [for (final end in ends) _step(part, end, range: _pianoRange)];
+  if (to - from < 4 || to - from > 14) part.fail('"piano" should have 5 to 15 white keys');
+  final piano = (
+    from: from,
+    to: to,
+    named: !part.has('keys')
+        ? const <int>{}
+        : part.isList('keys')
+        ? {for (final key in part.texts('keys')) _step(part, key, range: _pianoRange)}
+        : part.text('keys') == 'all'
+        ? {for (var step = from; step <= to; step++) step}
+        : part.fail('"keys" should be all, or a list of notes'),
+  );
+  _checkKeys(part, piano, piano.named);
+  return piano;
+}
+
+void _checkKeys(ContentMap part, Keys? piano, Iterable<int> steps) {
+  if (piano == null) return;
+  for (final step in steps) {
+    if (step < piano.from || step > piano.to) part.fail('"piano" has no key for ${pitchName(step)}');
+  }
+}
+
+Meter _meter(ContentMap part) =>
+    Meter.values.where((meter) => meter.label == part.text('meter')).firstOrNull ??
+    part.fail('"meter" should be ${Meter.values.map((meter) => meter.label).join(', ')}');
+
 Music _readMusic(ContentMap part, {required bool hasSignature}) {
   final bars = part.has('bars') ? part.number('bars') : null;
   // More would be too small on a phone.
   if (bars != null && (bars < 1 || bars > 2)) part.fail('"bars" should be 1 or 2');
   final notes = [for (final note in part.texts('notes')) _note(part, note)];
+  final piano = _readPiano(part);
+  final hasStaff = part.flag('staff', or: true);
+  if (!hasStaff && (piano == null || bars != null)) part.fail('without a staff, there should be a piano and no bars');
+  final meter = part.has('meter') ? _meter(part) : null;
   final score = Music.lineUp(
     [for (final (value, step, _) in notes) (value, step)],
     bars: bars,
     hasSignature: hasSignature,
+    meter: meter,
     ties: {for (final (index, (_, _, tiedTo)) in notes.indexed) index: ?tiedTo},
   );
   if (!score.fits) part.fail('the notes are longer than the bars');
+  final steps = [for (final note in score.notes) note.step];
+  _checkKeys(part, piano, steps);
+  final (lowest, highest) = staffRange;
+  final hasLedger =
+      hasStaff &&
+      (part.flag('ledger', or: false) || [...steps, ?_exactGoal(part)].any((step) => step < lowest || step > highest));
+  if (hasStaff) {
+    for (final step in steps) {
+      if (step < ledgerRange.$1 || step > ledgerRange.$2) part.fail('${pitchName(step)} is too far from the staff');
+    }
+  }
   // The "and" between the beats is only worth counting once there are eighths.
   final countsHalves = part.has('count') && part.isText('count');
   if (countsHalves && part.text('count') != 'halves') part.fail('"count" should be true, false or halves');
   return Music(
     score,
     hasBars: bars != null,
-    hasSignature: hasSignature,
+    hasSignature: hasSignature || meter != null,
+    hasLedger: hasLedger,
+    hasStaff: hasStaff,
+    piano: piano,
     lit: _places(part, 'light'),
     names: _places(part, 'label'),
     isCounted: countsHalves || part.flag('count', or: false),
@@ -276,7 +351,12 @@ Set<int> _places(ContentMap part, String name) {
   };
 }
 
-/// The step of a note such as "G4". Lessons stay on the staff.
-int _step(ContentMap part, String name) =>
-    [for (var step = -1; step <= 9; step++) step].where((step) => pitchName(step) == name).firstOrNull ??
-    part.fail('there is no note "$name" on the staff, which goes from ${pitchName(-1)} to ${pitchName(9)}');
+/// From C2 to C7, which is more than there ever is on the screen.
+const _pianoRange = (-16, 19);
+
+/// The step of a note such as "G4".
+int _step(ContentMap part, String name, {(int, int) range = _pianoRange}) {
+  final (lowest, highest) = range;
+  return [for (var step = lowest; step <= highest; step++) step].where((step) => pitchName(step) == name).firstOrNull ??
+      part.fail('there is no note "$name". They go from ${pitchName(lowest)} to ${pitchName(highest)}');
+}
