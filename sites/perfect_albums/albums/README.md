@@ -27,7 +27,11 @@ It can stay blank until you get to it.
 A mistake, such as a tier that doesn't exist, stops the build with a message naming the file. Fields the site doesn't
 know, such as credits, are ignored.
 
-`hidden: true` keeps an album in this folder but off the site. While an artist's featured album is hidden, their best
+`hidden/` is for albums that aren't written yet or have `hidden: true`, to show what's left at a glance. The folder
+doesn't hide anything by itself. To publish one, write it, delete its `hidden` and `placeholder` lines, and move the file
+up here.
+
+`hidden: true` keeps an album off the site. While an artist's featured album is hidden, their best
 other one takes its place on the wall. To hide everything by an artist, put `hidden: true` under their name in
 `artists.yaml`.
 

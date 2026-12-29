@@ -1,0 +1,56 @@
+# The free staff. Its title is in app.yaml. Words in {braces} get filled in by the app.
+words:
+  # Buttons
+  start over: Start over
+  play: Play
+  stop: Stop
+
+  # What the star says
+  start: Drag a note onto the staff, or move the ones that are there.
+  empty with keys: The staff is empty. Press 1 to 6 to add a note.
+  empty with buttons: The staff is empty. Tap a box to add a note.
+  note: That’s {letter}, {place}.
+  replaces: It replaces {letter}.
+  hold to replace: Hold still to replace {letter}.
+  put back: Let go to put it back.
+  throw away: Let go to throw it away.
+  one falls off: No room! 1 note would fall off the end.
+  many fall off: No room! {count} notes would fall off the end.
+  playing: Playing bar {bar} of {count}
+
+  # Over the boxes, while a note is in the hand
+  drop to remove: Drop here to remove
+
+  # What the star says about a key or a button
+  first note: That’s the first note.
+  last note: That’s the last note.
+  as high as it goes: That’s as high as it goes.
+  as low as it goes: That’s as low as it goes.
+  start of staff: That’s the start of the staff.
+  end of staff: That’s the end of the staff.
+  no room: No room! Something would fall off the end.
+  now at: Now {where}.
+  moved: Moved to {when}.
+  traded: Traded places with {letter}. Now at {when}.
+  already that long: That’s already {length}.
+  new length: Now {length}.
+  added: Added {length} at {when}.
+  removed: Removed {letter}.
+
+  # Buttons for people who can't drag. The star shows and hides them.
+  previous: Previous
+  next: Next
+  remove: Remove
+  earlier: Earlier
+  later: Later
+  higher: Higher
+  lower: Lower
+
+  # What each key does. These show while someone uses the keyboard.
+  key choose: choose
+  key pitch: pitch
+  key move: move
+  key length: length
+  key add: add
+  key remove: remove
+  key play: play

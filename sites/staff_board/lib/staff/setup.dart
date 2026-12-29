@@ -1,0 +1,92 @@
+import '../music/score.dart';
+
+/// Whether the beats are counted below the staff.
+enum Count {
+  off,
+
+  /// Not yet, because they would give away the answer.
+  secret,
+  shown,
+}
+
+/// What a staff starts with, and what can be done with it.
+///
+/// The free staff allows everything. Lessons have a staff in one row, where notes stay put or only go up and down, or
+/// where they can take the place of rests. It is plain, without bars or rests, until a lesson is about those.
+class StaffSetup {
+  const StaffSetup.free(this.score)
+    : isPlain = false,
+      hasSignature = true,
+      movable = null,
+      canAdd = true,
+      labeled = const {},
+      hidden = const {},
+      hidesAdded = false,
+      lit = const {},
+      names = const {},
+      count = .off,
+      countsHalves = false;
+
+  const StaffSetup.lesson(
+    this.score, {
+    bool hasBars = false,
+    bool hasSignature = false,
+    this.movable = const {},
+    this.canAdd = false,
+    this.labeled = const {},
+    this.hidden = const {},
+    this.hidesAdded = false,
+    this.lit = const {},
+    this.names = const {},
+    this.count = .off,
+    this.countsHalves = false,
+  }) : isPlain = !hasBars,
+       hasSignature = hasBars || hasSignature;
+
+  final Score score;
+  final bool isPlain;
+
+  /// Whether there is a time signature. A plain staff can have one too.
+  final bool hasSignature;
+
+  /// The notes that can be changed. Null when all of them can.
+  final Set<int>? movable;
+
+  bool get isFree => movable == null;
+
+  /// Whether notes can be added. The ones that were can go anywhere, and be removed. Without this, notes only go up and
+  /// down.
+  final bool canAdd;
+
+  /// The notes with their letter written below the staff.
+  final Set<int> labeled;
+
+  /// The notes whose letter is a question. Nothing gives it away: not their color, and not what screen readers hear.
+  final Set<int> hidden;
+
+  /// Whether that goes for the notes that are added, too.
+  final bool hidesAdded;
+
+  /// The lines and spaces that light up all the way across.
+  final Set<int> lit;
+
+  /// The lines and spaces with their letter at the end of the staff.
+  final Set<int> names;
+
+  final Count count;
+
+  /// Whether the "and" between two beats is counted too.
+  final bool countsHalves;
+
+  /// The same staff once the question is answered, with the notes where they are in [score].
+  StaffSetup revealed(Score score) => .lesson(
+    score,
+    hasBars: !isPlain,
+    hasSignature: hasSignature,
+    labeled: {...labeled, ...hidden, if (hidesAdded) ...score.notes.map((note) => note.id)},
+    lit: lit,
+    names: names,
+    count: count == .off ? .off : .shown,
+    countsHalves: countsHalves,
+  );
+}

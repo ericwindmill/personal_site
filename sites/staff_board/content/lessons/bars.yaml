@@ -1,0 +1,84 @@
+title: Beats in a bar
+about: How music is counted
+
+parts:
+  - tell: Music is split into bars, so it’s easier to count. The line between them is a bar line.
+    bars: 2
+    notes: [G4, A4, B4, A4, G4, A4, B4, G4]
+    letters: false
+
+  - tell: See the two numbers at the start? The top one says how many beats go in every bar. Here it’s 4.
+    bars: 2
+    notes: [G4, A4, B4, A4, G4, A4, B4, G4]
+    count: true
+
+  - tell: The bottom 4 stands for a quarter note. It says that a quarter note is what lasts 1 beat.
+    bars: 1
+    notes: [G4, G4, G4, G4]
+    count: true
+
+  - tell: Any notes can go in a bar, as long as they add up to 4 beats. Press Play and count along.
+    bars: 2
+    notes: [G4 half, B4 half, C5 whole]
+    count: true
+
+  - tell: Silence counts too. The sign at the end is a rest. 3 beats of notes and 1 beat of rest make 4.
+    bars: 1
+    notes: [G4, A4, B4]
+    count: true
+
+  - tell: Rests come in different lengths, just like notes. This one is a half rest, so it lasts 2 beats.
+    bars: 1
+    notes: [A4 half]
+    count: true
+
+  - choose: This bar has 4 beats, counting the rest. How many beats do just the notes last?
+    bars: 1
+    notes: [C5 half, A4]
+    count: true
+    choices: [2, 3, 4]
+    answer: 3
+    hint: Not quite. Leave out the rest. A half note is 2 beats, and a quarter note is 1.
+    praise: Yes! The notes last 3 beats, and the rest lasts 1.
+
+  - choose: And in this one?
+    bars: 1
+    notes: [F4, A4, C5 half]
+    count: true
+    choices: [2, 3, 4]
+    answer: 4
+    hint: Not quite. A quarter note is 1 beat, and a half note is 2. Add them up.
+    praise: Yes! 1, 1 and 2 make 4. This bar has no rests at all.
+
+  - choose: In which bar do the notes last all 4 beats?
+    bars: 2
+    notes: [G4 half, A4, rest, B4, C5, D5 half]
+    count: true
+    choices: [Bar 1, Bar 2]
+    answer: Bar 2
+    hint: Not that one. One of its 4 beats is a rest.
+    praise: Yes! Bar 2 is all notes. Bar 1 has 3 beats of notes and 1 beat of rest.
+
+  - choose: Which note lasts just as long as the rest in this bar?
+    bars: 1
+    notes: [F4, A4, C5]
+    count: true
+    choices: [Whole, Half, Quarter]
+    answer: Quarter
+    hint: &rest Not quite. The bar has 4 beats. Take away the beats of the notes, and you know how long the rest is.
+    praise: Yes! This rest lasts 1 beat, and so does a quarter note.
+
+  - choose: And in this one?
+    bars: 1
+    notes: [E5 half]
+    count: true
+    choices: [Whole, Half, Quarter]
+    answer: Half
+    hint: *rest
+    praise: Yes! This rest lasts 2 beats, and so does a half note.
+
+ending:
+  tell: You can count a bar! Next, you get to swap some rests for notes.
+  bars: 2
+  notes: [G4 half, B4, D5, G4 whole]
+  count: true

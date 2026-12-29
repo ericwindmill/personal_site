@@ -1,0 +1,586 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:staff_board/lessons/lesson.dart';
+import 'package:staff_board/content/content.dart';
+import 'package:staff_board/look/art.dart';
+import 'package:staff_board/look/box.dart';
+import 'package:staff_board/main.dart';
+import 'package:staff_board/music/engraving.dart';
+import 'package:staff_board/music/score.dart';
+import 'package:staff_board/saved/saved.dart';
+import 'package:staff_board/staff/controller.dart';
+import 'package:staff_board/staff/painters.dart';
+import 'package:staff_board/staff/setup.dart';
+import 'package:staff_board/tutorial/vignette.dart';
+import 'package:staff_board/staff/stage.dart';
+
+import 'fake_sound.dart';
+
+void main() {
+  setUpAll(() => (FontLoader('Jersey 15')..addFont(rootBundle.load('fonts/Jersey15-Regular.woff2'))).load());
+
+  // Read from the files themselves, so that there can be a test for each lesson.
+  final lessons = [
+    for (final id in ContentMap.parse('learn', File('content/learn.yaml').readAsStringSync()).texts('lessons'))
+      readLesson(id, ContentMap.parse(id, File('content/lessons/$id.yaml').readAsStringSync())),
+  ];
+
+  late FakeSound sound;
+
+  Future<void> open(WidgetTester tester, String route, {Size size = const Size(390, 664), Saved? saved}) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.defaultRouteNameTestValue = route;
+    addTearDown(tester.platformDispatcher.clearDefaultRouteNameTestValue);
+    final art = (await tester.runAsync(Art.load))!;
+    final content = (await tester.runAsync(() => Content.load(rootBundle)))!;
+    await tester.pumpWidget(
+      MusicTheoryApp(
+        content: content,
+        art: art,
+        sound: sound = FakeSound(),
+        saved: saved ?? (Memory()..add('tutorial', Vignette.values.map((vignette) => vignette.name))),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Finder staff() => find.byWidgetPredicate((widget) => widget is CustomPaint && widget.painter is MusicPainter);
+  StaffController controller(WidgetTester tester) =>
+      (tester.widget<CustomPaint>(staff()).painter! as MusicPainter).controller;
+
+  Future<void> settle(WidgetTester tester) async {
+    // The music follows the clock of the sound, which stands still here.
+    controller(tester).stop();
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tap(WidgetTester tester, String label) async {
+    final button = find.widgetWithText(PixelButton, label);
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pump();
+    await settle(tester);
+  }
+
+  bool isEnabled(WidgetTester tester, String label) =>
+      tester.widget<PixelButton>(find.widgetWithText(PixelButton, label)).onPressed != null;
+
+  Future<void> dragTo(WidgetTester tester, int id, int step) async {
+    final staffAt = tester.getTopLeft(staff());
+    final layout = controller(tester).layout;
+    final note = controller(tester).score.note(id)!;
+    final from = staffAt + Offset(layout.x(note.start), layout.y(note.step, 0));
+    final to = staffAt + Offset(layout.x(note.start) + 30, layout.y(step, 0));
+    final gesture = await tester.startGesture(from, kind: .touch);
+    for (var i = 1; i <= 10; i++) {
+      await gesture.moveTo(Offset.lerp(from, to, i / 10)!);
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await gesture.up();
+    await tester.pumpAndSettle();
+  }
+
+  final words = ContentMap.parse('learn', File('content/learn.yaml').readAsStringSync()).words('words');
+
+  /// The boxes to tap for a right answer, where every note lands on [step]. Null when there is no such answer.
+  List<NoteValue>? solve(Swap part, Score score, int step, [List<NoteValue> taps = const []]) {
+    if (part.problem(score, words) == null) return taps;
+    if (taps.length == 4) return null;
+    for (final value in part.values) {
+      final next = score.insert(Note(id: 100 + taps.length, start: score.firstEmpty, value: value, step: step));
+      if (!next.fits) continue;
+      if (solve(part, next, step, [...taps, value]) case final answer?) return answer;
+    }
+    return null;
+  }
+
+  /// Any place that is right for the notes to add.
+  int stepFor(Swap part) => [for (var step = -1; step <= 9; step++) step].firstWhere(
+    (step) => part.letter == null || pitchName(step)[0] == part.letter,
+  );
+
+  test('every question can be answered, and its answer is right', () {
+    for (final lesson in lessons) {
+      for (final part in [...lesson.parts, lesson.ending]) {
+        final reason = '${lesson.id}: ${part.text}';
+        for (final step in part.notes) {
+          expect(step, inInclusiveRange(-1, 9), reason: reason);
+        }
+        switch (part) {
+          case Choose(:final choices, :final answer, :final asked, :final notes):
+            expect(choices, contains(answer), reason: reason);
+            expect(choices.toSet(), hasLength(choices.length), reason: reason);
+            if (asked.isEmpty) continue;
+            expect(answer.toUpperCase(), [for (final id in asked) pitchName(notes[id])[0]].join(), reason: reason);
+          case Place(:final moved, :final notes):
+            expect(part.accepts(notes[moved]), isFalse, reason: reason);
+            expect([for (var step = -1; step <= 9; step++) step].any(part.accepts), isTrue, reason: reason);
+          case Swap():
+            expect(part.problem(part.music.score, words), isNotNull, reason: reason);
+            expect(solve(part, part.music.score, stepFor(part)), isNotNull, reason: reason);
+          case Tell() || Explore():
+        }
+      }
+    }
+  });
+
+  test('counted questions have the right number', () {
+    for (final lesson in lessons) {
+      for (final part in lesson.parts.whereType<Choose>()) {
+        final asksBeats =
+            part.text.contains('How many beats') || part.text == 'And this one?' || part.text == 'And in this one?';
+        if (!part.music.isCounted || !asksBeats || double.tryParse(part.answer) == null) continue;
+        final ticks = part.music.score.notes.fold(0, (sum, note) => sum + note.ticks);
+        expect(double.parse(part.answer) * ticksPerBeat, ticks, reason: '${lesson.id}: ${part.text}');
+      }
+    }
+  });
+
+  test('rests that are left are counted', () {
+    Swap swap(List<(NoteValue, int?)> notes, {int bars = 1, int? count, String? letter}) => Swap(
+      '',
+      Music(Music.lineUp(notes, bars: bars), hasBars: true),
+      praise: '',
+      count: count,
+      letter: letter,
+    );
+    final two = swap([(.whole, 2), (.half, 2)], bars: 2);
+    expect(two.problem(two.music.score, words), 'Bar 2 still has 2 beats of rest.');
+    final one = swap([(.half, 2)], count: 1, letter: 'G');
+    Score add(List<(NoteValue, int)> notes) => notes.indexed.fold(one.music.score, (score, note) {
+      final (index, (value, step)) = note;
+      return score.insert(Note(id: 100 + index, start: score.firstEmpty, value: value, step: step));
+    });
+    expect(one.problem(add([(.quarter, 2)]), words), 'Bar 1 still has 1 beat of rest.');
+    expect(one.problem(add([(.quarter, 2), (.quarter, 2)]), words), contains('you used 2. Try it with exactly 1.'));
+    expect(one.problem(add([(.half, 3)]), words), 'That’s A. G is one place lower.');
+    expect(one.problem(add([(.half, 2)]), words), isNull);
+  });
+
+  test('notes keep their length without bars', () {
+    final score = Music.lineUp([(.quarter, 2), (.whole, 2), (.half, 2)]);
+    expect(Engraving(score, hasBars: false).pieces.map((piece) => piece.value), [
+      NoteValue.quarter,
+      NoteValue.whole,
+      NoteValue.half,
+    ]);
+  });
+
+  test('half beats that are left are counted', () {
+    Swap swap(NoteValue value) => Swap('', Music(Music.lineUp([(value, 2)], bars: 1), hasBars: true), praise: '');
+    String? explain(Swap part, List<NoteValue> added) {
+      var score = part.music.score;
+      for (final (index, value) in added.indexed) {
+        score = score.insert(Note(id: 100 + index, start: score.firstEmpty, value: value, step: 2));
+      }
+      return part.problem(score, words);
+    }
+
+    expect(explain(swap(.half), [.eighth]), 'Bar 1 still has 1.5 beats of rest.');
+    expect(explain(swap(.half), [.dottedQuarter]), 'Bar 1 still has half a beat of rest.');
+    expect(explain(swap(.half), [.dottedQuarter, .eighth]), isNull);
+  });
+
+  test('a tie joins two notes into one', () {
+    final notes = Music.lineUp([(.half, 2), (.quarter, 3)], bars: 2, ties: {0: .quarter}).notes;
+    expect([for (final note in notes) (note.start, note.end)], [(0, 6), (6, 8)]);
+    // With or without bars, it is written as two.
+    for (final hasBars in [true, false]) {
+      final pieces = Engraving(
+        Score(meter: .fourFour, bars: 2, notes: notes),
+        hasBars: hasBars,
+      ).pieces;
+      expect(
+        [for (final piece in pieces) (piece.start, piece.value, piece.isLast)],
+        [
+          (0, NoteValue.half, false),
+          (4, NoteValue.quarter, true),
+          (6, NoteValue.quarter, true),
+        ],
+      );
+    }
+    expect(notes.first.on(5).tiedTo, NoteValue.quarter);
+    expect(notes.first.label, 'half note tied to a quarter note');
+  });
+
+  testWidgets('tied notes play as one', (tester) async {
+    await open(tester, '/learn/ties');
+    await tester.tap(find.widgetWithText(PixelButton, 'Play'));
+    await tester.pump();
+    final tone = sound.line!.single;
+    // 3 beats at 90 a minute.
+    expect((tone.midi, tone.length), (midiPitch(2), const Duration(seconds: 2)));
+    await settle(tester);
+  });
+
+  test('a note in the wrong place gets directions', () {
+    final part = Place('', Music(Music.lineUp([(.quarter, 4), (.quarter, 1)])), letter: 'C', praise: '');
+    String? explain(int step) => part.problem(
+      Score(
+        meter: .twoFour,
+        notes: [Note(id: 1, start: 0, value: .quarter, step: step)],
+      ),
+      words,
+    );
+    expect(explain(4), 'That’s B. C is one place higher.');
+    expect(explain(7), 'That’s E. C is 2 places lower.');
+  });
+
+  testWidgets('the first page leads to a lesson and back', (tester) async {
+    await open(tester, '/');
+    // What isn't built yet can't be opened.
+    expect(find.text('Soon'), findsNWidgets(2));
+    await tester.tap(find.text('Tuner'));
+    await tester.tap(find.text('Learn Music Theory'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Notes in the spaces'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('spell a word'), findsOneWidget);
+    await tester.tap(find.byType(BackArrow));
+    await tester.pumpAndSettle();
+    expect(find.text('Notes in the spaces'), findsOneWidget);
+    await tester.tap(find.byType(BackArrow));
+    await tester.pumpAndSettle();
+    expect(find.text('Staff Board'), findsOneWidget);
+    await tester.tap(find.text('Free Play'));
+    await tester.pumpAndSettle();
+    expect(find.text('4/4'), findsOneWidget);
+    await tester.tap(find.byType(BackArrow));
+    await tester.pumpAndSettle();
+    expect(find.text('Staff Board'), findsOneWidget);
+  });
+
+  testWidgets('finished lessons are remembered', (tester) async {
+    await open(tester, '/learn', saved: Memory()..add('done', ['spaces']));
+    expect(find.text('Done'), findsOneWidget);
+  });
+
+  testWidgets('an address that doesn’t exist leads to the page above it', (tester) async {
+    await open(tester, '/learn/nope');
+    expect(find.text('Notes in the spaces'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, '/tuner');
+    expect(find.text('Staff Board'), findsOneWidget);
+  });
+
+  testWidgets('wrong answers get a hint, and the right one goes on', (tester) async {
+    await open(tester, '/learn/spaces');
+    await tap(tester, 'Next');
+    expect(isEnabled(tester, 'Next'), isFalse);
+    expect(controller(tester).isNamed(0), isFalse);
+
+    await tap(tester, 'A');
+    expect(find.textContaining('Start at the bottom space'), findsOneWidget);
+    expect((isEnabled(tester, 'A'), isEnabled(tester, 'F'), isEnabled(tester, 'Next')), (false, true, false));
+
+    await tap(tester, 'F');
+    expect(find.textContaining('Yes! F'), findsOneWidget);
+    expect(controller(tester).isNamed(0), isTrue);
+    expect(controller(tester).setup.labeled, {0});
+    await tap(tester, 'Next');
+    expect(find.text('And this one?'), findsOneWidget);
+  });
+
+  testWidgets('a question never gives its letter away', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await open(tester, '/learn/spaces');
+    await tap(tester, 'Next');
+    expect(find.bySemanticsLabel('Note: in the first space'), findsOneWidget);
+    expect(find.bySemanticsLabel('Note: F, in the first space'), findsNothing);
+    await tap(tester, 'F');
+    expect(find.bySemanticsLabel('Note: F, in the first space'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('a note to place only goes up and down, and is checked', (tester) async {
+    await open(tester, '/learn/up-and-down');
+    for (final label in ['Next', 'Next', 'Next', 'Next', 'Next', 'D', 'Next', 'D', 'Next', 'A', 'Next']) {
+      await tap(tester, label);
+    }
+    expect(find.textContaining('Drag the second one to C'), findsOneWidget);
+
+    // The note that is given stays put, but can be heard.
+    await dragTo(tester, 0, 7);
+    expect(controller(tester).score.note(0)!.step, 4);
+    expect(sound.notes.last, midiPitch(4));
+
+    sound.notes.clear();
+    await dragTo(tester, 1, 6);
+    final note = controller(tester).score.note(1)!;
+    expect((note.step, note.start), (6, 4));
+    // Everything on the way sounds too.
+    expect(sound.notes, containsAllInOrder([for (var step = 2; step <= 6; step++) midiPitch(step)]));
+    await tap(tester, 'Check');
+    expect(find.text('That’s D. C is one place lower.'), findsOneWidget);
+
+    await tap(tester, 'Lower');
+    expect(find.text('That’s D. C is one place lower.'), findsNothing);
+    await tap(tester, 'Check');
+    expect(find.text('Yes! C is one place up from B.'), findsOneWidget);
+    expect(isEnabled(tester, 'Lower'), isFalse);
+    await tap(tester, 'Next');
+    expect(find.text('Next lesson'), findsOneWidget);
+
+    await tap(tester, 'Next lesson');
+    expect(find.textContaining('spell a word'), findsOneWidget);
+    await tester.tap(find.byType(BackArrow));
+    await tester.pumpAndSettle();
+    expect(find.text('Done'), findsOneWidget);
+  });
+
+  testWidgets('going back shows the parts before, with their answers', (tester) async {
+    await open(tester, '/learn/spaces');
+    await tap(tester, 'Next');
+    await tap(tester, 'F');
+    await tap(tester, 'Next');
+    await tap(tester, 'Back');
+    expect(find.textContaining('Yes! F'), findsOneWidget);
+    expect(controller(tester).isNamed(0), isTrue);
+    expect((isEnabled(tester, 'A'), isEnabled(tester, 'Next')), (false, true));
+    // The next question still waits for its answer.
+    await tap(tester, 'Next');
+    expect(isEnabled(tester, 'Next'), isFalse);
+
+    await tap(tester, 'C');
+    await tap(tester, 'Next');
+    await tap(tester, 'E');
+    await tap(tester, 'Next');
+    await dragTo(tester, 0, 3);
+    await tap(tester, 'Check');
+    await tap(tester, 'Next');
+    await tap(tester, 'Back');
+    expect(controller(tester).score.note(0)!.step, 3);
+    expect(controller(tester).canMove(0), isFalse);
+
+    for (var i = 0; i < 4; i++) {
+      await tap(tester, 'Back');
+    }
+    await tap(tester, 'Prev lesson');
+    expect(find.text('Up and down'), findsOneWidget);
+    expect(isEnabled(tester, 'Prev lesson'), isFalse);
+  });
+
+  testWidgets('a lesson works with keys alone', (tester) async {
+    await open(tester, '/learn/spaces', size: const Size(1200, 800));
+    Future<void> press(LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await tester.pump();
+      await settle(tester);
+    }
+
+    for (final answer in [LogicalKeyboardKey.keyF, LogicalKeyboardKey.keyC, LogicalKeyboardKey.keyE]) {
+      await press(.enter);
+      expect(isEnabled(tester, 'Next'), isFalse);
+      await press(answer);
+      expect(isEnabled(tester, 'Next'), isTrue);
+    }
+    await press(.enter);
+    for (var i = 0; i < 8 && !controller(tester).showsSelection; i++) {
+      await press(.tab);
+    }
+    expect(controller(tester).showsSelection, isTrue);
+    for (var i = 0; i < 3; i++) {
+      await press(.arrowDown);
+    }
+    expect(controller(tester).score.note(0)!.step, 3);
+    // None of the other keys change the note.
+    await press(.delete);
+    await press(.digit1);
+    expect(controller(tester).score.notes.single.value, NoteValue.quarter);
+    await tap(tester, 'Check');
+    expect(find.textContaining('Yes! A'), findsOneWidget);
+  });
+
+  testWidgets('a rest is swapped by dragging, and only notes that were added can go', (tester) async {
+    await open(tester, '/learn/rests-to-notes');
+    await tap(tester, 'Check');
+    expect(find.text('Bar 1 still has 1 beat of rest.'), findsOneWidget);
+
+    Offset place(int tick, int step) {
+      final layout = controller(tester).layout;
+      return tester.getTopLeft(staff()) + Offset(layout.x(tick), layout.y(step, 0));
+    }
+
+    Future<TestGesture> drag(Offset from, Offset to) async {
+      final gesture = await tester.startGesture(from);
+      for (var i = 1; i <= 10; i++) {
+        await gesture.moveTo(Offset.lerp(from, to, i / 10)!);
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      return gesture;
+    }
+
+    Offset box(NoteValue value) => tester.getCenter(find.byKey(ValueKey(value)));
+    List<int> starts() => [for (final note in controller(tester).score.notes) note.start];
+
+    // Too long for what is left.
+    var gesture = await drag(box(.half), place(6, 3));
+    expect(find.textContaining('No room!'), findsOneWidget);
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(starts(), [0, 2, 4]);
+    expect(find.textContaining('No room!'), findsNothing);
+
+    gesture = await drag(box(.quarter), place(6, 3));
+    // Holding still never replaces a note that was there.
+    await gesture.moveTo(place(2, 3));
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(controller(tester).drag!.held, isNull);
+    await gesture.moveTo(place(6, 3));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(starts(), [0, 2, 4, 6]);
+
+    // The notes from the start stay.
+    gesture = await drag(place(0, 2), box(.half));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(starts(), [0, 2, 4, 6]);
+    gesture = await drag(place(6, 3), box(.half));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(starts(), [0, 2, 4]);
+
+    // A tap is enough, even when the finger slips.
+    gesture = await tester.startGesture(box(.quarter));
+    await gesture.moveBy(const Offset(6, 0));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(starts(), [0, 2, 4, 6]);
+    await tap(tester, 'Start over');
+    expect(starts(), [0, 2, 4]);
+    expect(isEnabled(tester, 'Start over'), isFalse);
+
+    await tester.tap(find.byKey(const ValueKey(NoteValue.quarter)));
+    await tap(tester, 'Check');
+    expect(find.textContaining('so does a quarter note'), findsOneWidget);
+    // Nothing changes after that.
+    await tester.tap(find.byKey(const ValueKey(NoteValue.quarter)));
+    await settle(tester);
+    expect(starts(), [0, 2, 4, 6]);
+    await tap(tester, 'Next');
+    await tap(tester, 'Back');
+    expect(starts(), [0, 2, 4, 6]);
+  });
+
+  testWidgets('a rest can be swapped with keys', (tester) async {
+    await open(tester, '/learn/rests-to-notes', size: const Size(1200, 800));
+    Future<void> press(LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await tester.pump();
+      await settle(tester);
+    }
+
+    Future<void> tabTo(bool Function() isThere) async {
+      for (var i = 0; i < 12 && !isThere(); i++) {
+        await press(.tab);
+      }
+      expect(isThere(), isTrue);
+    }
+
+    bool isOn(NoteValue value) =>
+        Focus.of(tester.element(find.descendant(of: find.byKey(ValueKey(value)), matching: find.byType(Stack)).first))
+            .hasPrimaryFocus;
+
+    await tabTo(() => isOn(.quarter));
+    await press(.enter);
+    expect(controller(tester).score.notes, hasLength(4));
+    await tabTo(() => controller(tester).showsSelection);
+    await press(.arrowUp);
+    expect(controller(tester).score.notes.last.step, 5);
+    // Lengths come from the boxes.
+    await press(.digit1);
+    expect(controller(tester).score.notes.last.value, NoteValue.quarter);
+    await press(.delete);
+    expect(controller(tester).score.notes, hasLength(3));
+  });
+
+  testWidgets('beats aren’t counted before the answer, and a length has a description', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await open(tester, '/learn/note-lengths');
+    for (var i = 0; i < 4; i++) {
+      await tap(tester, 'Next');
+    }
+    expect(controller(tester).setup.count, Count.secret);
+    expect(find.bySemanticsLabel('Note: open, with a stem, C, in the third space'), findsOneWidget);
+    await tap(tester, '2');
+    expect(controller(tester).setup.count, Count.shown);
+    expect(find.bySemanticsLabel('Note: half note, C, in the third space'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('a lesson can show a time signature without bars', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await open(tester, '/learn/note-lengths');
+    expect((controller(tester).layout.hasSignature, controller(tester).layout.isPlain), (true, true));
+    expect(controller(tester).layout.meter, Meter.fourFour);
+    expect(controller(tester).engraving.pieces, hasLength(3));
+    expect(find.bySemanticsLabel('Note: open, without a stem, G, on the second line'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, '/learn/spaces');
+    expect(controller(tester).layout.hasSignature, isFalse);
+    semantics.dispose();
+  });
+
+  testWidgets('screen readers hear about rests, but not how long they are when that is the question', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await open(tester, '/learn/bars');
+    for (var i = 0; i < 6; i++) {
+      await tap(tester, 'Next');
+    }
+    expect(find.bySemanticsLabel('Rest, bar 1, beat 4'), findsOneWidget);
+    await tap(tester, '3');
+    expect(find.bySemanticsLabel('Rest: quarter, bar 1, beat 4'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  for (final size in const [
+    Size(320, 568),
+    Size(375, 550),
+    Size(390, 664),
+    Size(568, 270),
+    Size(844, 340),
+    Size(768, 1024),
+    Size(1280, 720),
+  ]) {
+    testWidgets('every part fits on ${size.width} by ${size.height}', (tester) async {
+      for (final lesson in lessons) {
+        await open(tester, lesson.route, size: size);
+        for (final part in lesson.parts) {
+          expect(find.text(part.text), findsOneWidget);
+          expect(controller(tester).layout.width, lessThan(tester.getSize(find.byType(StaffView)).width + .1));
+          expect(tester.getRect(staff()).right, lessThan(size.width - 13));
+          switch (part) {
+            case Choose(:final answer):
+              await tap(tester, answer);
+            case Place():
+              final from = part.notes[part.moved];
+              final to = [for (var step = -1; step <= 9; step++) step].firstWhere(part.accepts);
+              await dragTo(tester, part.moved, to);
+              expect(controller(tester).score.note(part.moved)!.step, to, reason: 'from $from');
+              await tap(tester, 'Check');
+            case Swap():
+              final step = stepFor(part);
+              for (final value in solve(part, part.music.score, step)!) {
+                await tester.ensureVisible(find.byKey(ValueKey(value)));
+                await tester.tap(find.byKey(ValueKey(value)));
+                await settle(tester);
+              }
+              if (part.letter != null) await dragTo(tester, controller(tester).selected!.id, step);
+              await tap(tester, 'Check');
+              expect(find.text(part.praise), findsOneWidget);
+            case Tell() || Explore():
+          }
+          await tap(tester, 'Next');
+        }
+        expect(find.text(lesson.ending.text), findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+  }
+}

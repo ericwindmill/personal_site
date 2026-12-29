@@ -18,7 +18,7 @@ class Artist {
   final bool isHidden;
 }
 
-/// An album, read from a Markdown file in `albums/`. Featured or not, they all use the same format.
+/// An album, read from a Markdown file in `albums/` or a folder inside it. Featured or not, they all use the same format.
 class Album {
   const Album({
     required this.slug,
@@ -38,8 +38,8 @@ class Album {
 
   /// Parses an album. Throws a [FormatException] naming the file if something is wrong,
   /// so a bad entry fails the build instead of publishing half-finished.
-  factory Album.parse(String slug, String source, {String? cover}) {
-    final file = 'albums/$slug.md';
+  factory Album.parse(String slug, String source, {String? cover, String folder = 'albums'}) {
+    final file = '$folder/$slug.md';
     final match = RegExp(r'^---\r?\n(.*?)\r?\n---\r?\n(.*)$', dotAll: true).firstMatch(source);
     final front = match == null ? null : loadYaml(match.group(1)!);
     if (front is! YamlMap) throw FormatException('$file needs front matter between --- lines');
@@ -124,12 +124,12 @@ class Catalog {
       final album = _albums[artist.featured];
       if (album == null) throw FormatException('artists.yaml: ${artist.id} features "${artist.featured}", not found');
       if (!album.artistIds.contains(artist.id)) {
-        throw FormatException('albums/${album.slug}.md does not list ${artist.id}, whose featured album it is');
+        throw FormatException('${album.slug}.md does not list ${artist.id}, whose featured album it is');
       }
     }
     for (final album in _albums.values) {
       for (final id in album.artistIds) {
-        if (!_artists.containsKey(id)) throw FormatException('albums/${album.slug}.md: add $id to artists.yaml');
+        if (!_artists.containsKey(id)) throw FormatException('${album.slug}.md: add $id to artists.yaml');
       }
     }
   }
@@ -142,15 +142,21 @@ class Catalog {
       return null;
     }
 
-    return Catalog(
-      artists: parseArtists(File('$root/artists.yaml').readAsStringSync()),
-      albums: [
-        for (final file in Directory('$root/albums').listSync().whereType<File>())
-          if (file.uri.pathSegments.last case final name when name.endsWith('.md') && name != 'README.md')
-            if (name.substring(0, name.length - 3) case final slug)
-              Album.parse(slug, file.readAsStringSync(), cover: cover(slug)),
-      ],
-    );
+    // Folders inside albums/ are only for sorting the files. They don't change an address or hide anything.
+    final albums = <String, Album>{};
+    for (final file in Directory('$root/albums').listSync(recursive: true).whereType<File>()) {
+      final [..., folder, name] = file.uri.pathSegments;
+      if (!name.endsWith('.md') || name == 'README.md') continue;
+      final slug = name.substring(0, name.length - 3);
+      if (albums.containsKey(slug)) throw FormatException('$name is in albums/ twice. Delete one of them');
+      albums[slug] = Album.parse(
+        slug,
+        file.readAsStringSync(),
+        cover: cover(slug),
+        folder: folder == 'albums' ? folder : 'albums/$folder',
+      );
+    }
+    return Catalog(artists: parseArtists(File('$root/artists.yaml').readAsStringSync()), albums: albums.values);
   }
 
   static List<Artist> parseArtists(String source) => [

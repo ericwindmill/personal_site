@@ -1,0 +1,63 @@
+title: Notes on the lines
+about: The other five, and then all of them together
+
+parts:
+  - tell: "From the bottom up, the lines are E, G, B, D, F. To remember them: Every Good Bird Does Fly."
+    notes: [E4, G4, B4, D5, F5]
+    light: lines
+
+  - tell: The big sign at the start helps too. It’s a treble clef, and its curl wraps around the line for G.
+    notes: [G4]
+    light: [G4]
+
+  - choose: What is this note?
+    notes: [G4]
+    choices: [E, G, B, D, F]
+    answer: G
+    hint: &bird "Not quite. Start at the bottom line: Every Good Bird Does Fly."
+    praise: Yes! G is on the second line, where the clef curls.
+
+  - choose: And this one?
+    notes: [B4]
+    choices: [E, G, B, D, F]
+    answer: B
+    hint: *bird
+    praise: Yes! B is on the middle line.
+
+  - place: Drag the note to D, then press Check.
+    notes: [G4]
+    goal: D
+    praise: Yes! That’s a D.
+
+  - tell: Now lines and spaces together. Listen to all of them, from E up to F.
+    notes: [E4, F4, G4, A4, B4, C5, D5, E5, F5]
+
+  - choose: What is this note?
+    notes: [A4]
+    choices: [A, B, C, D, E, F, G]
+    answer: A
+    hint: &both Not quite. For a space, spell F, A, C, E. For a line, Every Good Bird Does Fly.
+    praise: Yes! A is in the second space.
+
+  - choose: And this one?
+    notes: [F5]
+    choices: [A, B, C, D, E, F, G]
+    answer: F
+    hint: *both
+    praise: Yes! F is on the top line.
+
+  - place: Drag the note to G.
+    notes: [D5]
+    goal: G
+    praise: Yes! That’s a G.
+
+  - choose: Last one. Which word is this?
+    notes: [C5, A4, B4, B4, A4, G4, E4]
+    choices: [Baggage, Cabbage]
+    answer: Cabbage
+    hint: Not quite. The first note is in the third space.
+    praise: Yes! Seven notes, and you read them all.
+
+ending:
+  tell: You can name every note on the staff! Next, find out how long notes last.
+  notes: [E4, F4, G4, A4, B4, C5, D5, E5, F5]

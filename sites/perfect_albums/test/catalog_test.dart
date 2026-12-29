@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:perfect_albums/content/album.dart';
 import 'package:perfect_albums/content/catalog.dart';
@@ -105,6 +106,19 @@ void main() {
   });
 
   test('the real list has no mistakes', () => expect(Catalog.load().featured, isNotEmpty));
+
+  test('a folder inside albums/ changes nothing, but an album can only be in one place', () {
+    final root = Directory.systemTemp.createTempSync('albums');
+    addTearDown(() => root.deleteSync(recursive: true));
+    void write(String path, String text) => File('${root.path}/$path')
+      ..createSync(recursive: true)
+      ..writeAsStringSync(text);
+    write('artists.yaml', 'a: {name: A, featured: x}');
+    write('albums/hidden/x.md', _album());
+    expect(Catalog.load(root.path).featured.single.path, '/x');
+    write('albums/x.md', _album());
+    expect(() => Catalog.load(root.path), throwsFormatException);
+  });
 
   test('side picks stay off the wall', () {
     final catalog = Catalog(

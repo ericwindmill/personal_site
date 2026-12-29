@@ -19,14 +19,12 @@ songs-ohia:
 monsters-of-folk:
   name: Monsters of Folk
   featured: monsters-of-folk
-  hidden: true
 the-notorious-big:
   name: The Notorious B.I.G.
   featured: ready-to-die
 spiritualized:
   name: Spiritualized
   featured: and-nothing-hurt
-  hidden: true
 against-me:
   name: "Against Me!"
   featured: reinventing-axl-rose
@@ -41,7 +39,7 @@ fleetwood-mac:
   featured: rumours
 portugal-the-man:
   name: "Portugal. The Man"
-  featured: in-the-mountain-in-the-cloud
+  featured: chris-black-changed-my-life
 third-eye-blind:
   name: Third Eye Blind
   featured: third-eye-blind

@@ -1,0 +1,13 @@
+{
+  "hosting": {
+    "site": "ericwindmill-staff-board",
+    "public": "build/web",
+    "ignore": ["**/.*", "**/*.symbols", "**/*.map"],
+    "headers": [
+      {
+        "source": "**",
+        "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+      }
+    ]
+  }
+}

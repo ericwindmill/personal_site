@@ -2,7 +2,7 @@
 title: "Random Access Memories"
 artists: [daft-punk]
 year: 2013
-tier: 10/10
+tier: Perfect
 genres: [Dance]
 hidden: true
 placeholder: true # The tier, genres and words are stand-ins. Delete this line once they are real.
