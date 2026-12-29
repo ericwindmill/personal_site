@@ -11,6 +11,9 @@ lessons:
   - eighth-notes
   - dotted-notes
   - ties
+  - three-or-two
+  - piano-keyboard
+  - middle-c
 
 # Words in {braces} get filled in by the app.
 words:
@@ -35,6 +38,18 @@ words:
   places higher: That’s {letter}. {goal} is {count} places higher.
   places lower: That’s {letter}. {goal} is {count} places lower.
 
+  # When it is the right letter, but too high or too low.
+  other one higher: That’s another {letter}. The one to find is {count} places higher.
+  other one lower: That’s another {letter}. The one to find is {count} places lower.
+
+  # What the star says about a piano key.
+  one key right: That’s {letter}. Go one white key to the right.
+  one key left: That’s {letter}. Go one white key to the left.
+  keys right: That’s {letter}. Go {count} white keys to the right.
+  keys left: That’s {letter}. Go {count} white keys to the left.
+  black key: That’s a black key. We’ll get to those later. This one is white.
+  right key: Yes, that’s {letter}! Now note {number} of {count}.
+
   # What the star says while there are rests left to swap for notes.
   half a beat of rest: Bar {bar} still has half a beat of rest.
   one beat of rest: Bar {bar} still has 1 beat of rest.
@@ -46,4 +61,5 @@ words:
   lesson done: Lesson done
   staff: Staff
   staff to move on: Staff. Up and down move the note, and Space plays.
+  staff meter: The time signature is {meter}.
   staff names: The lines and spaces are labeled {names}.

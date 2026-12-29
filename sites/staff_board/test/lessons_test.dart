@@ -10,6 +10,7 @@ import 'package:staff_board/look/box.dart';
 import 'package:staff_board/main.dart';
 import 'package:staff_board/music/engraving.dart';
 import 'package:staff_board/music/score.dart';
+import 'package:staff_board/piano/piano.dart';
 import 'package:staff_board/saved/saved.dart';
 import 'package:staff_board/staff/controller.dart';
 import 'package:staff_board/staff/painters.dart';
@@ -50,8 +51,15 @@ void main() {
   }
 
   Finder staff() => find.byWidgetPredicate((widget) => widget is CustomPaint && widget.painter is MusicPainter);
+  // The star is there even when the staff isn't.
   StaffController controller(WidgetTester tester) =>
-      (tester.widget<CustomPaint>(staff()).painter! as MusicPainter).controller;
+      (tester
+                  .widget<CustomPaint>(
+                    find.byWidgetPredicate((widget) => widget is CustomPaint && widget.painter is AbovePainter),
+                  )
+                  .painter!
+              as AbovePainter)
+          .controller;
 
   Future<void> settle(WidgetTester tester) async {
     // The music follows the clock of the sound, which stands still here.
@@ -85,6 +93,40 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> pressKey(WidgetTester tester, int step, {bool isBlack = false}) async {
+    await tester.ensureVisible(find.byType(Piano));
+    final layout = tester.widget<Piano>(find.byType(Piano)).layout;
+    final key = isBlack ? layout.black(step) : layout.white(step);
+    await tester.tapAt(tester.getTopLeft(find.byType(Piano)) + key.bottomCenter - const Offset(0, 8));
+    await tester.pump();
+    await settle(tester);
+  }
+
+  /// Goes to a part with its address and answers.
+  Future<void> goTo(WidgetTester tester, String id, bool Function(Part part) isThere, {Size? size}) async {
+    await open(tester, '/learn/$id', size: size ?? const Size(390, 664));
+    for (final part in lessons.firstWhere((lesson) => lesson.id == id).parts) {
+      if (isThere(part)) return;
+      switch (part) {
+        case Choose(:final answer):
+          await tap(tester, answer);
+        case Press(:final notes):
+          for (final step in notes) {
+            await pressKey(tester, step);
+          }
+        case Place(:final moved, :final exactly?):
+          await dragTo(tester, moved, exactly);
+          await tap(tester, 'Check');
+        case Tell() || Explore():
+          break;
+        case Place() || Swap():
+          fail('Not needed yet');
+      }
+      await tap(tester, 'Next');
+    }
+    fail('There is no such part');
+  }
+
   final words = ContentMap.parse('learn', File('content/learn.yaml').readAsStringSync()).words('words');
 
   /// The boxes to tap for a right answer, where every note lands on [step]. Null when there is no such answer.
@@ -108,8 +150,10 @@ void main() {
     for (final lesson in lessons) {
       for (final part in [...lesson.parts, lesson.ending]) {
         final reason = '${lesson.id}: ${part.text}';
+        final Music(range: (lowest, highest), :piano, :hasStaff) = part.music;
         for (final step in part.notes) {
-          expect(step, inInclusiveRange(-1, 9), reason: reason);
+          if (hasStaff) expect(step, inInclusiveRange(lowest, highest), reason: reason);
+          if (piano != null) expect(step, inInclusiveRange(piano.from, piano.to), reason: reason);
         }
         switch (part) {
           case Choose(:final choices, :final answer, :final asked, :final notes):
@@ -119,7 +163,11 @@ void main() {
             expect(answer.toUpperCase(), [for (final id in asked) pitchName(notes[id])[0]].join(), reason: reason);
           case Place(:final moved, :final notes):
             expect(part.accepts(notes[moved]), isFalse, reason: reason);
-            expect([for (var step = -1; step <= 9; step++) step].any(part.accepts), isTrue, reason: reason);
+            expect([for (var step = lowest; step <= highest; step++) step].any(part.accepts), isTrue, reason: reason);
+          case Press(:final notes):
+            for (final (index, step) in notes.indexed) {
+              expect(part.problem(step, index, words), isNull, reason: reason);
+            }
           case Swap():
             expect(part.problem(part.music.score, words), isNotNull, reason: reason);
             expect(solve(part, part.music.score, stepFor(part)), isNotNull, reason: reason);
@@ -135,9 +183,23 @@ void main() {
         final asksBeats =
             part.text.contains('How many beats') || part.text == 'And this one?' || part.text == 'And in this one?';
         if (!part.music.isCounted || !asksBeats || double.tryParse(part.answer) == null) continue;
+        if (part.text.contains('in each bar')) {
+          expect(int.parse(part.answer), part.music.score.meter.beats, reason: '${lesson.id}: ${part.text}');
+          continue;
+        }
         final ticks = part.music.score.notes.fold(0, (sum, note) => sum + note.ticks);
         expect(double.parse(part.answer) * ticksPerBeat, ticks, reason: '${lesson.id}: ${part.text}');
       }
+    }
+  });
+
+  test('a missing time signature is the one that the answer says, and the bars are full', () {
+    final asked = [
+      for (final lesson in lessons) ...lesson.parts.whereType<Choose>().where((part) => part.hidesMeter),
+    ];
+    expect(asked, isNotEmpty);
+    for (final part in asked) {
+      expect((part.answer, part.music.score.isFull), (part.music.score.meter.label, true), reason: part.text);
     }
   });
 
@@ -539,6 +601,129 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('a missing time signature shows once it is found', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await goTo(tester, 'three-or-two', (part) => part is Choose && part.hidesMeter);
+    expect(controller(tester).setup.hidesMeter, isTrue);
+    expect(find.bySemanticsLabel(RegExp('The time signature is ./4')), findsNothing);
+    await tap(tester, '4/4');
+    expect(controller(tester).setup.hidesMeter, isTrue);
+    await tap(tester, '3/4');
+    expect(controller(tester).setup.hidesMeter, isFalse);
+    expect(find.bySemanticsLabel(RegExp('The time signature is 3/4')), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('keys are pressed in order, and wrong ones get directions', (tester) async {
+    await goTo(tester, 'piano-keyboard', (part) => part is Press && part.notes.length == 4);
+    Set<int> marked() => tester.widget<Piano>(find.byType(Piano)).marks().keys.toSet();
+
+    expect(controller(tester).asked, 0);
+    // Play doesn't show where the keys are.
+    await tester.tap(find.widgetWithText(PixelButton, 'Play'));
+    await tester.pump();
+    expect(controller(tester).isPlaying, isTrue);
+    expect(tester.widget<Piano>(find.byType(Piano)).sounding(), isNull);
+    await settle(tester);
+    expect(marked(), isEmpty);
+    await pressKey(tester, 3);
+    expect(sound.notes.last, midiPitch(3));
+    expect(find.text('That’s A. Go one white key to the right.'), findsOneWidget);
+    await pressKey(tester, 1);
+    expect(find.text('That’s F. Go 3 white keys to the right.'), findsOneWidget);
+    await pressKey(tester, 3, isBlack: true);
+    expect(sound.notes.last, midiPitch(3) + 1);
+    expect(find.textContaining('That’s a black key'), findsOneWidget);
+    expect(isEnabled(tester, 'Next'), isFalse);
+
+    await pressKey(tester, 4);
+    expect(find.text('Yes, that’s B! Now note 2 of 4.'), findsOneWidget);
+    expect(controller(tester).asked, 1);
+    expect(marked(), {4});
+    expect((controller(tester).isNamed(0), controller(tester).isNamed(1)), (true, false));
+    // Letters work too.
+    for (final key in [LogicalKeyboardKey.keyA, LogicalKeyboardKey.keyG, LogicalKeyboardKey.keyA]) {
+      await tester.sendKeyEvent(key);
+      await tester.pump();
+      await settle(tester);
+    }
+    expect(find.textContaining('Mary Had a Little Lamb'), findsOneWidget);
+    expect((controller(tester).asked, isEnabled(tester, 'Next')), (null, true));
+    await tap(tester, 'Next');
+    await tap(tester, 'Back');
+    expect(marked(), {2, 3, 4});
+    expect(isEnabled(tester, 'Next'), isTrue);
+  });
+
+  testWidgets('without a staff, any key with the right letter will do', (tester) async {
+    final part = Press(
+      '',
+      Music(
+        Music.lineUp([(.quarter, -2)]),
+        hasStaff: false,
+        piano: (from: -2, to: 11, named: const {}),
+      ),
+      praise: '',
+    );
+    expect(part.problem(5, 0, words), isNull);
+    expect(part.problem(4, 0, words), 'That’s B. Go one white key to the right.');
+  });
+
+  testWidgets('a note and its key move together', (tester) async {
+    await goTo(tester, 'piano-keyboard', (part) => part is Explore);
+    Set<int> marked() => tester.widget<Piano>(find.byType(Piano)).marks().keys.toSet();
+    expect(marked(), {3});
+    await dragTo(tester, 0, 6);
+    expect(marked(), {6});
+    await pressKey(tester, 1);
+    expect(controller(tester).score.notes.single.step, 1);
+    expect(marked(), {1});
+  });
+
+  testWidgets('the letter of a key is no giveaway', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await goTo(tester, 'piano-keyboard', (part) => part is Choose);
+    expect(find.bySemanticsLabel('Marked, white key between two black keys'), findsOneWidget);
+    await tap(tester, 'D');
+    expect(find.bySemanticsLabel('Marked, D, white key between two black keys'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('a note can be placed on a ledger line, and only on the right one', (tester) async {
+    await goTo(tester, 'middle-c', (part) => part is Place);
+    await dragTo(tester, 0, 5);
+    await tap(tester, 'Check');
+    expect(find.text('That’s another C. The one to find is 7 places lower.'), findsOneWidget);
+    await dragTo(tester, 0, -4);
+    expect(controller(tester).score.notes.single.step, -4);
+    await tap(tester, 'Check');
+    expect(find.text('That’s A. C is 2 places higher.'), findsOneWidget);
+    await dragTo(tester, 0, -2);
+    await tap(tester, 'Check');
+    expect(find.textContaining('Yes! Middle C'), findsOneWidget);
+  });
+
+  testWidgets('a key works with the arrows and Enter', (tester) async {
+    await goTo(tester, 'middle-c', (part) => part is Press, size: const Size(1200, 800));
+    for (
+      var i = 0;
+      i < 12 &&
+          !Focus.of(tester.element(find.descendant(of: find.byType(Piano), matching: find.byType(MouseRegion)).first))
+              .hasPrimaryFocus;
+      i++
+    ) {
+      await tester.sendKeyEvent(.tab);
+      await tester.pump();
+    }
+    for (var i = 0; i < 4; i++) {
+      await tester.sendKeyEvent(.arrowRight);
+    }
+    await tester.sendKeyEvent(.enter);
+    await tester.pump();
+    await settle(tester);
+    expect(find.textContaining('That’s middle C'), findsOneWidget);
+  });
+
   for (final size in const [
     Size(320, 568),
     Size(375, 550),
@@ -553,17 +738,30 @@ void main() {
         await open(tester, lesson.route, size: size);
         for (final part in lesson.parts) {
           expect(find.text(part.text), findsOneWidget);
-          expect(controller(tester).layout.width, lessThan(tester.getSize(find.byType(StaffView)).width + .1));
-          expect(tester.getRect(staff()).right, lessThan(size.width - 13));
+          if (part.music.hasStaff) {
+            expect(controller(tester).layout.width, lessThan(tester.getSize(find.byType(StaffView)).width + .1));
+          }
+          if (part.music.hasStaff) expect(tester.getRect(staff()).right, lessThan(size.width - 13));
+          if (part.music.piano != null) {
+            expect(tester.getRect(find.byType(Piano)).right, lessThan(size.width - 13));
+            // Wide enough for a finger.
+            expect(tester.widget<Piano>(find.byType(Piano)).layout.keyWidth, greaterThanOrEqualTo(18));
+          }
           switch (part) {
             case Choose(:final answer):
               await tap(tester, answer);
             case Place():
               final from = part.notes[part.moved];
-              final to = [for (var step = -1; step <= 9; step++) step].firstWhere(part.accepts);
+              final (lowest, highest) = part.music.range;
+              final to = [for (var step = lowest; step <= highest; step++) step].firstWhere(part.accepts);
               await dragTo(tester, part.moved, to);
               expect(controller(tester).score.note(part.moved)!.step, to, reason: 'from $from');
               await tap(tester, 'Check');
+            case Press():
+              for (final step in part.notes) {
+                await pressKey(tester, step);
+              }
+              expect(find.text(part.praise), findsOneWidget);
             case Swap():
               final step = stepFor(part);
               for (final value in solve(part, part.music.score, step)!) {

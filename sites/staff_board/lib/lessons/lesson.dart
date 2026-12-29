@@ -1,5 +1,6 @@
 import '../content/words.dart';
 import '../music/score.dart';
+import '../staff/layout.dart';
 import '../staff/setup.dart';
 
 /// A few short parts that teach one thing, and check it along the way.
@@ -18,6 +19,9 @@ class Lesson {
   String get route => '/learn/$id';
 }
 
+/// The keys of a piano, from one white key to another. Those have the same steps as the lines and spaces of a staff.
+typedef Keys = ({int from, int to, Set<int> named});
+
 /// The staff of a part, before anything is done with it.
 class Music {
   const Music(
@@ -28,6 +32,9 @@ class Music {
     this.isCounted = false,
     this.countsHalves = false,
     this.hasSignature = false,
+    this.hasLedger = false,
+    this.hasStaff = true,
+    this.piano,
   });
 
   /// A note's id is its place among the others.
@@ -51,6 +58,18 @@ class Music {
   /// Whether that goes for the "and" between two beats, too.
   final bool countsHalves;
 
+  /// Whether notes can go further above and below the staff than right next to it.
+  final bool hasLedger;
+
+  /// Whether there is a staff. Without one, the notes are only on the piano.
+  final bool hasStaff;
+
+  /// The piano below the staff. Null when there is none.
+  final Keys? piano;
+
+  /// The lowest and the highest place for a note.
+  (int, int) get range => hasLedger ? ledgerRange : staffRange;
+
   /// Puts notes one after another. A step is how far a note is above the bottom line, and null is a rest. The lengths
   /// in [ties] are tied on to the note at that place in the list.
   ///
@@ -59,6 +78,7 @@ class Music {
     List<(NoteValue, int?)> notes, {
     int? bars,
     bool hasSignature = false,
+    Meter? meter,
     Map<int, NoteValue> ties = const {},
   }) {
     final length = [...notes.map((note) => note.$1), ...ties.values].fold(0, (sum, value) => sum + value.ticks);
@@ -72,8 +92,8 @@ class Music {
       at += value.ticks + (tiedTo?.ticks ?? 0);
     }
     // Where nothing shows the bars, shorter ones leave less room over at the end.
-    final Meter meter = bars == null && !hasSignature ? .twoFour : .fourFour;
-    return Score(meter: meter, bars: bars ?? ((isShort ? 8 : length) / meter.ticks).ceil(), notes: placed);
+    final Meter shown = meter ?? (bars == null && !hasSignature ? .twoFour : .fourFour);
+    return Score(meter: shown, bars: bars ?? ((isShort ? 8 : length) / shown.ticks).ceil(), notes: placed);
   }
 }
 
@@ -98,6 +118,7 @@ sealed class Part {
     Set<int> hidden = const {},
     bool hidesAdded = false,
     Count count = .shown,
+    bool hidesMeter = false,
   }) => .lesson(
     music.score,
     hasBars: music.hasBars,
@@ -111,6 +132,9 @@ sealed class Part {
     names: music.names,
     count: music.isCounted ? count : .off,
     countsHalves: music.countsHalves,
+    hasStaff: music.hasStaff,
+    hasLedger: music.hasLedger,
+    hidesMeter: hidesMeter,
   );
 }
 
@@ -151,6 +175,7 @@ class Choose extends Question {
     required this.hint,
     this.asked = const {0},
     this.hasLetters = true,
+    this.hidesMeter = false,
   });
 
   final List<String> choices;
@@ -165,9 +190,40 @@ class Choose extends Question {
   /// Whether the other notes have their letters.
   final bool hasLetters;
 
+  /// Whether the question is about the time signature.
+  final bool hidesMeter;
+
   @override
-  StaffSetup get setup =>
-      _setup(hidden: asked, labeled: hasLetters ? _all.difference(asked) : const {}, count: .secret);
+  StaffSetup get setup => _setup(
+    hidden: asked,
+    labeled: hasLetters ? _all.difference(asked) : const {},
+    count: .secret,
+    hidesMeter: hidesMeter,
+  );
+}
+
+/// Asks to press the piano keys of all the notes, in order.
+class Press extends Question {
+  const Press(super.text, super.music, {required super.praise});
+
+  @override
+  StaffSetup get setup => _setup(hidden: _all);
+
+  /// Without a staff, there is nothing to say which of the keys with the same letter it should be.
+  bool _accepts(int step, int goal) => music.hasStaff ? step == goal : pitchName(step)[0] == pitchName(goal)[0];
+
+  /// What the star says about a key. Null when it is the right one for the note at [index].
+  String? problem(int step, int index, Words words) {
+    if (_accepts(step, notes[index])) return null;
+    final piano = music.piano!;
+    final goal = [for (var at = piano.from; at <= piano.to; at++) at]
+        .where((at) => _accepts(at, notes[index]))
+        .reduce((best, at) => (at - step).abs() < (best - step).abs() ? at : best);
+    final far = (goal - step).abs();
+    final values = {'letter': pitchName(step)[0], 'count': far};
+    if (far == 1) return goal > step ? words('one key right', values) : words('one key left', values);
+    return goal > step ? words('keys right', values) : words('keys left', values);
+  }
 }
 
 /// A question that is answered on the staff.
@@ -179,35 +235,43 @@ sealed class Task extends Question {
 }
 
 /// What the star says about a note in the wrong place: where it is, and which way to go to the [goal].
-String _explainPlace(int step, String goal, Words words) {
-  // The nearest right place. Lessons stay on the staff.
-  final target = [for (var at = -1; at <= 9; at++) at]
-      .where((at) => pitchName(at)[0] == goal)
-      .reduce((best, at) => (at - step).abs() < (best - step).abs() ? at : best);
+String _explainPlace(int step, String goal, Words words, {required (int, int) range, int? exactly}) {
+  final (lowest, highest) = range;
+  // The nearest right place, unless only one is.
+  final target =
+      exactly ??
+      [for (var at = lowest; at <= highest; at++) at]
+          .where((at) => pitchName(at)[0] == goal)
+          .reduce((best, at) => (at - step).abs() < (best - step).abs() ? at : best);
   final far = (target - step).abs();
   final values = {'letter': pitchName(step)[0], 'goal': goal, 'count': far};
+  if (pitchName(step)[0] == goal) {
+    return target > step ? words('other one higher', values) : words('other one lower', values);
+  }
   if (far == 1) return target > step ? words('one place higher', values) : words('one place lower', values);
   return target > step ? words('places higher', values) : words('places lower', values);
 }
 
 /// Asks to put the last note on a letter.
 class Place extends Task {
-  const Place(super.text, super.music, {required super.praise, required this.letter});
+  const Place(super.text, super.music, {required super.praise, required this.letter, this.exactly});
 
   final String letter;
+
+  /// The one line or space that is right. Null when all of them with that letter are.
+  final int? exactly;
 
   int get moved => notes.length - 1;
 
   @override
   StaffSetup get setup => _setup(movable: {moved}, hidden: {moved}, labeled: _all.difference({moved}));
 
-  /// Every line and space with that letter counts.
-  bool accepts(int step) => pitchName(step)[0] == letter;
+  bool accepts(int step) => exactly == null ? pitchName(step)[0] == letter : step == exactly;
 
   @override
   String? problem(Score score, Words words) {
     final step = score.note(moved)!.step;
-    return accepts(step) ? null : _explainPlace(step, letter, words);
+    return accepts(step) ? null : _explainPlace(step, letter, words, range: music.range, exactly: exactly);
   }
 }
 
@@ -248,7 +312,7 @@ class Swap extends Task {
     }
     if (letter case final letter?) {
       final wrong = added.where((note) => note.letter != letter).firstOrNull;
-      if (wrong != null) return _explainPlace(wrong.step, letter, words);
+      if (wrong != null) return _explainPlace(wrong.step, letter, words, range: music.range);
     }
     return null;
   }

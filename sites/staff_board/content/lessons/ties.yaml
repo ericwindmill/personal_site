@@ -76,7 +76,7 @@ parts:
     praise: Yes! A dotted half note lasts 3 beats. 1 is in the first bar, and 2 are in the next.
 
 ending:
-  tell: You can read ties! In Free Play, put a long note across a bar line, and it gets a tie.
+  tell: You can read ties! So far, every bar had 4 beats. Next, meet bars with 3 beats, or just 2.
   bars: 2
   notes: [G4 half, B4, D5 quarter + half, G4 half]
   count: true

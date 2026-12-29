@@ -25,7 +25,10 @@ class StaffSetup {
       lit = const {},
       names = const {},
       count = .off,
-      countsHalves = false;
+      countsHalves = false,
+      hasStaff = true,
+      hasLedger = true,
+      hidesMeter = false;
 
   const StaffSetup.lesson(
     this.score, {
@@ -40,6 +43,9 @@ class StaffSetup {
     this.names = const {},
     this.count = .off,
     this.countsHalves = false,
+    this.hasStaff = true,
+    this.hasLedger = false,
+    this.hidesMeter = false,
   }) : isPlain = !hasBars,
        hasSignature = hasBars || hasSignature;
 
@@ -78,6 +84,15 @@ class StaffSetup {
   /// Whether the "and" between two beats is counted too.
   final bool countsHalves;
 
+  /// Whether the notes are on a staff. In lessons, they can also be on a piano alone.
+  final bool hasStaff;
+
+  /// Whether notes can go further above and below the staff than right next to it.
+  final bool hasLedger;
+
+  /// Whether the time signature is a question.
+  final bool hidesMeter;
+
   /// The same staff once the question is answered, with the notes where they are in [score].
   StaffSetup revealed(Score score) => .lesson(
     score,
@@ -88,5 +103,22 @@ class StaffSetup {
     names: names,
     count: count == .off ? .off : .shown,
     countsHalves: countsHalves,
+    hasStaff: hasStaff,
+    hasLedger: hasLedger,
+  );
+
+  /// The same staff once the letter of one note is no question anymore. For notes that only stay put.
+  StaffSetup naming(int id) => .lesson(
+    score,
+    hasBars: !isPlain,
+    hasSignature: hasSignature,
+    labeled: {...labeled, id},
+    hidden: hidden.difference({id}),
+    lit: lit,
+    names: names,
+    count: count,
+    countsHalves: countsHalves,
+    hasStaff: hasStaff,
+    hasLedger: hasLedger,
   );
 }

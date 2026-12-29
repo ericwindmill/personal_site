@@ -85,10 +85,13 @@ class _NoteShape {
 
 /// The lines, clefs, bar lines and time signature: everything that never moves.
 class EmptyStaffPainter extends CustomPainter {
-  const EmptyStaffPainter(this.layout, this.art);
+  const EmptyStaffPainter(this.layout, this.art, {this.hidesMeter = false});
 
   final StaffLayout layout;
   final Art art;
+
+  /// Whether there is a question mark in place of the time signature.
+  final bool hidesMeter;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -110,6 +113,14 @@ class EmptyStaffPainter extends CustomPainter {
       _paintInk(canvas, 'clef', Offset(1.8 * s, layout.y(2, row)));
     }
     if (!layout.hasSignature) return;
+    if (hidesMeter) {
+      return _text(
+        canvas,
+        '?',
+        Offset(4.6 * s, layout.y(4, 0)),
+        TextStyle(fontFamily: 'Jersey 15', fontSize: 4 * s, height: 1, color: gold),
+      );
+    }
     _paintInk(canvas, 'digit${layout.meter.beats}', Offset(4.6 * s, layout.y(8, 0)));
     _paintInk(canvas, 'digit4', Offset(4.6 * s, layout.y(4, 0)));
   }
@@ -121,7 +132,8 @@ class EmptyStaffPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(EmptyStaffPainter oldDelegate) => oldDelegate.layout != layout;
+  bool shouldRepaint(EmptyStaffPainter oldDelegate) =>
+      oldDelegate.layout != layout || oldDelegate.hidesMeter != hidesMeter;
 }
 
 /// Everything on the staff that can move.
@@ -196,8 +208,8 @@ class MusicPainter extends CustomPainter {
       final next = engraving.pieces[i + 1];
       _paintTie(canvas, controller.sprite(piece), controller.sprite(next), _colors(piece).$2);
     }
-    if (controller.showsSelection) {
-      final id = controller.selected?.id;
+    if (controller.showsSelection || controller.asked != null) {
+      final id = controller.asked ?? controller.selected?.id;
       final chosen = shapes.entries.where((entry) => entry.key.note.id == id);
       for (final MapEntry(value: shape) in chosen) {
         _paintCorners(canvas, shape.bounds.inflate(.6 * s));
@@ -311,7 +323,7 @@ class MusicPainter extends CustomPainter {
       _text(
         canvas,
         isHalf ? '&' : '${(tick - from) ~/ ticksPerBeat + 1}',
-        Offset(_layout.x(tick), _layout.y(0, _layout.rowOf(tick)) + 2.7 * s),
+        Offset(_layout.x(tick), _layout.belowY(_layout.rowOf(tick))),
         TextStyle(
           fontFamily: 'Jersey 15',
           fontSize: isHalf ? 1.5 * s : 2 * s,
@@ -330,7 +342,7 @@ class MusicPainter extends CustomPainter {
       _text(
         canvas,
         piece.note.letter,
-        Offset(controller.sprite(piece).at.dx, _layout.y(0, _layout.rowOf(piece.start)) + 2.7 * s),
+        Offset(controller.sprite(piece).at.dx, _layout.belowY(_layout.rowOf(piece.start))),
         TextStyle(fontFamily: 'Jersey 15', fontSize: 2 * s, height: 1, color: pitchColor(piece.note.step)),
       );
     }

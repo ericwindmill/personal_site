@@ -9,6 +9,7 @@ import '../look/box.dart';
 import '../look/colors.dart';
 import '../look/move_buttons.dart';
 import '../music/score.dart';
+import '../piano/piano.dart';
 import '../sound/sound.dart';
 import '../staff/controller.dart';
 import '../staff/palette.dart';
@@ -56,6 +57,9 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
   /// The staff when it was last checked.
   Score? _checked;
 
+  /// The notes of a [Press] whose key was found, by their id.
+  var _found = 0;
+
   /// The wrong answers so far. They can't be picked again.
   final _wrong = <String>{};
 
@@ -83,6 +87,7 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
   @override
   void initState() {
     super.initState();
+    _askForKey();
     _explain();
   }
 
@@ -92,7 +97,7 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
     final vignettes = switch (_part) {
       Explore() || Place() => const [Vignette.pitch],
       Swap() => const [Vignette.swap, Vignette.takeOff],
-      Tell() || Choose() => const <Vignette>[],
+      Tell() || Choose() || Press() => const <Vignette>[],
     };
     widget.tutorial.show(context, vignettes, hasButtons: true);
   });
@@ -162,6 +167,7 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
     setState(() {
       _index = index;
       _wrong.clear();
+      _found = 0;
       _verdict = switch (_part) {
         Question(:final praise) when _isAnswered => (text: praise, isRight: true),
         _ => null,
@@ -170,6 +176,7 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
     final setup = _part.setup;
     final answered = _answered[index];
     _controller.show(answered == null ? setup : setup.revealed(answered));
+    _askForKey();
     _say(_verdict?.text ?? _part.text);
     _explain();
   }
@@ -185,6 +192,48 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
     if (isRight) _finishQuestion();
     _say(_verdict!.text);
     _moveFocus();
+  }
+
+  /// Marks the note to press a key for, when there is more than one.
+  void _askForKey() {
+    if (_part case Press(:final notes) when notes.length > 1 && !_isAnswered) _controller.asked = _found;
+  }
+
+  void _pressKey(PianoKey key) {
+    _controller
+      ..stop()
+      ..sound.playNote(keyPitch(key));
+    final part = _part;
+    if (part is Explore && !key.isBlack) {
+      // The note goes to the key.
+      final note = _controller.score.notes.first;
+      if (key.step >= _controller.layout.lowestStep && key.step <= _controller.layout.highestStep) {
+        _controller.press(() => _controller.changePitch(key.step - note.step));
+      }
+      return;
+    }
+    if (part is! Press || _isAnswered) return;
+    final problem = key.isBlack ? _words('black key') : part.problem(key.step, _found, _words);
+    if (problem != null) {
+      setState(() => _verdict = (text: problem, isRight: false));
+      _say(problem);
+      return;
+    }
+    final isLast = _found == part.notes.length - 1;
+    final text = isLast
+        ? part.praise
+        : _words('right key', {'letter': pitchName(key.step)[0], 'number': _found + 2, 'count': part.notes.length});
+    setState(() {
+      _found++;
+      _verdict = (text: text, isRight: true);
+    });
+    if (isLast) {
+      _finishQuestion();
+      _moveFocus();
+    } else {
+      _controller.name(_found - 1, next: _found);
+    }
+    _say(text);
   }
 
   void _check() {
@@ -215,6 +264,17 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
       final letter = event.logicalKey.keyLabel.toUpperCase();
       if (choices.contains(letter)) {
         _choose(letter);
+        return .handled;
+      }
+    }
+    if (_part case Press(:final notes, :final music) when !_isAnswered) {
+      final letter = event.logicalKey.keyLabel.toUpperCase();
+      final piano = music.piano!;
+      // Several keys can have the same letter. The one that is asked for goes first.
+      final steps = [notes[_found], for (var step = piano.from; step <= piano.to; step++) step];
+      final step = steps.where((step) => pitchName(step)[0] == letter).firstOrNull;
+      if (step != null) {
+        _pressKey((step: step, isBlack: false));
         return .handled;
       }
     }
@@ -262,7 +322,7 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
       _star(isSmall: isSmall),
       // The star flies above the staff, clear of its own words.
       if (!isSmall) const SizedBox(),
-      _staff(),
+      _music(pianoHeight: isSmall ? 92 : 140),
       _buttons(isSmall: isSmall),
     ],
   );
@@ -274,7 +334,7 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
       Row(
         spacing: 18,
         children: [
-          Expanded(flex: 6, child: _staff()),
+          Expanded(flex: 6, child: _music(pianoHeight: 72)),
           Expanded(
             flex: 5,
             child: Column(spacing: 10, children: [_star(isSmall: true), _buttons(isSmall: true)]),
@@ -356,11 +416,76 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
     );
   }
 
+  /// The staff, the piano, or both.
+  Widget _music({required double pianoHeight}) {
+    final Music(:hasStaff, :piano) = _part.music;
+    if (piano == null) return _staff();
+    return Column(
+      spacing: 8,
+      children: [
+        if (hasStaff) _staff(),
+        LayoutBuilder(
+          builder: (_, constraints) {
+            final layout = PianoLayout(constraints.maxWidth, from: piano.from, to: piano.to, height: pianoHeight);
+            final keys = Piano(
+              layout,
+              named: piano.named,
+              marks: _marks,
+              sounding: _sounding,
+              frames: _controller.frames,
+              hidesNames: switch (_part) {
+                Choose(:final asked) => asked.isNotEmpty && !_isAnswered,
+                Place() => !_isAnswered,
+                _ => false,
+              },
+              onPress: _pressKey,
+            );
+            if (hasStaff) return Center(child: keys);
+            // The star flies over the keys.
+            _controller
+              ..resize(Size(constraints.maxWidth, double.infinity))
+              ..overKey = (step) => layout.white(step).topCenter;
+            return Center(
+              child: _stage.insteadOfStaff(size: layout.size, child: keys),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  /// The piano keys that stand out: those of the notes, as long as they aren't the answer.
+  Map<int, KeyMark> _marks() {
+    final notes = _controller.shown.notes;
+    return switch (_part) {
+      Press() when !_isAnswered => {for (final note in notes.take(_found)) note.step: (isNamed: true)},
+      // The note has to go to this key.
+      Place(:final exactly?) => {exactly: (isNamed: _isAnswered)},
+      _ => {for (final note in notes) note.step: (isNamed: _controller.isNamed(note.id))},
+    };
+  }
+
+  /// The key of the note that the music is at. It comes up for a moment before the next one. As long as finding a key or
+  /// its place is the question, Play doesn't give that away.
+  int? _sounding() {
+    if (_part is Press || _part is Place) {
+      if (!_isAnswered) return null;
+    }
+    final playhead = _controller.playhead;
+    if (playhead == null) return null;
+    return _controller.score.notes
+        .where((note) => note.start <= playhead && playhead < note.end - .25)
+        .firstOrNull
+        ?.step;
+  }
+
   Widget _staff() {
     final names = _part.music.names.toList()..sort();
     final canMove = _isMovable && !_isAnswered;
     final label = [
       canMove ? _words('staff to move on') : _words('staff'),
+      if (_controller.setup.hasSignature && !_controller.setup.hidesMeter)
+        _words('staff meter', {'meter': _controller.score.meter.label}),
       if (names.isNotEmpty) _words('staff names', {'names': names.map((step) => pitchName(step)[0]).join(', ')}),
     ].join(' ');
     return Row(
@@ -393,7 +518,7 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
   bool get _isMovable => switch (_part) {
     Explore() || Place() => true,
     Swap(:final letter) => letter != null,
-    Tell() || Choose() => false,
+    Tell() || Choose() || Press() => false,
   };
 
   /// The notes to swap rests for, and a button to try again. They dim once the answer is right.
@@ -462,7 +587,7 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
           // Takes its room even when empty, so the other buttons stay under the same finger.
           if (part is Swap)
             _boxes(part, isSmall: isSmall)
-          else
+          else if (part.music.piano == null || part is Choose)
             SizedBox(
               height: height,
               child: Row(spacing: gap, children: answers),
