@@ -60,5 +60,5 @@ parts:
     praise: Yes! You went from middle C up to the next C, a whole octave.
 
 ending:
-  tell: You can read notes above and below the staff! There’s room for them in Free Play, too.
+  tell: You can read notes above and below the staff! Next, meet a clef for even lower ones.
   notes: [C4, E4, G4, C5, E5, G5, C6]

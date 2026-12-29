@@ -78,8 +78,8 @@ class Piano extends StatefulWidget {
   /// The keys that stand out, at this moment.
   final Map<int, KeyMark> Function() marks;
 
-  /// The key that the music is at.
-  final int? Function() sounding;
+  /// The keys that the music is at.
+  final Set<int> Function() sounding;
 
   /// Ticks when either of those may have changed.
   final Listenable frames;
@@ -221,7 +221,7 @@ class _PianoPainter extends CustomPainter {
 
     for (final step in layout.steps) {
       final mark = marks[step];
-      final isDown = sounding == step || down == (step: step, isBlack: false);
+      final isDown = sounding.contains(step) || down == (step: step, isBlack: false);
       final color = mark != null && !mark.isNamed ? restColor : pitchColor(step);
       // Pale until it is pressed, and then deeper than its note, because the notes are light to stand out in the dark.
       final fill = isDown

@@ -192,7 +192,7 @@ class StaffController extends ChangeNotifier {
     _setup = setup;
     _selected = setup.movable?.firstOrNull ?? -1;
     _hasButtons = false;
-    asked = null;
+    asked = const {};
     _sprites.clear();
     _reset(setup.score);
   }
@@ -202,16 +202,16 @@ class StaffController extends ChangeNotifier {
     _setup = _setup.revealed(_score);
     selectionShown.value = _hasButtons = false;
     _let = null;
-    asked = null;
+    asked = const {};
     frames.tick();
     notifyListeners();
   }
 
-  /// The note that a question is at, when it goes through several.
-  int? asked;
+  /// The notes that a question is at, when it goes through several. There are two when both hands play at once.
+  Set<int> asked = const {};
 
-  /// Gives away the letter of one note, and goes on to the [next] one.
-  void name(int id, {int? next}) {
+  /// Gives away the letter of one note, and goes on to the [next] ones.
+  void name(int id, {Set<int> next = const {}}) {
     _setup = _setup.naming(id);
     asked = next;
     frames.tick();
@@ -256,9 +256,9 @@ class StaffController extends ChangeNotifier {
 
   /// How visible each rest is, from 0 to 1. New ones fade in.
   double restFade(Rest rest) => _rests[_restKey(rest)] ?? 1;
-  final Map<(int, NoteValue, bool), double> _rests = {};
+  final Map<(int, NoteValue, Clef, bool), double> _rests = {};
 
-  (int, NoteValue, bool) _restKey(Rest rest) => (rest.start, rest.value, rest.isWholeBar);
+  (int, NoteValue, Clef, bool) _restKey(Rest rest) => (rest.start, rest.value, rest.clef, rest.isWholeBar);
 
   /// Where the music is while it plays, in ticks. Null when it doesn't.
   double? get playhead => _playSeconds == null ? null : max(0, _playSeconds! / _secondsPerTick);
@@ -306,6 +306,15 @@ class StaffController extends ChangeNotifier {
   };
 
   bool isHeld(int id) => _drag != null && _drag!.hasMoved && _drag!.note.id == id;
+
+  /// The lowest and the highest step that a note can move to.
+  (int, int) stepsFor(Note note) => _score.stepsFor(note, hasLedger: _setup.hasLedger);
+
+  /// Where a note is on the staff, and on which one when there are two.
+  String placeOf(Note note) => [
+    placeName(note.place),
+    if (_score.isGrand) note.clef == .treble ? 'treble staff' : 'bass staff',
+  ].join(', ');
 
   bool canUse(Meter meter) => _score.withMeter(meter).fits;
 
@@ -416,17 +425,19 @@ class StaffController extends ChangeNotifier {
   void _relayout() {
     // Before the first size is known, there is nothing to fit.
     if (_room.isEmpty) return;
+    final clefs = _score.clefs;
     _layout = _setup.isPlain
         ? .plain(
             _room.width,
             meter: _score.meter,
             bars: _score.bars,
+            clefs: clefs,
             hasNames: _setup.names.isNotEmpty,
             hasSignature: _setup.hasSignature,
             hasLedger: _setup.hasLedger,
           )
         : !_setup.isFree
-        ? .lesson(_room.width, meter: _score.meter, bars: _score.bars, hasLedger: _setup.hasLedger)
+        ? .lesson(_room.width, meter: _score.meter, bars: _score.bars, clefs: clefs, hasLedger: _setup.hasLedger)
         : .fit(_room.width, height: _room.height, meter: _score.meter, bars: _score.bars);
     _place();
     for (final sprite in _sprites.values) {
@@ -441,11 +452,11 @@ class StaffController extends ChangeNotifier {
 
     final tips = <String, double>{};
     for (final (first, second) in engraving.beams) {
-      final (a, b) = (first.note.step, second.note.step);
+      final (a, b) = (first.note.place, second.note.place);
       // The note furthest from the middle line decides which way both stems go.
       final sign = (a + b) / 2 < 4 ? -1 : 1;
-      final row = layout.rowOf(first.start);
-      final (yA, yB) = (layout.y(a, row), layout.y(b, row));
+      final (row, clef) = (layout.rowOf(first.start), first.note.clef);
+      final (yA, yB) = (layout.y(a, row, clef), layout.y(b, row, clef));
       var (tipA, tipB) = (yA + sign * 3.3 * s, yB + sign * 3.3 * s);
       // Beams only lean a little. The shorter stem grows to make up for it.
       final lean = .6 * s;
@@ -463,8 +474,8 @@ class StaffController extends ChangeNotifier {
     final stale = {..._sprites.keys};
     for (final piece in engraving.pieces) {
       stale.remove(piece.key);
-      final at = Offset(layout.x(piece.start), layout.y(piece.note.step, layout.rowOf(piece.start)));
-      final tip = tips[piece.key] ?? stemTip(piece.note.step, s);
+      final at = Offset(layout.x(piece.start), layout.y(piece.note.place, layout.rowOf(piece.start), piece.note.clef));
+      final tip = tips[piece.key] ?? stemTip(piece.note.place, s);
       final isNew = !_sprites.containsKey(piece.key);
       // A note that splits at a bar line grows its second half out of the first.
       final parent = piece.index == 0 ? null : _sprites['${piece.note.id}/${piece.index - 1}'];
@@ -601,8 +612,7 @@ class StaffController extends ChangeNotifier {
   bool _isPressed = false;
 
   String _describeSelected() => switch (selected) {
-    final note? =>
-      'Selected: ${note.value.label}, ${_score.timeName(note.start)}, ${note.letter}, ${placeName(note.step)}.',
+    final note? => 'Selected: ${note.value.label}, ${_score.timeName(note.start)}, ${note.letter}, ${placeOf(note)}.',
     null => 'The staff is empty.',
   };
 
@@ -624,15 +634,16 @@ class StaffController extends ChangeNotifier {
     final from = selected;
     if (from == null || !canMove(from.id)) return;
     final step = from.step + steps;
-    if (step < layout.lowestStep || step > layout.highestStep) {
+    final (lowest, highest) = stepsFor(from);
+    if (step < lowest || step > highest) {
       return _finish(from, steps > 0 ? words('as high as it goes') : words('as low as it goes'), isTrouble: true);
     }
-    final note = from.on(step);
+    final note = _score.shift(from, step);
     // On the note itself, screen readers already read the new pitch, because it is the value of the slider.
     _change(
       _score.remove(from.id).insert(note),
       note,
-      _isPressed ? words('now at', {'where': '${isNamed(note.id) ? '${note.letter}, ' : ''}${placeName(step)}'}) : null,
+      _isPressed ? words('now at', {'where': '${isNamed(note.id) ? '${note.letter}, ' : ''}${placeOf(note)}'}) : null,
     );
   }
 
@@ -658,7 +669,7 @@ class StaffController extends ChangeNotifier {
     final from = selected;
     if (from == null) return add(value);
     if (value == from.value) return _finish(from, words('already that long', {'length': value.withArticle}));
-    final note = Note(id: from.id, start: from.start, value: value, step: from.step);
+    final note = Note(id: from.id, start: from.start, value: value, step: from.step, clef: from.clef);
     _change(_score.remove(from.id).insert(note), note, words('new length', {'length': value.withArticle}));
   }
 
@@ -671,7 +682,8 @@ class StaffController extends ChangeNotifier {
       id: _nextId++,
       start: _setup.isFree ? from?.end ?? 0 : empty,
       value: value ?? from?.value ?? .quarter,
-      step: from?.step ?? 2,
+      step: from?.step ?? _score.clefs.first.bottom + 2,
+      clef: from?.clef ?? _score.clefs.first,
     );
     _change(
       _score.insert(note),
@@ -772,7 +784,7 @@ class StaffController extends ChangeNotifier {
     final grab = isTouch ? const Offset(0, -46) : Offset.zero;
     _drag = Drag._(
       original: _score,
-      note: Note(id: _nextId++, start: 0, value: value, step: 0),
+      note: Note(id: _nextId++, start: 0, value: value, step: _score.clefs.first.bottom, clef: _score.clefs.first),
       isNew: true,
       at: point + grab,
       grab: grab,
@@ -787,10 +799,9 @@ class StaffController extends ChangeNotifier {
     drag.at = point + drag.grab;
     if (!_setup.canAdd) {
       // Only up and down, and never off the staff.
-      drag.at = Offset(
-        layout.x(drag.note.start),
-        drag.at.dy.clamp(layout.y(layout.highestStep, 0), layout.y(layout.lowestStep, 0)),
-      );
+      final (lowest, highest) = stepsFor(drag.note);
+      double y(int step) => layout.noteY(_score.shift(drag.note, step));
+      drag.at = Offset(layout.x(drag.note.start), drag.at.dy.clamp(y(highest), y(lowest)));
     }
     if (!drag.hasMoved) {
       if ((point - drag._start).distance < 4) return;
@@ -802,7 +813,7 @@ class StaffController extends ChangeNotifier {
 
   /// Works out what dropping here would do.
   void _aim(Drag drag) {
-    final spot = layout.locate(drag.at.dx, drag.at.dy);
+    final spot = layout.locate(drag.at.dx, drag.at.dy, on: _score.isTogether ? drag.note.clef : null);
     final home = drag.isNew ? null : drag.note.start;
     if (spot == null) {
       drag
@@ -819,7 +830,9 @@ class StaffController extends ChangeNotifier {
         replacing: drag._replacing,
       );
       final heardStep = drag.note.step;
-      final note = drag.note = drag.note.on(spot.step);
+      final (lowest, highest) = _score.stepsOn(spot.clef, hasLedger: _setup.hasLedger);
+      final step = (spot.place + spot.clef.bottom).clamp(lowest, highest);
+      final note = drag.note = drag.note.on(step, spot.clef);
       // Every line and space can be heard on the way, because the notes are what lessons are about.
       if (!_setup.canAdd && note.step != heardStep) sound.playNote(midiPitch(note.step));
       final result = landing.apply(drag.original, note);
@@ -895,8 +908,8 @@ class _Frames extends ChangeNotifier {
 }
 
 /// Where the stem of a note on its own ends, from its head. Up is negative.
-double stemTip(int step, double space) {
+double stemTip(int place, double space) {
   // Notes far off the staff have stems that reach its middle line.
-  final length = max(3.5, (step - 4).abs() / 2) * space;
-  return step < 4 ? -length : length;
+  final length = max(3.5, (place - 4).abs() / 2) * space;
+  return place < 4 ? -length : length;
 }

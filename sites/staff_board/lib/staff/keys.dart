@@ -100,9 +100,9 @@ class StaffKeys extends StatelessWidget {
           if (!controller.setup.isFree && !controller.setup.isPlain)
             for (final rest in controller.engraving.rests)
               Positioned.fromRect(
-                key: ValueKey('rest ${rest.start}'),
+                key: ValueKey('rest ${rest.start} ${rest.clef}'),
                 rect: Rect.fromCenter(
-                  center: Offset(layout.x(rest.start), layout.y(4, layout.rowOf(rest.start))),
+                  center: Offset(layout.x(rest.start), layout.y(4, layout.rowOf(rest.start), rest.clef)),
                   width: 3 * s,
                   height: 3 * s,
                 ),
@@ -111,6 +111,7 @@ class StaffKeys extends StatelessWidget {
                   label: [
                     controller.setup.count == .secret ? 'Rest' : 'Rest: ${rest.value.kind}',
                     controller.score.timeName(rest.start),
+                    if (controller.score.isGrand) rest.clef == .treble ? 'treble staff' : 'bass staff',
                   ].join(', '),
                   child: const SizedBox.expand(),
                 ),
@@ -119,7 +120,7 @@ class StaffKeys extends StatelessWidget {
             Positioned.fromRect(
               key: ValueKey(note.id),
               rect: Rect.fromCenter(
-                center: Offset(layout.x(note.start), layout.y(note.step, layout.rowOf(note.start))),
+                center: Offset(layout.x(note.start), layout.noteY(note)),
                 width: 3 * s,
                 height: 3 * s,
               ),
@@ -142,10 +143,14 @@ class StaffKeys extends StatelessWidget {
     final score = controller.score;
     final perBar = score.meter.ticks;
     final isTied = note.start ~/ perBar != (note.end - 1) ~/ perBar;
-    final isHighest = note.step == controller.layout.highestStep;
-    final isLowest = note.step == controller.layout.lowestStep;
+    final (lowest, highest) = controller.stepsFor(note);
+    final isHighest = note.step == highest;
+    final isLowest = note.step == lowest;
     final hasName = controller.isNamed(note.id);
-    String pitch(int step) => '${hasName ? '${pitchName(step)[0]}, ' : ''}${placeName(step)}';
+    String pitch(int step) {
+      final there = score.shift(note, step);
+      return '${hasName ? '${there.letter}, ' : ''}${controller.placeOf(there)}';
+    }
 
     if (!controller.canMove(note.id)) {
       final setup = controller.setup;
@@ -156,7 +161,14 @@ class StaffKeys extends StatelessWidget {
         .off => note.label,
       };
       final when = setup.isPlain ? null : score.timeName(note.start);
-      return Semantics(label: 'Note: ${[?length, ?when, pitch(note.step)].join(', ')}', child: const SizedBox.expand());
+      final other = score.isTogether
+          ? score.notes.where((other) => other.start == note.start && other.id != note.id).firstOrNull
+          : null;
+      final together = other == null ? null : 'together with one on the other staff';
+      return Semantics(
+        label: 'Note: ${[?length, ?when, pitch(note.step), ?together].join(', ')}',
+        child: const SizedBox.expand(),
+      );
     }
 
     return Semantics(
