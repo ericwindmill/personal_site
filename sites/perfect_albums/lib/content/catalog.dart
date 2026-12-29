@@ -40,7 +40,7 @@ class Album {
   /// so a bad entry fails the build instead of publishing half-finished.
   factory Album.parse(String slug, String source, {String? cover, String folder = 'albums'}) {
     final file = '$folder/$slug.md';
-    final match = RegExp(r'^---\r?\n(.*?)\r?\n---\r?\n(.*)$', dotAll: true).firstMatch(source);
+    final match = RegExp(r'^---\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n(.*))?$', dotAll: true).firstMatch(source);
     final front = match == null ? null : loadYaml(match.group(1)!);
     if (front is! YamlMap) throw FormatException('$file needs front matter between --- lines');
 
@@ -80,7 +80,7 @@ class Album {
       ],
       tracks: list('tracks'),
       links: {for (final entry in (links ?? const {}).entries) '${entry.key}': '${entry.value}'},
-      html: markdownToHtml(match!.group(2)!.trim(), extensionSet: ExtensionSet.gitHubWeb).trim(),
+      html: markdownToHtml((match!.group(2) ?? '').trim(), extensionSet: ExtensionSet.gitHubWeb).trim(),
       isPlaceholder: flag('placeholder'),
       isHidden: flag('hidden'),
       found: optional('found'),

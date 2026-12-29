@@ -39,6 +39,12 @@ void main() {
     expect(album.html, isEmpty);
   });
 
+  test('an album can end right after its front matter, without a line break', () {
+    final source = _album();
+    final end = source.indexOf('\n---', 3) + 4;
+    expect(Album.parse('x', source.substring(0, end)).html, isEmpty);
+  });
+
   test('hidden albums show up nowhere', () {
     Album hidden(String slug, String artist) =>
         Album.parse(slug, _album(artists: artist).replaceFirst('year:', 'hidden: true\nyear:'));
