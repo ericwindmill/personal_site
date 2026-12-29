@@ -98,7 +98,7 @@ class Wall extends StatefulComponent {
             'background': white,
             'color': black,
             'font-size': '22px',
-            'font-weight': '900',
+            'font-weight': '500',
             'letter-spacing': '-.03em',
           },
         ),
@@ -305,7 +305,7 @@ class Wall extends StatefulComponent {
         css('.caption .heavy').styles(raw: {'font-size': '19px', 'font-weight': '900'}),
       ]),
     ]),
-    css('.nothing .heavy').styles(raw: {'font-size': 'clamp(34px, 5vw, 72px)'}),
+    css('.nothing .medium').styles(raw: {'font-size': 'clamp(34px, 5vw, 72px)'}),
     css('.nothing .pill').styles(raw: {'margin-top': '24px'}),
   ];
 }
@@ -424,7 +424,7 @@ class _WallState extends State<Wall> with ViewTransitionMixin {
         _toolbar(shown.length),
         if (shown.isEmpty)
           div(classes: 'nothing', [
-            p(classes: 'heavy', [.text('Nothing is that perfect.')]),
+            p(classes: 'medium', [.text('Nothing is that perfect.')]),
             button(type: .button, classes: 'pill', onClick: _reset, [.text('Show all albums')]),
           ])
         else if (_filter.layout == .list)

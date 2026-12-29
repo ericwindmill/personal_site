@@ -91,7 +91,7 @@ class Scrubber extends StatefulComponent {
             'transition': 'opacity .15s, transform .15s',
           },
         ),
-        css('.heavy').styles(raw: {'font-size': 'min(44px, 9vw)', 'line-height': '.9'}),
+        css('.medium').styles(raw: {'font-size': 'min(44px, 9vw)', 'line-height': '.9'}),
       ]),
       css('&.held .bubble').styles(raw: {'opacity': '1', 'transform': 'translate(0, -50%)'}),
       css.media(touch, [
@@ -253,7 +253,7 @@ class _ScrubberState extends State<Scrubber> {
           // Kept away from the ends so it never leaves the screen.
           styles: Styles(raw: {'top': 'clamp(56px, ${_top(current)}, calc(100% - 56px))'}),
           [
-            span(classes: 'heavy', [.text(section.label)]),
+            span(classes: 'medium', [.text(section.label)]),
             span([.text(album.title)]),
           ],
         ),

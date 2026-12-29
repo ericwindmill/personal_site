@@ -35,7 +35,7 @@ class AlbumView extends StatelessComponent {
           ])
         else
           h1(classes: 'title', [.text(album.title)]),
-        p(classes: 'artist heavy', [.text(album.artist)]),
+        p(classes: 'artist medium', [.text(album.artist)]),
         _facts(album),
         if (album.isPlaceholder)
           p(classes: 'placeholder', [.text('Placeholder: the tier, genres and words here aren’t real yet')]),
@@ -75,7 +75,7 @@ class AlbumView extends StatelessComponent {
         [
           Cover(title: other.title, src: other.cover, isNamed: true, isLazy: true),
           div([
-            h3([.text(other.title)]),
+            h3(classes: 'heavy', [.text(other.title)]),
             _facts(other),
             if (other.isPlaceholder) p(classes: 'placeholder', [.text('Placeholder')]),
             if (other.html.isNotEmpty) div(classes: 'write-up', [RawText(other.html)]),
@@ -132,7 +132,7 @@ class AlbumView extends StatelessComponent {
       css('article > .facts').styles(raw: {'margin-top': '28px'}),
       css('article > .write-up').styles(raw: {'margin-top': '28px', 'font-size': 'clamp(20px, 1.8vw, 25px)'}),
       css('.label').styles(
-        raw: {'margin': '40px 0 10px', 'font-size': '22px', 'font-weight': '900', 'letter-spacing': '-.03em'},
+        raw: {'margin': '40px 0 10px', 'font-size': '22px', 'letter-spacing': '-.03em'},
       ),
       css('.album-cover .label').styles(raw: {'margin-top': '28px'}),
       css('.album-cover section > ul').styles(raw: {'display': 'flex', 'flex-wrap': 'wrap', 'gap': '12px'}),

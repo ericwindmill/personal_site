@@ -2,7 +2,7 @@
 title: "Ready to Die"
 artists: [the-notorious-big]
 year: 1994
-tier: Perfect
+tier: Masterpiece
 genres: [Hip Hop]
 ---
 

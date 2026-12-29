@@ -47,7 +47,10 @@ List<StyleRule> get styles => [
     },
   ),
   css('h1, h2, h3, p, ul, ol').styles(raw: {'margin': '0'}),
-  css('h1, h2, h3, .heavy').styles(raw: {'font-weight': '900', 'line-height': '.95', 'letter-spacing': '-.035em'}),
+  css('h1, h2, h3, .heavy, .medium').styles(raw: {'line-height': '.95', 'letter-spacing': '-.035em'}),
+  // Only titles and the filters get the heaviest weight.
+  css('h2, h3, .medium').styles(raw: {'font-weight': '500'}),
+  css('h1, .title, .heavy').styles(raw: {'font-weight': '900'}),
   css('ul').styles(raw: {'padding': '0', 'list-style': 'none'}),
   css('button, input').styles(
     raw: {
@@ -77,7 +80,7 @@ List<StyleRule> get styles => [
         'border-radius': '22px',
         'background': white,
         'color': black,
-        'font-weight': '900',
+        'font-weight': '500',
         'letter-spacing': '-.03em',
         'white-space': 'nowrap',
         'transition': 'letter-spacing .25s, padding .25s',

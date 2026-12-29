@@ -2,7 +2,7 @@
 title: "Body Talk"
 artists: [robyn]
 year: 2010
-tier: Masterpiece
+tier: 10/10
 genres: [Pop, Dance]
 ---
 

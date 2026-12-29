@@ -7,11 +7,12 @@ const siteDescription = 'Eric Windmill’s all-time best-of list. Every album on
 const homeUrl = 'https://ericwindmill.com';
 
 /// Shown under the title.
-const about = '''If I knew it was an option when I was a kid, I think I would have 
-been a pop music journalist. All I wanna do is think about and talk about music that 
-I love. Ergo, this outlet.
+const about = '''If I knew it was an option when I was a kid, I would have 
+been a popular music journalist. All I wanna do is think about and talk about 
+music that I love. Specifically, I like to think about the album as the central 
+piece of art rather than the song or even the artist.
 
-There's so much music out there, it doesn't seem necessary to spend time being 
-negative or talking about music that doesn't move me. This list is just all of my
-favorite albums. They all get 10/10 stars from me. But some are even more perfect
-than others.''';
+There's so much music out there, and I'm going to die one day. I don't have time 
+to spend on music that doesn't move me (so I guess I'd make a pretty poor music critic). 
+Thus, I made this list is just all of my favorite albums. They all get 10/10 
+stars from me. But some are even more perfect than others.''';

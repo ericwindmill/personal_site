@@ -4,8 +4,6 @@ artists: [portugal-the-man]
 year: 2023
 tier: Perfect
 genres: [Rock, Pop]
-hidden: true
-
 ---
 
 Is this the most unpopular "best album by an artist" choice on my list? Possibly. On the world wide web, I've never seen Portugal. the Man fans giving flowers to *Chris Black*. Their loss, I say! This is a hard choice, as *In the Mountain...* and *Satanic Satanist* could take the number one spot on a different day, and *Evil Friends* and *Shish* aren't far behind. 

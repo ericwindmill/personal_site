@@ -8,7 +8,7 @@ genres: [Punk, Rock]
 
 I have a tattoo of the Morton Salt Girl. When people ask if its a Jawbreaker tattoo, I say "yes".
 
-![jawbreaker shirt screen shot](./images/jawbreaker-when-rains)
+![jawbreaker shirt screen shot](images/jawbreaker-when-it-rains.png)
 
 It isn't true; its a Prince tattoo that's a riff on the salt lady. But its a lie I'm happy to tell. Jawbreaker is one of the great punk bands of all time.
 
