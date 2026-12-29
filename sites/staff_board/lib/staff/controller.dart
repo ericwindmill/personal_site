@@ -269,12 +269,6 @@ class StaffController extends ChangeNotifier {
     return Offset(layout.xAt(time), layout.y(8, layout.rowOf(time.floor())) - max(24, 2.8 * s) - hop);
   }
 
-  /// How visible the beats in each bar are. They only show during a drag.
-  double countsFade = 0;
-
-  /// Whether to show those beats at all.
-  bool hasCounts = true;
-
   @override
   void dispose() {
     sound.stop();
@@ -499,12 +493,6 @@ class StaffController extends ChangeNotifier {
     if (_let != null) {
       _letTime -= seconds;
       if (_letTime <= 0) _let = null;
-      isMoving = true;
-    }
-    final countsTo = _drag?.hasMoved ?? false ? 1.0 : 0.0;
-    if (countsFade != countsTo) {
-      final change = seconds / _fadeTime;
-      countsFade = countsFade < countsTo ? min(1, countsFade + change) : max(0, countsFade - change);
       isMoving = true;
     }
     if (_drag case final drag? when drag.held != null) {

@@ -63,7 +63,7 @@ class _VignetteViewState extends State<VignetteView> with TickerProviderStateMix
         count: .shown,
       ),
     },
-  )..hasCounts = false;
+  );
 
   bool get _hasButtons => widget.hasButtons && widget.vignette == .pitch;
   late final Ticker _ticker = createTicker(_tick);

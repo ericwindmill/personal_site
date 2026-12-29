@@ -159,7 +159,6 @@ class MusicPainter extends CustomPainter {
       }
       _paintNames(canvas);
     } else {
-      _paintCounts(canvas);
       for (final rest in engraving.rests) {
         _paintRest(canvas, rest);
       }
@@ -266,28 +265,6 @@ class MusicPainter extends CustomPainter {
     final x = snap(_layout.xAt(playhead));
     for (var y = snap(_layout.y(9, row)); y < _layout.y(-2, row); y += 2 * pixel) {
       canvas.drawRect(Rect.fromLTWH(x, y, pixel, pixel), flat(gold));
-    }
-  }
-
-  void _paintCounts(Canvas canvas) {
-    // Lessons go by the rests instead, because a bar with rests isn't short of anything.
-    if (controller.countsFade == 0 || !controller.hasCounts || !controller.setup.isFree) return;
-    for (final (bar, ticks) in controller.shown.filled.indexed) {
-      final isFull = ticks == _layout.meter.ticks;
-      _text(
-        canvas,
-        '${beats(ticks)} of ${_layout.meter.beats}',
-        Offset(
-          _layout.barLeft(bar) + _layout.barWidth / 2,
-          (bar ~/ _layout.barsPerRow + 1) * _layout.rowHeight - 1.1 * _layout.space,
-        ),
-        TextStyle(
-          fontFamily: 'Jersey 15',
-          fontSize: _layout.space < 14 ? 18 : 22,
-          height: 1,
-          color: (isFull ? cream : restColor).withValues(alpha: controller.countsFade),
-        ),
-      );
     }
   }
 
@@ -613,6 +590,3 @@ class NoteIconPainter extends CustomPainter {
   @override
   bool shouldRepaint(NoteIconPainter oldDelegate) => oldDelegate.value != value || oldDelegate.space != space;
 }
-
-/// Ticks counted in beats, such as "2.5".
-String beats(int ticks) => ticks.isOdd ? '${ticks ~/ 2}.5' : '${ticks ~/ 2}';
