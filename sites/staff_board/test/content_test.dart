@@ -73,6 +73,9 @@ void main() {
     expect(() => read('say: Hi, notes: [E4]'), failsWith('one of "tell"'));
     expect(() => read('tell: Hi, notes: [E4 long]'), failsWith('"long" is not a length'));
     expect(() => read('tell: Hi, notes: [E4 whole, E4], bars: 1'), failsWith('longer than the bars'));
+    read('tell: Hi, notes: [E4 half + eighth], count: halves');
+    expect(() => read('tell: Hi, notes: [E4 + quarter + quarter]'), failsWith('more than one tie'));
+    expect(() => read('tell: Hi, notes: [E4], count: often'), failsWith('true, false or halves'));
     expect(() => read('swap: Hi, notes: [E4], praise: p'), failsWith('"bars" is missing'));
     expect(() => read('swap: Hi, notes: [E4 whole], bars: 1, praise: p'), failsWith('no rest to swap'));
     expect(() => read('swap: Hi, notes: [], bars: 1, goal: H, praise: p'), failsWith('a letter from A to G'));

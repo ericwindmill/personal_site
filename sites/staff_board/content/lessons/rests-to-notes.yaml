@@ -49,7 +49,7 @@ parts:
     praise: Yes! Not a rest left.
 
 ending:
-  tell: You can swap rests for notes! In Free Play you can mix them any way you like.
+  tell: You can swap rests for notes! Next, meet a note that’s even shorter than a quarter note.
   bars: 2
   notes: [E4, G4, C5 half, B4, G4, C5 half]
   count: true

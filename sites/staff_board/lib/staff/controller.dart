@@ -357,8 +357,7 @@ class StaffController extends ChangeNotifier {
     if (_score.notes.isEmpty) return;
     Duration time(int ticks) => Duration(microseconds: (ticks * _secondsPerTick * 1e6).round());
     sound.playLine([
-      for (final note in _score.notes)
-        (midi: midiPitch(note.step), at: time(note.start), length: time(note.value.ticks)),
+      for (final note in _score.notes) (midi: midiPitch(note.step), at: time(note.start), length: time(note.ticks)),
     ]);
     _playSeconds = 0;
     _let = null;
@@ -607,7 +606,7 @@ class StaffController extends ChangeNotifier {
     if (step < layout.lowestStep || step > layout.highestStep) {
       return _finish(from, steps > 0 ? words('as high as it goes') : words('as low as it goes'), isTrouble: true);
     }
-    final note = Note(id: from.id, start: from.start, value: from.value, step: step);
+    final note = from.on(step);
     // On the note itself, screen readers already read the new pitch, because it is the value of the slider.
     _change(
       _score.remove(from.id).insert(note),
@@ -799,12 +798,7 @@ class StaffController extends ChangeNotifier {
         replacing: drag._replacing,
       );
       final heardStep = drag.note.step;
-      final note = drag.note = Note(
-        id: drag.note.id,
-        start: drag.note.start,
-        value: drag.note.value,
-        step: spot.step,
-      );
+      final note = drag.note = drag.note.on(spot.step);
       // Every line and space can be heard on the way, because the notes are what lessons are about.
       if (!_setup.canAdd && note.step != heardStep) sound.playNote(midiPitch(note.step));
       final result = landing.apply(drag.original, note);

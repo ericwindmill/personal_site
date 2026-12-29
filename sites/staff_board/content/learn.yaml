@@ -8,6 +8,9 @@ lessons:
   - note-lengths
   - bars
   - rests-to-notes
+  - eighth-notes
+  - dotted-notes
+  - ties
 
 # Words in {braces} get filled in by the app.
 words:
@@ -33,6 +36,7 @@ words:
   places lower: That’s {letter}. {goal} is {count} places lower.
 
   # What the star says while there are rests left to swap for notes.
+  half a beat of rest: Bar {bar} still has half a beat of rest.
   one beat of rest: Bar {bar} still has 1 beat of rest.
   beats of rest: Bar {bar} still has {count} beats of rest.
   other number of notes: That lasts just as long, but you used {number}. Try it with exactly {goal}.

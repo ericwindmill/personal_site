@@ -26,6 +26,7 @@ class Music {
     this.lit = const {},
     this.names = const {},
     this.isCounted = false,
+    this.countsHalves = false,
     this.hasSignature = false,
   });
 
@@ -47,18 +48,28 @@ class Music {
   /// Whether beats are counted below the staff, rather than letters written there.
   final bool isCounted;
 
-  /// Puts notes one after another. A step is how far a note is above the bottom line, and null is a rest.
+  /// Whether that goes for the "and" between two beats, too.
+  final bool countsHalves;
+
+  /// Puts notes one after another. A step is how far a note is above the bottom line, and null is a rest. The lengths
+  /// in [ties] are tied on to the note at that place in the list.
   ///
   /// Without [bars], they go as near the middle of the staff as they can.
-  static Score lineUp(List<(NoteValue, int?)> notes, {int? bars, bool hasSignature = false}) {
-    final length = notes.fold(0, (sum, note) => sum + note.$1.ticks);
+  static Score lineUp(
+    List<(NoteValue, int?)> notes, {
+    int? bars,
+    bool hasSignature = false,
+    Map<int, NoteValue> ties = const {},
+  }) {
+    final length = [...notes.map((note) => note.$1), ...ties.values].fold(0, (sum, value) => sum + value.ticks);
     final isShort = bars == null && length <= 4;
     var at = isShort ? 2 : 0;
     var id = 0;
     final placed = <Note>[];
-    for (final (value, step) in notes) {
-      if (step != null) placed.add(Note(id: id++, start: at, value: value, step: step));
-      at += value.ticks;
+    for (final (index, (value, step)) in notes.indexed) {
+      final tiedTo = ties[index];
+      if (step != null) placed.add(Note(id: id++, start: at, value: value, step: step, tiedTo: tiedTo));
+      at += value.ticks + (tiedTo?.ticks ?? 0);
     }
     // Where nothing shows the bars, shorter ones leave less room over at the end.
     final Meter meter = bars == null && !hasSignature ? .twoFour : .fourFour;
@@ -99,6 +110,7 @@ sealed class Part {
     lit: music.lit,
     names: music.names,
     count: music.isCounted ? count : .off,
+    countsHalves: music.countsHalves,
   );
 }
 
@@ -201,7 +213,7 @@ class Place extends Task {
 
 /// Asks to swap rests for notes, until there are only notes.
 class Swap extends Task {
-  const Swap(super.text, super.music, {required super.praise, this.letter, this.count});
+  const Swap(super.text, super.music, {required super.praise, this.letter, this.count, this.values = usual});
 
   /// Where the added notes should go. Null when any line or space will do.
   final String? letter;
@@ -210,7 +222,9 @@ class Swap extends Task {
   final int? count;
 
   /// The notes to choose from.
-  static const values = <NoteValue>[.whole, .half, .quarter];
+  final List<NoteValue> values;
+
+  static const usual = <NoteValue>[.whole, .half, .quarter];
 
   @override
   StaffSetup get setup => _setup(canAdd: true, hidesAdded: letter != null);
@@ -218,10 +232,15 @@ class Swap extends Task {
   @override
   String? problem(Score score, Words words) {
     for (final (bar, ticks) in score.filled.indexed) {
-      final left = score.meter.beats - ticks ~/ ticksPerBeat;
+      final left = score.meter.ticks - ticks;
       if (left == 0) continue;
-      final values = {'bar': bar + 1, 'count': left};
-      return left == 1 ? words('one beat of rest', values) : words('beats of rest', values);
+      final beats = left ~/ ticksPerBeat;
+      final values = {'bar': bar + 1, 'count': left.isOdd ? '$beats.5' : beats};
+      return switch (left) {
+        1 => words('half a beat of rest', values),
+        ticksPerBeat => words('one beat of rest', values),
+        _ => words('beats of rest', values),
+      };
     }
     final added = score.notes.where((note) => music.score.note(note.id) == null);
     if (count case final count? when added.length != count) {

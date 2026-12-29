@@ -1,6 +1,6 @@
 import 'score.dart';
 
-/// One written symbol of a note. A note that crosses a bar line has several, tied together.
+/// One written symbol of a note. A note that has a tie or crosses a bar line has several, tied together.
 class Piece {
   const Piece({
     required this.note,
@@ -53,17 +53,24 @@ class Engraving {
   final List<(Piece, Piece)> beams = [];
 
   Iterable<Piece> _split(Note note) {
-    if (!hasBars) return [Piece(note: note, index: 0, start: note.start, value: note.value, isLast: true)];
     final perBar = score.meter.ticks;
     final parts = <(int, NoteValue)>[];
     var at = note.start;
-    while (at < note.end) {
-      final barEnd = (at ~/ perBar + 1) * perBar;
-      var length = (note.end < barEnd ? note.end : barEnd) - at;
-      // Five and seven eighths have no symbol. The lone eighth goes on the side that keeps the rest on the beat.
-      if (NoteValue.ofLength(length) == null) length = at.isOdd ? 1 : length - 1;
-      parts.add((at, NoteValue.ofLength(length)!));
-      at += length;
+    for (final value in [note.value, ?note.tiedTo]) {
+      if (!hasBars) {
+        parts.add((at, value));
+        at += value.ticks;
+        continue;
+      }
+      final end = at + value.ticks;
+      while (at < end) {
+        final barEnd = (at ~/ perBar + 1) * perBar;
+        var length = (end < barEnd ? end : barEnd) - at;
+        // Five and seven eighths have no symbol. The lone eighth goes on the side that keeps the rest on the beat.
+        if (NoteValue.ofLength(length) == null) length = at.isOdd ? 1 : length - 1;
+        parts.add((at, NoteValue.ofLength(length)!));
+        at += length;
+      }
     }
     return [
       for (final (index, (start, value)) in parts.indexed)
