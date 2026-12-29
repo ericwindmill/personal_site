@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -60,6 +62,9 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
   /// The notes of a [Press] whose key was found, by their id.
   var _found = 0;
 
+  /// Waits for the last key to finish sounding before the music starts.
+  Timer? _encore;
+
   /// The wrong answers so far. They can't be picked again.
   final _wrong = <String>{};
 
@@ -110,6 +115,7 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
 
   @override
   void dispose() {
+    _encore?.cancel();
     _controller.dispose();
     for (final node in [_page, _controls, _firstAnswer, _main]) {
       node.dispose();
@@ -164,6 +170,7 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
   void _openLesson(Lesson lesson) => Navigator.of(context).pushReplacementNamed(lesson.route);
 
   void _show(int index) {
+    _encore?.cancel();
     setState(() {
       _index = index;
       _wrong.clear();
@@ -200,6 +207,7 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
   }
 
   void _pressKey(PianoKey key) {
+    _encore?.cancel();
     _controller
       ..stop()
       ..sound.playNote(keyPitch(key));
@@ -249,9 +257,12 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
 
   void _finishQuestion() {
     setState(() => _answered[_index] = _controller.score);
-    _controller
-      ..reveal()
-      ..play();
+    _controller.reveal();
+    if (_part is Press) {
+      _encore = Timer(Sound.noteLength + const Duration(milliseconds: 100), _controller.play);
+    } else {
+      _controller.play();
+    }
   }
 
   /// On a computer, a letter or a number answers and Enter goes on.
@@ -611,7 +622,10 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
                 PixelButton(
                   _controller.isPlaying ? _words('stop') : _words('play'),
                   fontSize: fontSize,
-                  onPressed: _controller.isPlaying ? _controller.stop : _controller.play,
+                  onPressed: () {
+                    _encore?.cancel();
+                    _controller.isPlaying ? _controller.stop() : _controller.play();
+                  },
                 ),
                 height,
                 flex: 3,

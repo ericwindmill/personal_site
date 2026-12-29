@@ -99,6 +99,8 @@ void main() {
     final key = isBlack ? layout.black(step) : layout.white(step);
     await tester.tapAt(tester.getTopLeft(find.byType(Piano)) + key.bottomCenter - const Offset(0, 8));
     await tester.pump();
+    // The music after a right answer starts late.
+    await tester.pump(const Duration(seconds: 1));
     await settle(tester);
   }
 
@@ -653,6 +655,30 @@ void main() {
     await tap(tester, 'Back');
     expect(marked(), {2, 3, 4});
     expect(isEnabled(tester, 'Next'), isTrue);
+  });
+
+  testWidgets('the last key finishes sounding before the music plays', (tester) async {
+    await goTo(tester, 'piano-keyboard', (part) => part is Press);
+    final layout = tester.widget<Piano>(find.byType(Piano)).layout;
+    await tester.tapAt(tester.getTopLeft(find.byType(Piano)) + layout.white(5).bottomCenter - const Offset(0, 8));
+    await tester.pump(const Duration(milliseconds: 650));
+    expect(find.textContaining('Yes!'), findsOneWidget);
+    expect(isEnabled(tester, 'Next'), isTrue);
+    expect((controller(tester).isPlaying, sound.line), (false, null));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(controller(tester).isPlaying, isTrue);
+    await settle(tester);
+  });
+
+  testWidgets('music that is about to play doesn’t follow to the next part', (tester) async {
+    await goTo(tester, 'piano-keyboard', (part) => part is Press);
+    final layout = tester.widget<Piano>(find.byType(Piano)).layout;
+    await tester.tapAt(tester.getTopLeft(find.byType(Piano)) + layout.white(5).bottomCenter - const Offset(0, 8));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.widgetWithText(PixelButton, 'Next'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('One place up on the staff'), findsOneWidget);
+    expect(controller(tester).isPlaying, isFalse);
   });
 
   testWidgets('without a staff, any key with the right letter will do', (tester) async {

@@ -11,6 +11,9 @@ abstract interface class Sound {
   /// Gets ready to play. Until that is done, everything else stays silent.
   Future<void> start();
 
+  /// How long a note on its own sounds.
+  static const noteLength = Duration(milliseconds: 700);
+
   /// Plays one note right away.
   void playNote(int midi);
 

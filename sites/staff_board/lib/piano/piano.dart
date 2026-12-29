@@ -223,10 +223,11 @@ class _PianoPainter extends CustomPainter {
       final mark = marks[step];
       final isDown = sounding == step || down == (step: step, isBlack: false);
       final color = mark != null && !mark.isNamed ? restColor : pitchColor(step);
+      // Pale until it is pressed, and then deeper than its note, because the notes are light to stand out in the dark.
       final fill = isDown
-          ? color
+          ? _deep(color)
           : mark != null
-          ? Color.lerp(_white, color, .6)!
+          ? Color.lerp(_white, color, .4)!
           : _white;
       final key = layout.white(step);
       // A pressed key has gone down, so its front doesn't show.
@@ -234,12 +235,22 @@ class _PianoPainter extends CustomPainter {
       canvas
         ..drawRect(Rect.fromLTRB(key.left, 0, key.right - pixel, key.bottom), flat(Color.lerp(fill, _shade, .75)!))
         ..drawRect(Rect.fromLTRB(key.left, 0, key.right - pixel, key.bottom - front), flat(fill));
+      if (isDown) {
+        // The keys next to it are higher now, and throw a shadow on it.
+        final shadow = flat(Color.lerp(fill, sky, .4)!);
+        canvas
+          ..drawRect(Rect.fromLTRB(key.left, 0, key.left + pixel, key.bottom), shadow)
+          ..drawRect(Rect.fromLTRB(key.right - 2 * pixel, 0, key.right - pixel, key.bottom), shadow);
+      }
       final text = mark == null
           ? (piano.named.contains(step) ? pitchName(step)[0] : null)
           : mark.isNamed
           ? pitchName(step)[0]
           : '?';
-      if (text != null) _paintText(canvas, text, key, isDown: isDown);
+      if (text != null) {
+        final ink = fill.computeLuminance() < .22 ? cream : darkInk;
+        _paintText(canvas, text, key, isDown: isDown, color: ink);
+      }
     }
 
     for (final step in layout.blackSteps) {
@@ -262,11 +273,16 @@ class _PianoPainter extends CustomPainter {
     }
   }
 
-  void _paintText(Canvas canvas, String text, Rect key, {required bool isDown}) {
+  static Color _deep(Color color) {
+    final hsl = HSLColor.fromColor(color);
+    return hsl.withSaturation(min(1, hsl.saturation * 1.1)).withLightness(hsl.lightness * .74).toColor();
+  }
+
+  void _paintText(Canvas canvas, String text, Rect key, {required bool isDown, required Color color}) {
     final painter = TextPainter(
       text: TextSpan(
         text: text,
-        style: TextStyle(fontFamily: 'Jersey 15', fontSize: min(26, key.width), height: 1, color: darkInk),
+        style: TextStyle(fontFamily: 'Jersey 15', fontSize: min(26, key.width), height: 1, color: color),
       ),
       textDirection: .ltr,
     )..layout();
