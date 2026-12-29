@@ -60,6 +60,8 @@ class _CardState extends State<_Card> {
       .pitch => widget.hasButtons ? words('pitch with buttons') : words('pitch'),
       .add => words('add'),
       .move => words('move'),
+      .swap => words('swap'),
+      .takeOff => words('take off'),
     };
   }
 

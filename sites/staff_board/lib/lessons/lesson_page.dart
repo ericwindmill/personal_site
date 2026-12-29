@@ -11,8 +11,10 @@ import '../look/move_buttons.dart';
 import '../music/score.dart';
 import '../sound/sound.dart';
 import '../staff/controller.dart';
+import '../staff/palette.dart';
 import '../staff/stage.dart';
 import '../tutorial/tutorial.dart';
+import '../tutorial/vignette.dart';
 import 'lesson.dart';
 
 /// Goes through a [Lesson] one part at a time.
@@ -39,7 +41,8 @@ class LessonPage extends StatefulWidget {
 }
 
 class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateMixin {
-  late final _controller = StaffController(this, widget.sound, widget.content.freePlay, setup: _part.setup);
+  late final _controller = StaffController(this, widget.sound, widget.content.freePlay, setup: _part.setup)
+    ..announce = _announce;
   late final _stage = Stage(_controller, widget.art);
 
   var _index = 0;
@@ -50,8 +53,8 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
   /// The notes of every question that was answered, as they were then. Going back to one shows its answer.
   final _answered = <int, Score>{};
 
-  /// Where the note was when it was last checked.
-  int? _checkedStep;
+  /// The staff when it was last checked.
+  Score? _checked;
 
   /// The wrong answers so far. They can't be picked again.
   final _wrong = <String>{};
@@ -67,6 +70,7 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
   Part get _part => _isEnding ? _lesson.ending : _lesson.parts[_index];
   bool get _isAnswered => _answered.containsKey(_index);
   Words get _words => widget.content.learn;
+  bool get _isChecking => _part is Task && !_isAnswered;
   bool get _canGoOn => _part is! Question || _isAnswered;
 
   /// The lesson that is this many places after this one, if there is one.
@@ -82,9 +86,15 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
     _explain();
   }
 
-  /// Shows how to move a note, the first time there is one to move.
+  /// Shows how to do something on the staff, the first time there is something to do.
   void _explain() => WidgetsBinding.instance.addPostFrameCallback((_) {
-    if (mounted && _isMovable) widget.tutorial.show(context, const [.pitch], hasButtons: true);
+    if (!mounted) return;
+    final vignettes = switch (_part) {
+      Explore() || Place() => const [Vignette.pitch],
+      Swap() => const [Vignette.swap, Vignette.takeOff],
+      Tell() || Choose() => const <Vignette>[],
+    };
+    widget.tutorial.show(context, vignettes, hasButtons: true);
   });
 
   @override
@@ -104,11 +114,16 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
 
   void _say(String text) => SemanticsService.sendAnnouncement(View.of(context), text, .ltr);
 
+  /// Says what a box or a key did. Notes that only go up and down are sliders, which speak for themselves.
+  void _announce(String text) {
+    if (_part is Swap) _say(text);
+  }
+
   void _moveFocus() {
     if (!_controls.hasFocus) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final next = _canGoOn || _part is Place ? _main : _firstAnswer;
+      final next = _canGoOn || _isChecking ? _main : _firstAnswer;
       (next.context == null ? _page : next).requestFocus();
     });
   }
@@ -174,12 +189,11 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
 
   void _check() {
     final part = _part;
-    if (part is! Place || _isAnswered) return;
-    final step = _controller.score.note(part.moved)!.step;
-    final isRight = part.accepts(step);
-    _checkedStep = step;
-    setState(() => _verdict = (text: isRight ? part.praise : part.explain(step, _words), isRight: isRight));
-    if (isRight) _finishQuestion();
+    if (part is! Task || _isAnswered) return;
+    final score = _checked = _controller.score;
+    final problem = part.problem(score, _words);
+    setState(() => _verdict = (text: problem ?? part.praise, isRight: problem == null));
+    if (problem == null) _finishQuestion();
     _say(_verdict!.text);
     _moveFocus();
   }
@@ -191,7 +205,7 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
       ..play();
   }
 
-  /// On a computer, a letter answers and Enter goes on.
+  /// On a computer, a letter or a number answers and Enter goes on.
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     final keyboard = HardwareKeyboard.instance;
     if (event is! KeyDownEvent || keyboard.isControlPressed || keyboard.isMetaPressed || keyboard.isAltPressed) {
@@ -207,7 +221,7 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
     // Everywhere else, Enter belongs to what has the focus.
     final isEnter = event.logicalKey == .enter || event.logicalKey == .numpadEnter;
     if (!isEnter || !node.hasPrimaryFocus) return .ignored;
-    _part is Place && !_isAnswered ? _check() : _goOn();
+    _isChecking ? _check() : _goOn();
     return .handled;
   }
 
@@ -304,12 +318,14 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
 
   Widget _star({required bool isSmall}) {
     final size = isSmall ? 20.0 : 27.0;
-    // Directions for a note that has moved since would be wrong.
-    final hasMoved = switch (_part) {
-      Place(:final moved) when !_isAnswered => _controller.score.note(moved)?.step != _checkedStep,
-      _ => false,
-    };
-    final verdict = hasMoved ? null : _verdict;
+    // Directions for a staff that has changed since would be wrong.
+    final hasChanged = _isChecking && !identical(_controller.score, _checked);
+    final trouble = _part is Swap ? _controller.trouble : null;
+    final verdict = trouble != null
+        ? (text: trouble, isRight: false)
+        : hasChanged
+        ? null
+        : _verdict;
     return Row(
       children: [
         Expanded(
@@ -341,7 +357,7 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
   }
 
   Widget _staff() {
-    final names = _part.names.toList()..sort();
+    final names = _part.music.names.toList()..sort();
     final canMove = _isMovable && !_isAnswered;
     final label = [
       canMove ? _words('staff to move on') : _words('staff'),
@@ -373,15 +389,47 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
     );
   }
 
-  /// Whether this part has a note that moves, or did until it was answered.
-  bool get _isMovable => _part is Explore || _part is Place;
+  /// Whether this part is about how high a note is, or was until it was answered.
+  bool get _isMovable => switch (_part) {
+    Explore() || Place() => true,
+    Swap(:final letter) => letter != null,
+    Tell() || Choose() => false,
+  };
+
+  /// The notes to swap rests for, and a button to try again. They dim once the answer is right.
+  Widget _boxes({required bool isSmall}) {
+    final hasAdded = _controller.score.notes.length > _part.notes.length;
+    return ExcludeFocus(
+      excluding: !_isChecking,
+      child: ExcludeSemantics(
+        excluding: !_isChecking,
+        child: Opacity(
+          opacity: _isChecking ? 1 : .4,
+          child: Row(
+            spacing: isSmall ? 6 : 10,
+            children: [
+              Expanded(flex: 3, child: Palette(_stage, Swap.values, isSmall: true)),
+              _wide(
+                PixelButton(
+                  _words('start over'),
+                  fontSize: isSmall ? 22 : 26,
+                  canWrap: true,
+                  onPressed: _isChecking && hasAdded ? _controller.startOver : null,
+                ),
+                isSmall ? 50 : 60,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _buttons({required bool isSmall}) {
     final part = _part;
     final fontSize = isSmall ? 24.0 : 30.0;
     final height = isSmall ? 50.0 : 60.0;
     final gap = isSmall ? 6.0 : 10.0;
-    final isChecking = part is Place && !_isAnswered;
     final answers = switch (part) {
       Choose(:final choices) => [
         for (final (index, choice) in choices.indexed)
@@ -411,10 +459,13 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
         spacing: isSmall ? 14 : 24,
         children: [
           // Takes its room even when empty, so the other buttons stay under the same finger.
-          SizedBox(
-            height: height,
-            child: Row(spacing: gap, children: answers),
-          ),
+          if (part is Swap)
+            _boxes(isSmall: isSmall)
+          else
+            SizedBox(
+              height: height,
+              child: Row(spacing: gap, children: answers),
+            ),
           // Keeps the answers apart from the buttons that are always there.
           const CustomPaint(size: Size(double.infinity, pixel), painter: _DotsPainter()),
           Row(
@@ -441,7 +492,7 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
               ),
               _wide(
                 PixelButton(
-                  isChecking
+                  _isChecking
                       ? _words('check')
                       : !_isEnding
                       ? _words('next')
@@ -450,9 +501,9 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
                       : _words('next lesson'),
                   fontSize: fontSize,
                   canWrap: true,
-                  colors: isChecking || _canGoOn ? goldBox : quietBox,
+                  colors: _isChecking || _canGoOn ? goldBox : quietBox,
                   focusNode: _main,
-                  onPressed: isChecking
+                  onPressed: _isChecking
                       ? _check
                       : _canGoOn
                       ? _goOn

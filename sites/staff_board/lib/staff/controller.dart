@@ -94,6 +94,9 @@ class Drag {
   Offset _holdAt = Offset.zero;
   int? _replacing;
 
+  /// How far the pointer is from where it went down.
+  double get _way => (at - grab - _start).distance;
+
   bool get isRefused => landing != null && result == null;
 }
 
@@ -176,10 +179,13 @@ class StaffController extends ChangeNotifier {
   StaffSetup get setup => _setup;
   StaffSetup _setup;
 
-  bool canMove(int id) => _setup.movable?.contains(id) ?? true;
+  bool canMove(int id) => (_setup.movable?.contains(id) ?? true) || _setup.canAdd && _isAdded(id);
 
   /// Whether a note's letter is no secret.
-  bool isNamed(int id) => !_setup.hidden.contains(id);
+  bool isNamed(int id) => !_setup.hidden.contains(id) && !(_setup.hidesAdded && _isAdded(id));
+
+  /// Whether a note wasn't there from the start.
+  bool _isAdded(int id) => _setup.score.note(id) == null;
 
   /// Puts another staff in place of this one.
   void show(StaffSetup setup) {
@@ -263,12 +269,6 @@ class StaffController extends ChangeNotifier {
     return Offset(layout.xAt(time), layout.y(8, layout.rowOf(time.floor())) - max(24, 2.8 * s) - hop);
   }
 
-  /// How visible the beats in each bar are. They only show during a drag.
-  double countsFade = 0;
-
-  /// Whether to show those beats at all.
-  bool hasCounts = true;
-
   @override
   void dispose() {
     sound.stop();
@@ -289,8 +289,18 @@ class StaffController extends ChangeNotifier {
 
   bool canUse(Meter meter) => _score.withMeter(meter).fits;
 
-  /// The note that keys work on. Null when the staff is empty.
-  Note? get selected => _score.note(_selected) ?? _score.notes.firstOrNull;
+  /// The note that keys work on. Null when there is none to change.
+  Note? get selected {
+    final notes = _choices;
+    return notes.where((note) => note.id == _selected).firstOrNull ?? notes.firstOrNull;
+  }
+
+  /// The notes that can be selected.
+  List<Note> get _choices => [
+    for (final note in _score.notes)
+      if (canMove(note.id)) note,
+  ];
+
   int _selected = -1;
 
   /// Whether the staff has, or is about to get, the keyboard's attention.
@@ -304,6 +314,22 @@ class StaffController extends ChangeNotifier {
   /// reader on a phone.
   bool get hasButtons => _hasButtons;
   bool _hasButtons = false;
+
+  /// Whether a tap on a box adds its note.
+  bool get addsOnTap => _hasButtons || _setup.canAdd && !_setup.isFree;
+
+  /// Why the note in the hand can't go there, or why the last key or button did nothing.
+  String? get trouble {
+    if (_drag case final drag?) {
+      if (!drag.isRefused) return null;
+      final count = drag.overflowing.length;
+      return count == 1 ? words('one falls off') : words('many fall off', {'count': count});
+    }
+    return switch (_outcome) {
+      (:final text, isTrouble: true) => text,
+      _ => null,
+    };
+  }
 
   /// What came of the last key, when there is something to say about it.
   ({String text, bool isTrouble})? get outcome => _outcome;
@@ -372,7 +398,15 @@ class StaffController extends ChangeNotifier {
     // Before the first size is known, there is nothing to fit.
     if (_room.isEmpty) return;
     _layout = _setup.isPlain
-        ? .plain(_room.width, meter: _score.meter, bars: _score.bars, hasNames: _setup.names.isNotEmpty)
+        ? .plain(
+            _room.width,
+            meter: _score.meter,
+            bars: _score.bars,
+            hasNames: _setup.names.isNotEmpty,
+            hasSignature: _setup.hasSignature,
+          )
+        : !_setup.isFree
+        ? .lesson(_room.width, meter: _score.meter, bars: _score.bars)
         : .fit(_room.width, height: _room.height, meter: _score.meter, bars: _score.bars);
     _place();
     for (final sprite in _sprites.values) {
@@ -382,7 +416,7 @@ class StaffController extends ChangeNotifier {
 
   /// Tells every symbol where it belongs. The ticker moves them there.
   void _place() {
-    final engraving = _engraving = Engraving(shown);
+    final engraving = _engraving = Engraving(shown, hasBars: !_setup.isPlain);
     final s = layout.space;
 
     final tips = <String, double>{};
@@ -459,12 +493,6 @@ class StaffController extends ChangeNotifier {
     if (_let != null) {
       _letTime -= seconds;
       if (_letTime <= 0) _let = null;
-      isMoving = true;
-    }
-    final countsTo = _drag?.hasMoved ?? false ? 1.0 : 0.0;
-    if (countsFade != countsTo) {
-      final change = seconds / _fadeTime;
-      countsFade = countsFade < countsTo ? min(1, countsFade + change) : max(0, countsFade - change);
       isMoving = true;
     }
     if (_drag case final drag? when drag.held != null) {
@@ -562,11 +590,12 @@ class StaffController extends ChangeNotifier {
   void selectNext({required bool later}) {
     final from = selected;
     if (from == null) return;
-    final index = _score.notes.indexOf(from) + (later ? 1 : -1);
-    if (index < 0 || index >= _score.notes.length) {
+    final notes = _choices;
+    final index = notes.indexOf(from) + (later ? 1 : -1);
+    if (index < 0 || index >= notes.length) {
       return _finish(from, later ? words('last note') : words('first note'), isTrouble: true);
     }
-    _finish(_score.notes[index], null, isHeard: true);
+    _finish(notes[index], null, isHeard: true);
     // Otherwise the focus moves to the note, and that reads it out.
     if (_isPressed) announce?.call(_describeSelected());
   }
@@ -613,12 +642,14 @@ class StaffController extends ChangeNotifier {
     _change(_score.remove(from.id).insert(note), note, words('new length', {'length': value.withArticle}));
   }
 
-  /// Adds a note after the selected one, on the same line or space.
+  /// Adds a note after the selected one, on the same line or space. In lessons, it takes the
+  /// place of the first rest.
   void add([NoteValue? value]) {
-    final from = selected;
+    final empty = _score.firstEmpty;
+    final from = _setup.isFree ? selected : _score.notes.where((note) => note.end == empty).firstOrNull;
     final note = Note(
       id: _nextId++,
-      start: from?.end ?? 0,
+      start: _setup.isFree ? from?.end ?? 0 : empty,
       value: value ?? from?.value ?? .quarter,
       step: from?.step ?? 2,
     );
@@ -712,7 +743,7 @@ class StaffController extends ChangeNotifier {
 
   /// Takes hold of a new note.
   bool pickNew(NoteValue value, Offset point, {required bool isTouch}) {
-    if (_drag != null) return false;
+    if (_drag != null || !_setup.canAdd) return false;
     stop();
     _outcome = null;
     selectionShown.value = false;
@@ -734,7 +765,7 @@ class StaffController extends ChangeNotifier {
     final drag = _drag;
     if (drag == null) return;
     drag.at = point + drag.grab;
-    if (!_setup.isFree) {
+    if (!_setup.canAdd) {
       // Only up and down, and never off the staff.
       drag.at = Offset(
         layout.x(drag.note.start),
@@ -775,7 +806,7 @@ class StaffController extends ChangeNotifier {
         step: spot.step,
       );
       // Every line and space can be heard on the way, because the notes are what lessons are about.
-      if (!_setup.isFree && note.step != heardStep) sound.playNote(midiPitch(note.step));
+      if (!_setup.canAdd && note.step != heardStep) sound.playNote(midiPitch(note.step));
       final result = landing.apply(drag.original, note);
       drag
         ..landing = landing
@@ -790,7 +821,7 @@ class StaffController extends ChangeNotifier {
   /// Holding still over a note turns an insert into a replace.
   void _watchHold(Drag drag) {
     final over = drag.landing?.over;
-    if (over == null) {
+    if (over == null || !canMove(over)) {
       drag
         ..held = null
         .._replacing = null;
@@ -806,8 +837,9 @@ class StaffController extends ChangeNotifier {
 
   void drop() {
     final drag = _drag;
-    // For people who don't drag, a tap on a box is enough.
-    if (drag != null && drag.isNew && !drag.hasMoved && hasButtons) {
+    // For people who don't drag, a tap on a box is enough. A finger may slip a little.
+    final isTap = drag != null && (!drag.hasMoved || drag.landing == null && drag._way < 12);
+    if (drag != null && drag.isNew && isTap && addsOnTap) {
       _drag = null;
       return press(() => add(drag.note.value));
     }

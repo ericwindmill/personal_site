@@ -1,0 +1,75 @@
+title: How long notes last
+about: Whole, half and quarter notes
+
+# Shows 4/4 at the start of the staff. The next lesson explains it.
+signature: true
+
+parts:
+  - tell: Where a note sits says how high it sounds. Its shape says how long it lasts. Listen to these three.
+    notes: [G4 whole, G4 half, G4 quarter]
+    letters: false
+
+  - tell: Music has a steady pulse, like a tapping foot. Each tap is a beat. A quarter note lasts 1 beat.
+    notes: [G4, G4, G4, G4]
+    count: true
+
+  - tell: "An open note with a stem is a half note. It lasts 2 beats. Press Play and count along!"
+    notes: [A4 half, A4 half]
+    count: true
+
+  - tell: Open, and no stem? That’s a whole note. It lasts 4 beats, as long as four quarter notes.
+    notes: [B4 whole]
+    count: true
+
+  - choose: How many beats does this note last?
+    notes: [C5 half]
+    count: true
+    choices: [1, 2, 4]
+    answer: 2
+    hint: &shapes Not quite. Filled in is 1 beat. Open with a stem is 2. Open without a stem is 4.
+    praise: Yes! It’s open and has a stem, so it’s a half note.
+
+  - choose: And this one?
+    notes: [F4 whole]
+    count: true
+    choices: [1, 2, 4]
+    answer: 4
+    hint: *shapes
+    praise: Yes! No stem, so it’s a whole note.
+
+  - choose: What kind of note is this?
+    notes: [E5]
+    count: true
+    choices: [Whole, Half, Quarter]
+    answer: Quarter
+    hint: Not quite. Look at the round part. Is it open or filled in?
+    praise: Yes! High notes have their stem pointing down, but it’s still a quarter note.
+
+  - choose: Which of these three lasts the longest?
+    notes: [A4, F4 whole, C5 half]
+    secret: none
+    choices: [A, C, F]
+    answer: F
+    hint: Not that one. Look for the note without a stem.
+    praise: Yes! F is a whole note here, so it lasts 4 beats.
+
+  - choose: How many quarter notes last as long as this one note?
+    notes: [G4 half]
+    count: true
+    choices: [1, 2, 4]
+    answer: 2
+    hint: Not quite. A quarter note lasts 1 beat. How many beats does this one last?
+    praise: Yes! Two quarter notes last as long as one half note.
+
+  - choose: Last one. How many beats do these two last together?
+    notes: [G4 half, B4]
+    count: true
+    choices: [2, 3, 4]
+    answer: 3
+    hint: Not quite. Count the beats of each note, and add them up.
+    praise: Yes! 2 beats and 1 beat make 3.
+
+ending:
+  tell: Now you know how long notes last! Next, see how their beats fit into bars.
+  notes: [G4, A4, B4 half, G4 whole]
+  count: true

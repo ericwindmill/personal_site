@@ -6,6 +6,10 @@ words:
   add: Drag a note from its box onto the staff.
   move: Drag a note left or right. The others make room for it.
 
+  # In lessons where rests get swapped for notes.
+  swap: Drag a note from its box onto the rest. Or just tap the box.
+  take off: To get the rest back, drag the note off the staff.
+
   # Buttons
   skip: Skip
   next: Next

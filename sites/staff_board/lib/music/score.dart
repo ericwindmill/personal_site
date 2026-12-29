@@ -18,6 +18,19 @@ enum NoteValue {
 
   String get withArticle => this == eighth ? 'an $label' : 'a $label';
 
+  /// Such as "dotted half".
+  String get kind => label.replaceFirst(' note', '');
+
+  /// What it looks like, for people who can't see it when its name is the question.
+  String get look => switch (this) {
+    whole => 'open, without a stem',
+    dottedHalf => 'open, with a stem and a dot',
+    half => 'open, with a stem',
+    dottedQuarter => 'filled in, with a stem and a dot',
+    quarter => 'filled in, with a stem',
+    eighth => 'filled in, with a stem and a flag',
+  };
+
   static NoteValue? ofLength(int ticks) => values.where((value) => value.ticks == ticks).firstOrNull;
 }
 
@@ -109,6 +122,16 @@ class Score {
 
   bool get fits => length <= capacity;
 
+  /// The start of the first empty stretch. The end of the staff when it is full.
+  int get firstEmpty {
+    var at = 0;
+    for (final note in notes) {
+      if (note.start > at) break;
+      at = note.end;
+    }
+    return at;
+  }
+
   /// The notes that go past the last bar.
   Set<int> get overflowing => {
     for (final note in notes)
@@ -188,6 +211,8 @@ class Score {
     final inBar = start % meter.ticks;
     return 'bar ${start ~/ meter.ticks + 1}, ${start.isOdd ? 'just after ' : ''}beat ${inBar ~/ ticksPerBeat + 1}';
   }
+
+  bool get isFull => filled.every((ticks) => ticks == meter.ticks);
 
   /// How many ticks of each bar have a note sounding.
   List<int> get filled => [

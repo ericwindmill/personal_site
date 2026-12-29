@@ -5,6 +5,9 @@ lessons:
   - up-and-down
   - spaces
   - lines
+  - note-lengths
+  - bars
+  - rests-to-notes
 
 # Words in {braces} get filled in by the app.
 words:
@@ -21,12 +24,18 @@ words:
   all lessons: All lessons
   higher: Higher
   lower: Lower
+  start over: Start over
 
   # What the star says about a note in the wrong place.
   one place higher: That’s {letter}. {goal} is one place higher.
   one place lower: That’s {letter}. {goal} is one place lower.
   places higher: That’s {letter}. {goal} is {count} places higher.
   places lower: That’s {letter}. {goal} is {count} places lower.
+
+  # What the star says while there are rests left to swap for notes.
+  one beat of rest: Bar {bar} still has 1 beat of rest.
+  beats of rest: Bar {bar} still has {count} beats of rest.
+  other number of notes: That lasts just as long, but you used {number}. Try it with exactly {goal}.
 
   # Only screen readers say these.
   part: Part {number} of {count}

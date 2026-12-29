@@ -1,0 +1,55 @@
+title: From rests to notes
+about: Swap silence for sound
+
+parts:
+  - swap: This bar ends with a rest. Swap it for a note that lasts just as long, then press Check.
+    bars: 1
+    notes: [G4, A4, B4]
+    count: true
+    praise: Yes! The rest lasted 1 beat, and so does a quarter note.
+
+  - swap: This rest lasts 2 beats. Swap it for just one note.
+    bars: 1
+    notes: [C5 half]
+    count: true
+    use: 1
+    praise: Yes! A half note lasts 2 beats, just like the rest did.
+
+  - swap: This whole bar is one long rest. Swap it for just one note.
+    bars: 1
+    notes: []
+    use: 1
+    praise: Yes! A whole note lasts all 4 beats.
+
+  - swap: Now there’s a rest in bar 2. Swap it for a note.
+    bars: 2
+    notes: [G4, A4, B4, G4, A4 half, B4]
+    praise: Yes! The bar still has 4 beats. Now you can hear all of them.
+
+  - swap: Rests can be anywhere in a bar. Swap the one in bar 1 for a note.
+    bars: 2
+    notes: [D5 half, rest, B4, G4 whole]
+    praise: Yes! They last the same, so the other notes stay where they are.
+
+  - swap: Now a puzzle. Swap this long rest for exactly three notes.
+    bars: 1
+    notes: []
+    use: 3
+    praise: Yes! One half note and two quarter notes. They can go in any order.
+
+  - swap: Remember your letters? Swap the rest for a note on G.
+    bars: 1
+    notes: [B4, D5, B4]
+    goal: G
+    praise: Yes! A quarter note on G.
+
+  - swap: Last one. Swap all the rests in both bars for notes.
+    bars: 2
+    notes: [E4, G4, rest half, C5 half, rest, E4]
+    praise: Yes! Not a rest left.
+
+ending:
+  tell: You can swap rests for notes! In Free Play you can mix them any way you like.
+  bars: 2
+  notes: [E4, G4, C5 half, B4, G4, C5 half]
+  count: true
