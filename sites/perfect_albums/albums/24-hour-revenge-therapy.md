@@ -2,6 +2,7 @@
 title: "24 Hour Revenge Therapy"
 artists: [jawbreaker]
 year: 1994
+written: 2026-12-25 14:29
 tier: Masterpiece
 genres: [Punk, Rock]
 ---

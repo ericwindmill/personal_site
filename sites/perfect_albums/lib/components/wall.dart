@@ -8,6 +8,7 @@ import 'package:universal_web/web.dart' as web;
 import '../content/album.dart';
 import '../content/wall_filter.dart';
 import '../theme.dart';
+import 'album_panel.dart';
 import 'album_view.dart';
 import 'back_link.dart';
 import 'cover.dart';
@@ -18,7 +19,7 @@ import 'star.dart';
 import 'swell.dart';
 import 'tier_venn.dart';
 
-/// Every featured album, with the controls that sort and filter them.
+/// Every album, with the controls that sort and filter them.
 ///
 /// Pre-rendered with everything showing, so it reads fine without JavaScript.
 @client
@@ -275,11 +276,19 @@ class Wall extends StatefulComponent {
           'gap': '12px',
         },
       ),
-      css('a')
-          .styles(raw: {'position': 'relative', 'display': 'block', 'overflow': 'hidden', 'text-decoration': 'none'}),
-      css('a:focus-visible').styles(raw: {'outline-offset': '3px'}),
-      css('.cover').styles(raw: {'transition': 'opacity .12s'}),
-      css('&.picking a:not(.lit) .cover').styles(raw: {'opacity': '.18'}),
+      css('.tile').styles(
+        raw: {
+          'position': 'relative',
+          'display': 'block',
+          'width': '100%',
+          'overflow': 'hidden',
+          'text-align': 'left',
+          'text-decoration': 'none',
+        },
+      ),
+      css('.tile:focus-visible').styles(raw: {'outline-offset': '3px'}),
+      css('.tile .cover').styles(raw: {'transition': 'opacity .12s'}),
+      css('&.picking .tile:not(.lit) .cover').styles(raw: {'opacity': '.18'}),
       css('.caption').styles(
         raw: {
           'position': 'absolute',
@@ -297,8 +306,8 @@ class Wall extends StatefulComponent {
       css('.caption .heavy').styles(
         raw: {'font-size': '22px', 'line-height': '1', 'font-weight': '200', 'transition': 'font-weight .45s'},
       ),
-      css('a:hover .caption, a:focus-visible .caption, a.lit .caption').styles(raw: {'transform': 'none'}),
-      css('a:hover .heavy, a:focus-visible .heavy, a.lit .heavy').styles(raw: {'font-weight': '900'}),
+      css('.tile:hover .caption, .tile:focus-visible .caption, .tile.lit .caption').styles(raw: {'transform': 'none'}),
+      css('.tile:hover .heavy, .tile:focus-visible .heavy, .tile.lit .heavy').styles(raw: {'font-weight': '900'}),
       css.media(touch, [
         css('&').styles(raw: {'row-gap': '22px'}),
         css('.caption').styles(raw: {'position': 'static', 'padding': '10px 0 0', 'transform': 'none'}),
@@ -334,7 +343,7 @@ class _WallState extends State<Wall> with ViewTransitionMixin {
     context.binding.addPostFrameCallback(() {
       final filter = WallFilter.fromQuery(Uri.parse(web.window.location.href).queryParameters);
       BackLink.remember(filter.toPath());
-      if (filter.toPath() == '/') return;
+      if (filter.toPath() == const WallFilter().toPath()) return;
       setState(() {
         _filter = filter;
         _from = '${filter.from ?? ''}';
@@ -408,7 +417,11 @@ class _WallState extends State<Wall> with ViewTransitionMixin {
       web.document.getElementById(pick.slug)?.scrollIntoView();
       await Future<void>.delayed(const Duration(milliseconds: 700));
     }
-    web.window.location.href = pick.path;
+    if (pick.isPerfect) {
+      web.window.location.href = pick.path;
+    } else {
+      (web.document.getElementById(_panelId(pick)) as web.HTMLElement?)?.showPopover();
+    }
     // Browsers can keep this page as it was, for the back button.
     if (mounted) setState(() => _lit = null);
   }
@@ -601,21 +614,30 @@ class _WallState extends State<Wall> with ViewTransitionMixin {
     );
   }
 
+  static String _panelId(AlbumEntry album) => 'about-${album.slug}';
+
+  /// A cover. Perfect albums open their page, and the rest open a panel.
   Component _tile(AlbumEntry album) {
+    final classes = album == _lit ? 'tile lit' : 'tile';
+    final face = [
+      Cover(title: album.title, src: album.smallCover ?? album.cover, isNamed: true, isLazy: true),
+      span(classes: 'caption', [
+        span(classes: 'heavy', [.text(album.title)]),
+        span([.text(album.artist)]),
+        if (album.isPerfect) TierName(album.tier),
+      ]),
+    ];
     return li(
       key: ValueKey(album.slug),
       id: album.slug,
       styles: Styles(raw: {'view-transition-name': 'cover-${album.slug}'}),
       [
-        a(classes: album == _lit ? 'lit' : null, href: album.path, [
-          Cover(title: album.title, src: album.smallCover ?? album.cover, isNamed: true, isLazy: true),
-          span(classes: 'caption', [
-            span(classes: 'heavy', [.text(album.title)]),
-            span([.text(album.artist)]),
-            // The heading already says so when it's sorted by tier.
-            if (album.tier == .perfect && _filter.sort.field != .tier) TierName(album.tier),
-          ]),
-        ]),
+        if (album.isPerfect)
+          a(classes: classes, href: album.path, face)
+        else ...[
+          button(type: .button, classes: classes, attributes: {'popovertarget': _panelId(album)}, face),
+          AlbumPanel(album, id: _panelId(album)),
+        ],
       ],
     );
   }

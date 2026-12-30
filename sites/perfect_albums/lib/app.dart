@@ -2,11 +2,11 @@ import 'package:jaspr/dom.dart';
 import 'package:jaspr/server.dart';
 import 'package:jaspr_router/jaspr_router.dart';
 
-import 'content/album.dart';
 import 'content/catalog.dart';
 import 'content/site.dart';
 import 'pages/album.dart';
 import 'pages/not_found.dart';
+import 'pages/reviews.dart';
 import 'pages/wall.dart';
 
 /// Every page of the site. Each route is pre-rendered to a file by `jaspr build`.
@@ -16,7 +16,7 @@ class App extends StatelessComponent {
   @override
   Component build(BuildContext context) {
     final catalog = Catalog.load();
-    final paths = [for (final album in catalog.featured) album.path];
+    final paths = [for (final album in catalog.reviews) album.path];
 
     return Router(
       routes: [
@@ -25,23 +25,27 @@ class App extends StatelessComponent {
           builder: (_, _) => _Page(
             path: '/',
             title: siteName,
-            child: WallPage([for (final album in catalog.featured) catalog.entry(album)]),
+            child: ReviewsPage([for (final album in catalog.reviews) catalog.entry(album, withOthers: true)]),
           ),
         ),
-        for (final album in catalog.featured)
+        Route(
+          path: '/wall',
+          builder: (_, _) => _Page(
+            path: '/wall',
+            title: 'The wall | $siteName',
+            child: WallPage([for (final album in catalog.albums) catalog.entry(album)]),
+          ),
+        ),
+        for (final album in catalog.reviews)
           Route(
             path: album.path,
             builder: (_, _) => _Page(
               path: album.path,
               title: '${album.title} by ${catalog.artistNames(album)} | $siteName',
-              description: switch (album.tier) {
-                Tier.ten => 'A 10/10 album from ${album.year}.',
-                Tier.masterpiece => 'A masterpiece from ${album.year}.',
-                Tier.perfect => 'A perfect album from ${album.year}.',
-              },
+              description: 'A perfect album from ${album.year}.',
               cover: album.cover,
               child: AlbumPage(
-                catalog.entry(album),
+                catalog.entry(album, withOthers: true),
                 otherPaths: [
                   for (final path in paths)
                     if (path != album.path) path,
@@ -98,6 +102,7 @@ class _Page extends StatelessComponent {
         meta: {'description': description, 'twitter:card': cover == null ? 'summary_large_image' : 'summary'},
         children: [
           link(rel: 'canonical', href: '$siteUrl$path'),
+          link(rel: 'alternate', type: 'application/rss+xml', href: '/feed.xml', attributes: {'title': siteName}),
           for (final MapEntry(:key, :value) in properties.entries) meta(attributes: {'property': key}, content: value),
         ],
       ),

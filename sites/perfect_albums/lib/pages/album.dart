@@ -5,7 +5,7 @@ import '../components/album_view.dart';
 import '../components/chrome.dart';
 import '../content/album.dart';
 
-/// A featured album's own page.
+/// A perfect album's own page.
 class AlbumPage extends StatelessComponent {
   const AlbumPage(this.album, {required this.otherPaths, super.key});
 

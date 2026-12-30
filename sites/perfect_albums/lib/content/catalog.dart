@@ -6,19 +6,16 @@ import 'package:yaml/yaml.dart';
 import 'album.dart';
 
 class Artist {
-  const Artist({required this.id, required this.name, required this.featured, this.isHidden = false});
+  const Artist({required this.id, required this.name, this.isHidden = false});
 
   final String id;
   final String name;
-
-  /// The slug of this artist's one featured album.
-  final String featured;
 
   /// Whether to leave all of their albums off the site.
   final bool isHidden;
 }
 
-/// An album, read from a Markdown file in `albums/` or a folder inside it. Featured or not, they all use the same format.
+/// An album, read from a Markdown file in `albums/` or a folder inside it.
 class Album {
   const Album({
     required this.slug,
@@ -33,6 +30,7 @@ class Album {
     required this.isPlaceholder,
     this.isHidden = false,
     this.found,
+    this.written,
     this.cover,
     this.smallCover,
   });
@@ -85,6 +83,11 @@ class Album {
       isPlaceholder: flag('placeholder'),
       isHidden: flag('hidden'),
       found: optional('found'),
+      written: switch (optional('written')) {
+        null => null,
+        final text =>
+          DateTime.tryParse(text) ?? (throw FormatException('$file: "written" is "$text". Use a day like 2026-12-30')),
+      },
       cover: cover,
       smallCover: smallCover,
     );
@@ -112,6 +115,9 @@ class Album {
 
   /// When Eric found it: a year, or something like "college".
   final String? found;
+
+  /// The day Eric wrote about it, with a time if that matters for the order.
+  final DateTime? written;
   final String? cover;
 
   /// The copy that `tool/small_covers.dart` makes, if it has run.
@@ -123,19 +129,18 @@ class Album {
 /// Every album and artist, checked against each other.
 class Catalog {
   Catalog({required Iterable<Album> albums, required Iterable<Artist> artists})
-    : _albums = {for (final album in albums) album.slug: album},
-      _artists = {for (final artist in artists) artist.id: artist} {
-    for (final artist in _artists.values) {
-      final album = _albums[artist.featured];
-      if (album == null) throw FormatException('artists.yaml: ${artist.id} features "${artist.featured}", not found');
-      if (!album.artistIds.contains(artist.id)) {
-        throw FormatException('${album.slug}.md does not list ${artist.id}, whose featured album it is');
-      }
-    }
-    for (final album in _albums.values) {
+    : _artists = {for (final artist in artists) artist.id: artist} {
+    for (final album in albums) {
       for (final id in album.artistIds) {
         if (!_artists.containsKey(id)) throw FormatException('${album.slug}.md: add $id to artists.yaml');
       }
+      if (album.isHidden || album.artistIds.any((id) => _artists[id]!.isHidden)) continue;
+      if (album.tier == .perfect && album.written == null) {
+        throw FormatException(
+          '${album.slug}.md is perfect, so it needs the day you wrote it, like "written: 2026-12-30"',
+        );
+      }
+      this.albums.add(album);
     }
   }
 
@@ -167,52 +172,38 @@ class Catalog {
 
   static List<Artist> parseArtists(String source) => [
     for (final MapEntry(:key, :value) in (loadYaml(source) as YamlMap).entries)
-      if (value case {'name': final Object name, 'featured': final Object featured})
-        Artist(id: '$key', name: '$name', featured: '$featured', isHidden: value['hidden'] == true)
+      if (value case {'name': final Object name})
+        Artist(id: '$key', name: '$name', isHidden: value['hidden'] == true)
       else
-        throw FormatException('artists.yaml: $key needs a "name" and a "featured" album'),
+        throw FormatException('artists.yaml: $key needs a "name"'),
   ];
 
-  final Map<String, Album> _albums;
   final Map<String, Artist> _artists;
 
-  /// The albums on the wall. An album can be featured for one artist and a side pick for another.
-  late final List<Album> featured = [
-    for (final album in _albums.values)
-      if (isFeatured(album)) album,
-  ]..sort((a, b) => a.year.compareTo(b.year));
+  /// Every album that isn't hidden.
+  final List<Album> albums = [];
 
-  bool isFeatured(Album album) => album.artistIds.any((id) => _featured[id] == album);
-
-  /// Each artist's album for the wall. While the one in `artists.yaml` is hidden, their best other one stands in.
-  late final Map<String, Album?> _featured = {
-    for (final artist in _artists.values)
-      artist.id: _isShown(_albums[artist.featured]!) ? _albums[artist.featured] : _standIn(artist),
-  };
-
-  Album? _standIn(Artist artist) => ([
-    for (final album in _albums.values)
-      if (album.artistIds.contains(artist.id) && _isShown(album)) album,
-  ]..sort((a, b) => a.tier == b.tier ? a.year.compareTo(b.year) : b.tier.index.compareTo(a.tier.index))).firstOrNull;
-
-  bool _isShown(Album album) => !album.isHidden && !album.artistIds.any((id) => _artists[id]!.isHidden);
+  /// The perfect albums, starting with the one written about last.
+  late final List<Album> reviews = [
+    for (final album in albums)
+      if (album.tier == .perfect) album,
+  ]..sort((a, b) => a.written == b.written ? a.title.compareTo(b.title) : b.written!.compareTo(a.written!));
 
   String artistNames(Album album) => [for (final id in album.artistIds) _artists[id]!.name].join(' & ');
 
-  /// The other albums by each artist who has [album] as their featured one.
+  /// The other albums by each of [album]'s artists, oldest first.
   Map<Artist, List<Album>> otherPicks(Album album) => {
     for (final id in album.artistIds)
-      if (_artists[id]! case final artist when _featured[id] == album)
-        if (_othersBy(artist) case final others when others.isNotEmpty) artist: others,
+      if ([
+            for (final other in albums)
+              if (other != album && other.artistIds.contains(id)) other,
+          ]
+          case final others when others.isNotEmpty)
+        _artists[id]!: others..sort((a, b) => a.year.compareTo(b.year)),
   };
 
-  List<Album> _othersBy(Artist artist) => [
-    for (final album in _albums.values)
-      if (album.artistIds.contains(artist.id) && album != _featured[artist.id] && _isShown(album)) album,
-  ]..sort((a, b) => a.year.compareTo(b.year));
-
-  /// [album] with everything needed to show it. Other picks don't list picks of their own.
-  AlbumEntry entry(Album album, {bool withOthers = true}) => AlbumEntry(
+  /// [album] with everything needed to show it.
+  AlbumEntry entry(Album album, {bool withOthers = false}) => AlbumEntry(
     slug: album.slug,
     title: album.title,
     artist: artistNames(album),
@@ -226,11 +217,11 @@ class Catalog {
     cover: album.cover,
     smallCover: album.smallCover,
     isPlaceholder: album.isPlaceholder,
-    isFeatured: isFeatured(album),
+    written: album.written,
     others: [
       if (withOthers)
         for (final MapEntry(key: artist, value: albums) in otherPicks(album).entries)
-          OtherPicks(artist: artist.name, albums: [for (final other in albums) entry(other, withOthers: false)]),
+          OtherPicks(artist: artist.name, albums: [for (final other in albums) entry(other)]),
     ],
   );
 }

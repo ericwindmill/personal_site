@@ -2,6 +2,7 @@
 title: "good kid, m.A.A.d city"
 artists: [kendrick-lamar]
 year: 2012
+written: 2026-12-30 11:46
 tier: Masterpiece
 genres: [Hip Hop]
 ---

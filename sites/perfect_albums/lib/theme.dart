@@ -98,7 +98,8 @@ List<StyleRule> get styles => [
     css('&::after').styles(
       raw: {'content': 'attr(data-text) / ""', 'font-weight': '900', 'visibility': 'hidden', 'height': '0'},
     ),
-    css('&:hover > span, &:focus-visible > span, &[aria-pressed=true] > span').styles(raw: {'font-weight': '900'}),
+    css('&:hover > span, &:focus-visible > span, &[aria-pressed=true] > span, &[aria-current] > span')
+        .styles(raw: {'font-weight': '900'}),
   ]),
 
   // Covers glide between the wall and their own page, and around the wall as it is filtered.

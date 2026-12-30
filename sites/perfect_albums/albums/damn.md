@@ -2,6 +2,7 @@
 title: "DAMN."
 artists: [kendrick-lamar]
 year: 2017
+written: 2026-12-30 11:46
 tier: 10/10
 genres: [Hip Hop]
 ---

@@ -2,6 +2,7 @@
 title: "Norman Fucking Rockwell!"
 artists: [lana-del-rey]
 year: 2019
+written: 2026-12-29 09:32
 tier: Masterpiece
 genres: [Pop]
 ---

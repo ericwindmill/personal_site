@@ -2,6 +2,7 @@
 title: "evermore"
 artists: [taylor-swift]
 year: 2020
+written: 2026-12-29 09:32
 tier: 10/10
 genres: [Pop]
 ---

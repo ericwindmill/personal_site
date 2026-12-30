@@ -7,7 +7,7 @@ import 'back_link.dart';
 import 'random_link.dart';
 import 'swell.dart';
 
-/// The top of every page but the wall.
+/// The top of every page but the home page and the wall.
 class SiteHeader extends StatelessComponent {
   const SiteHeader({required this.otherPaths, super.key});
 
@@ -49,11 +49,14 @@ class SiteFooter extends StatelessComponent {
   Component build(BuildContext context) {
     return footer(classes: 'site-footer gutter', [
       SwellLink('ericwindmill.com', href: homeUrl),
+      SwellLink('RSS', href: '/feed.xml'),
     ]);
   }
 
   @css
   static List<StyleRule> get styles => [
-    css('.site-footer').styles(raw: {'padding-top': 'clamp(72px, 9vw, 128px)', 'padding-bottom': '36px'}),
+    css('.site-footer').styles(
+      raw: {'display': 'flex', 'gap': '28px', 'padding-top': 'clamp(72px, 9vw, 128px)', 'padding-bottom': '36px'},
+    ),
   ];
 }

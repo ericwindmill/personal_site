@@ -9,7 +9,10 @@ import '../theme.dart';
 /// The big "Perfect Albums". Letters near the pointer stay heavy and flare out, the rest go thin.
 @client
 class Wordmark extends StatefulComponent {
-  const Wordmark({super.key});
+  const Wordmark({this.hasIntro = true, super.key});
+
+  /// Whether the letters move when the page opens.
+  final bool hasIntro;
 
   @override
   State<Wordmark> createState() => _WordmarkState();
@@ -101,7 +104,7 @@ class _WordmarkState extends State<Wordmark> {
   }
 
   Styles _shape(int letter) {
-    final intro = {'animation-name': 'letter-$letter'};
+    final intro = {'animation-name': component.hasIntro ? 'letter-$letter' : 'none'};
     final near = _nearness?[letter];
     if (near == null) return Styles(raw: intro);
     final flare = (100 * near).round();

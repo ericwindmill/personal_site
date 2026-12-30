@@ -2,6 +2,7 @@
 title: "The Last Waltz"
 artists: [the-band]
 year: 1978
+written: 2026-12-30 11:46
 tier: Masterpiece
 genres: [Rock, Country]
 ---

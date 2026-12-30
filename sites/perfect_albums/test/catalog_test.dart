@@ -3,11 +3,13 @@ import 'dart:io';
 
 import 'package:perfect_albums/content/album.dart';
 import 'package:perfect_albums/content/catalog.dart';
+import 'package:perfect_albums/content/feed.dart';
+import 'package:perfect_albums/content/site.dart';
 import 'package:perfect_albums/content/wall_filter.dart';
 import 'package:test/test.dart';
 
 String _album({String artists = 'a', String tier = 'Perfect', String genres = 'Rock, R&B'}) =>
-    '---\ntitle: "1999"\nartists: [$artists]\nyear: 1982\ntier: $tier\ngenres: [$genres]\n---\n\nIt is *good*.\n';
+    '---\ntitle: "1999"\nartists: [$artists]\nyear: 1982\nwritten: 2026-12-30\ntier: $tier\ngenres: [$genres]\n---\n\nIt is *good*.\n';
 
 Album _named(String slug, List<String> artists) => Album.parse(slug, _album(artists: artists.join(', ')));
 
@@ -50,8 +52,8 @@ void main() {
         Album.parse(slug, _album(artists: artist).replaceFirst('year:', 'hidden: true\nyear:'));
     final catalog = Catalog(
       artists: const [
-        Artist(id: 'a', name: 'A', featured: 'best'),
-        Artist(id: 'b', name: 'B', featured: 'gone'),
+        Artist(id: 'a', name: 'A'),
+        Artist(id: 'b', name: 'B'),
       ],
       albums: [
         _named('best', ['a']),
@@ -59,59 +61,83 @@ void main() {
         hidden('gone', 'b'),
       ],
     );
-    expect([for (final album in catalog.featured) album.slug], ['best']);
-    expect(catalog.otherPicks(catalog.featured.single), isEmpty);
+    expect([for (final album in catalog.albums) album.slug], ['best']);
+    expect(catalog.otherPicks(catalog.albums.single), isEmpty);
   });
 
-  test('a collaboration can be featured for one artist and a side pick for another', () {
+  test('an album lists the others by each of its artists', () {
     final catalog = Catalog(
       artists: const [
-        Artist(id: 'a', name: 'A', featured: 'solo'),
-        Artist(id: 'b', name: 'B', featured: 'together'),
+        Artist(id: 'a', name: 'A'),
+        Artist(id: 'b', name: 'B'),
       ],
       albums: [
         _named('solo', ['a']),
         _named('together', ['a', 'b']),
       ],
     );
-    final solo = catalog.featured.firstWhere((album) => album.slug == 'solo');
-    final together = catalog.featured.firstWhere((album) => album.slug == 'together');
+    final [solo, together] = catalog.albums;
     expect(catalog.otherPicks(solo).values.single, [together]);
-    expect(catalog.otherPicks(together), isEmpty);
+    expect(catalog.otherPicks(together).map((artist, albums) => MapEntry(artist.id, albums)), {
+      'a': [solo],
+    });
   });
 
   test('an entry survives the trip to the browser', () {
     final catalog = Catalog(
-      artists: const [Artist(id: 'a', name: 'A', featured: 'best')],
+      artists: const [Artist(id: 'a', name: 'A')],
       albums: [
         _named('best', ['a']),
         _named('other', ['a']),
       ],
     );
-    final entry = catalog.entry(catalog.featured.single);
+    final entry = catalog.entry(catalog.albums.first, withOthers: true);
     final copy = AlbumEntry.fromMap(jsonDecode(jsonEncode(entry.toMap())) as Map<String, dynamic>);
     expect(copy.toMap(), entry.toMap());
-    expect(copy.others.single.albums.first.isFeatured, isFalse);
+    expect(copy.others.single.albums.single.slug, 'other');
+    expect(copy.written, DateTime(2026, 12, 30));
   });
 
-  test('another album stands in for a hidden featured one', () {
+  test('perfect albums are the reviews, starting with the last one written', () {
+    Album written(String slug, String day, {String tier = 'Perfect'}) =>
+        Album.parse(slug, _album(tier: tier).replaceFirst('2026-12-30', day));
     final catalog = Catalog(
-      artists: const [
-        Artist(id: 'a', name: 'A', featured: 'gone'),
-        Artist(id: 'b', name: 'B', featured: 'b', isHidden: true),
-      ],
+      artists: const [Artist(id: 'a', name: 'A')],
       albums: [
-        Album.parse('gone', _album().replaceFirst('year:', 'hidden: true\nyear:')),
-        Album.parse('good', _album(tier: '10/10')),
-        Album.parse('better', _album(tier: 'Masterpiece')),
-        _named('b', ['b']),
+        written('morning', '2026-12-29 09:30'),
+        written('good', '2026-12-31', tier: 'Masterpiece'),
+        written('newest', '2026-12-30'),
+        written('evening', '2026-12-29 18:00'),
       ],
     );
-    expect([for (final album in catalog.featured) album.slug], ['better']);
-    expect([for (final album in catalog.otherPicks(catalog.featured.single).values.single) album.slug], ['good']);
+    expect([for (final album in catalog.reviews) album.slug], ['newest', 'evening', 'morning']);
+    expect(catalog.albums, hasLength(4));
   });
 
-  test('the real list has no mistakes', () => expect(Catalog.load().featured, isNotEmpty));
+  test('a perfect album needs a date, and the others can go without', () {
+    Catalog catalog(String tier) => Catalog(
+      artists: const [Artist(id: 'a', name: 'A')],
+      albums: [Album.parse('x', _album(tier: tier).replaceFirst('written: 2026-12-30\n', ''))],
+    );
+    expect(() => catalog('Perfect'), throwsFormatException);
+    expect(catalog('10/10').albums.single.written, isNull);
+    expect(() => Album.parse('x', _album().replaceFirst('2026-12-30', 'yesterday')), throwsFormatException);
+  });
+
+  test('the feed has whole addresses and safe markup', () {
+    final feed = rssFeed(
+      Catalog(
+        artists: const [Artist(id: 'a', name: 'A & B')],
+        albums: [Album.parse('x', _album().replaceFirst('It is *good*.', '![A cat](/images/cat.png)'))],
+      ),
+    );
+    expect(feed, contains('<title>1999 by A &amp; B</title>'));
+    expect(feed, contains('<pubDate>Wed, 30 Dec 2026 00:00:00 GMT</pubDate>'));
+    expect(feed, contains('src="$siteUrl/images/cat.png"'));
+    expect(feed, isNot(contains('<img')));
+  });
+
+  test('the real list has no mistakes', () => expect(Catalog.load().reviews, isNotEmpty));
 
   test('a folder inside albums/ changes nothing, but an album can only be in one place', () {
     final root = Directory.systemTemp.createTempSync('albums');
@@ -119,26 +145,11 @@ void main() {
     void write(String path, String text) => File('${root.path}/$path')
       ..createSync(recursive: true)
       ..writeAsStringSync(text);
-    write('artists.yaml', 'a: {name: A, featured: x}');
+    write('artists.yaml', 'a: {name: A}');
     write('albums/hidden/x.md', _album());
-    expect(Catalog.load(root.path).featured.single.path, '/x');
+    expect(Catalog.load(root.path).albums.single.path, '/x');
     write('albums/x.md', _album());
     expect(() => Catalog.load(root.path), throwsFormatException);
-  });
-
-  test('side picks stay off the wall', () {
-    final catalog = Catalog(
-      artists: const [Artist(id: 'a', name: 'A', featured: 'best')],
-      albums: [
-        _named('best', ['a']),
-        _named('other', ['a']),
-      ],
-    );
-    expect([for (final album in catalog.featured) album.slug], ['best']);
-  });
-
-  test('the real albums all load', () {
-    expect(Catalog.load().featured, isNotEmpty);
   });
 
   group('the wall', () {
@@ -188,11 +199,11 @@ void main() {
     });
 
     test('survives a trip through the address', () {
-      const path = '/?tier=perfect&genre=pop,rnb&from=1990&to=2005&sort=title&view=list';
+      const path = '/wall?tier=perfect&genre=pop,rnb&from=1990&to=2005&sort=title&view=list';
       expect(WallFilter.fromQuery(Uri.parse(path).queryParameters).toPath(), path);
-      expect(WallFilter.fromQuery({'sort': 'oldest'}).toPath(), '/?sort=oldest');
-      expect(WallFilter.fromQuery({'sort': 'tier'}).toPath(), '/');
-      expect(WallFilter.fromQuery({'tier': 'huh', 'genre': 'polka', 'from': '19'}).toPath(), '/');
+      expect(WallFilter.fromQuery({'sort': 'oldest'}).toPath(), '/wall?sort=oldest');
+      expect(WallFilter.fromQuery({'sort': 'tier'}).toPath(), '/wall');
+      expect(WallFilter.fromQuery({'tier': 'huh', 'genre': 'polka', 'from': '19'}).toPath(), '/wall');
     });
   });
 }

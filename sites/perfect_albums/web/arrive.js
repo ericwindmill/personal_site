@@ -1,5 +1,5 @@
 // The second half of the star wipe from ericwindmill.com, which opens this site at /#star.
-// The first half filled the screen with a black star. Here it shrinks onto the star in the tier filter.
+// The first half filled the screen with a black star. Here it shrinks away, or onto the star in the tier filter on the wall.
 (() => {
   if (location.hash !== '#star') return;
   history.replaceState(null, '', location.pathname + location.search);
@@ -15,7 +15,7 @@
 
     const target = document.getElementById('perfect-star')?.getBoundingClientRect();
     const isOnScreen = target && target.bottom > 0 && target.top < innerHeight;
-    // On phones the tier filter is tucked away in a drawer, so there is no star to land on.
+    // The home page, and phones with the tier filter in its drawer, have no star to land on.
     const size = target?.width ? Math.max(target.width, target.height) / 0.92 : 200;
     const x = isOnScreen ? target.left + target.width / 2 : innerWidth / 2;
     const y = isOnScreen ? target.top + target.height / 2 : innerHeight / 2;

@@ -2,6 +2,7 @@
 title: "Chris Black Changed My Life"
 artists: [portugal-the-man]
 year: 2023
+written: 2026-12-29 10:33
 tier: Perfect
 genres: [Rock, Pop]
 ---

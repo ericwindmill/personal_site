@@ -2,6 +2,7 @@
 title: "Combat Rock"
 artists: [the-clash]
 year: 1982
+written: 2026-12-29 09:32
 tier: 10/10
 genres: [Punk, Rock]
 tracks: ["[Favorite track]"]

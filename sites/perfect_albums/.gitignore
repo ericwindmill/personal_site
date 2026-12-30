@@ -36,5 +36,6 @@ migrate_working_dir/
 # Firebase
 .firebase/
 
-# Made by tool/small_covers.dart
+# Made by tool/small_covers.dart and tool/feed.dart
 /web/covers/small/
+/web/feed.xml

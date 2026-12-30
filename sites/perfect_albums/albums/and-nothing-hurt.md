@@ -2,6 +2,7 @@
 title: "And Nothing Hurt"
 artists: [spiritualized]
 year: 2018
+written: 2026-12-29 10:33
 tier: 10/10
 genres: [Rock]
 ---

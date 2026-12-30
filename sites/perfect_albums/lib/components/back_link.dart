@@ -6,14 +6,15 @@ import '../content/site.dart';
 import '../theme.dart';
 import 'icons.dart';
 
-/// Goes straight to the wall, the way it was last filtered and sorted, however many albums ago that was.
+/// Goes straight back to the home page or the wall, the way it was last filtered and sorted, however many albums ago
+/// that was.
 @client
 class BackLink extends StatefulComponent {
   const BackLink({super.key});
 
   static const _key = 'wall';
 
-  /// Notes the wall's address, for as long as this tab is open.
+  /// Notes the address to go back to, for as long as this tab is open.
   static void remember(String path) => web.window.sessionStorage.setItem(_key, path);
 
   @override

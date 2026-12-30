@@ -2,6 +2,7 @@
 title: "I'm Wide Awake, It's Morning"
 artists: [bright-eyes]
 year: 2005
+written: 2026-12-30 11:46
 tier: Perfect
 genres: [Rock, Country]
 ---

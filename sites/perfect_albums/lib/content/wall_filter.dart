@@ -149,7 +149,7 @@ class WallFilter {
     return first.toLowerCase() == first ? '#' : first;
   }
 
-  /// The address for this view, such as `/?tier=perfect`.
+  /// The address for this view, such as `/wall?tier=perfect`.
   String toPath() {
     final query = {
       if (tier != .ten) 'tier': tier.name,
@@ -159,6 +159,8 @@ class WallFilter {
       if (sort != .tier) 'sort': sort.name,
       if (layout != .grid) 'view': layout.name,
     };
-    return query.isEmpty ? '/' : '/?${[for (final entry in query.entries) '${entry.key}=${entry.value}'].join('&')}';
+    return query.isEmpty
+        ? '/wall'
+        : '/wall?${[for (final entry in query.entries) '${entry.key}=${entry.value}'].join('&')}';
   }
 }

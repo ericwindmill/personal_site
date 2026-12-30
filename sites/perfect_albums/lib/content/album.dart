@@ -49,7 +49,7 @@ class AlbumEntry {
     this.cover,
     this.smallCover,
     this.isPlaceholder = false,
-    this.isFeatured = true,
+    this.written,
     this.others = const [],
   });
 
@@ -79,13 +79,16 @@ class AlbumEntry {
   /// Whether the tier, genres and words are stand-ins until Eric writes the real ones.
   final bool isPlaceholder;
 
-  /// Whether it's on the wall and has a page of its own.
-  final bool isFeatured;
+  /// When Eric wrote about it.
+  final DateTime? written;
 
-  /// The other picks of each artist whose featured album this is.
+  /// The other albums by each of its artists. Only filled in for perfect albums, which show them on their page.
   final List<OtherPicks> others;
 
   String get path => '/$slug';
+
+  /// Whether it has a page of its own and is on the home page. The rest open in a panel.
+  bool get isPerfect => tier == .perfect;
 
   // These let the list be handed from the pre-rendered page to the client.
   @decoder
@@ -103,7 +106,7 @@ class AlbumEntry {
     cover: map['cover'] as String?,
     smallCover: map['smallCover'] as String?,
     isPlaceholder: map['isPlaceholder'] as bool,
-    isFeatured: map['isFeatured'] as bool,
+    written: map['written'] == null ? null : DateTime.parse(map['written'] as String),
     others: [
       for (final group in (map['others'] as List).cast<Map>())
         OtherPicks(
@@ -128,7 +131,7 @@ class AlbumEntry {
     'cover': cover,
     'smallCover': smallCover,
     'isPlaceholder': isPlaceholder,
-    'isFeatured': isFeatured,
+    'written': written?.toIso8601String(),
     'others': [
       for (final group in others)
         {
@@ -139,7 +142,7 @@ class AlbumEntry {
   };
 }
 
-/// The albums an artist has on the list besides their featured one.
+/// The albums an artist has on the list besides the one being shown.
 class OtherPicks {
   const OtherPicks({required this.artist, required this.albums});
 

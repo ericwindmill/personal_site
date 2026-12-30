@@ -2,6 +2,7 @@
 title: "The Past Is Still Alive"
 artists: [hurray-for-the-riff-raff]
 year: 2024
+written: 2026-12-24 12:20
 tier: Masterpiece
 genres: [Country, Rock]
 ---

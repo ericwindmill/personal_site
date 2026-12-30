@@ -3,12 +3,12 @@ import 'package:jaspr/jaspr.dart';
 
 import '../content/album.dart';
 import '../theme.dart';
+import 'album_facts.dart';
+import 'album_panel.dart';
 import 'cover.dart';
-import 'panel.dart';
-import 'star.dart';
 
-/// Everything about a featured album, with its artist's other picks under the cover.
-/// It is a page of its own, and one entry in the wall's list.
+/// Everything about an album, with its artist's other picks under the cover if it has any.
+/// It is a perfect album's own page, and one entry on the home page and in the wall's list.
 class AlbumView extends StatelessComponent {
   const AlbumView(this.album, {this.isInList = false, super.key});
 
@@ -29,18 +29,18 @@ class AlbumView extends StatelessComponent {
           ]),
       ]),
       article([
+        WrittenOn(album),
         if (isInList)
           h2(classes: 'title', [
-            a(href: album.path, [.text(album.title)]),
+            if (album.isPerfect) a(href: album.path, [.text(album.title)]) else .text(album.title),
           ])
         else
           h1(classes: 'title', [.text(album.title)]),
         p(classes: 'artist medium', [.text(album.artist)]),
-        _facts(album),
-        if (album.isPlaceholder)
-          p(classes: 'placeholder', [.text('Placeholder: the tier, genres and words here aren’t real yet')]),
+        AlbumFacts(album),
+        if (album.isPlaceholder) const PlaceholderNote(),
         if (album.html.isNotEmpty) div(classes: 'write-up', [RawText(album.html)]),
-        if (album.tracks.isNotEmpty) _tracks(album, 'Standout tracks'),
+        if (album.tracks.isNotEmpty) TrackList(album.tracks, label: _label('Standout tracks')),
         if (album.links.isNotEmpty)
           div(classes: 'listen', [
             _label('Listen'),
@@ -68,41 +68,7 @@ class AlbumView extends StatelessComponent {
         attributes: {'popovertarget': panel, 'aria-label': 'About ${other.title}'},
         [Cover(title: other.title, src: other.smallCover ?? other.cover, isNamed: true, isLazy: isInList)],
       ),
-      Panel(
-        id: panel,
-        label: other.title,
-        classes: 'pick-panel',
-        [
-          Cover(title: other.title, src: other.smallCover ?? other.cover, isNamed: true, isLazy: true),
-          div([
-            h3(classes: 'heavy', [.text(other.title)]),
-            _facts(other),
-            if (other.isPlaceholder) p(classes: 'placeholder', [.text('Placeholder')]),
-            if (other.html.isNotEmpty) div(classes: 'write-up', [RawText(other.html)]),
-            if (other.tracks.isNotEmpty) _tracks(other, 'Favorite tracks'),
-            // Featured for someone else, so it has a page of its own.
-            if (other.isFeatured) a(href: other.path, [.text('Read more')]),
-          ]),
-        ],
-      ),
-    ]);
-  }
-
-  Component _facts(AlbumEntry album) {
-    return ul(classes: 'facts', [
-      li([.text('${album.year}')]),
-      li([TierName(album.tier)]),
-      for (final genre in album.genres) li([.text(genre.label)]),
-      if (album.found case final found?) li([.text('Found: $found')]),
-    ]);
-  }
-
-  Component _tracks(AlbumEntry album, String title) {
-    return div(classes: 'tracks', [
-      _label(title),
-      ul([
-        for (final track in album.tracks) li([.text(track)]),
-      ]),
+      AlbumPanel(other, id: panel),
     ]);
   }
 
@@ -128,6 +94,7 @@ class AlbumView extends StatelessComponent {
           'overflow-wrap': 'break-word',
         },
       ),
+      css('article > .written').styles(raw: {'margin-bottom': '12px'}),
       css('.artist').styles(raw: {'margin-top': '.4em', 'font-size': 'clamp(30px, 4.2vw, 64px)'}),
       css('article > .facts').styles(raw: {'margin-top': '28px'}),
       css('article > .write-up').styles(raw: {'margin-top': '28px', 'font-size': 'clamp(20px, 1.8vw, 25px)'}),
@@ -148,48 +115,12 @@ class AlbumView extends StatelessComponent {
       ]),
     ]),
     css('.album-page').styles(raw: {'padding-top': 'clamp(20px, 3vw, 44px)'}),
-    css('.facts', [
-      css('&').styles(raw: {'display': 'flex', 'flex-wrap': 'wrap', 'font-weight': '500'}),
-      css('li:not(:last-child)::after').styles(raw: {'content': '"-" / ""', 'margin': '0 .4em'}),
-    ]),
-    css('.write-up', [
-      css('&').styles(raw: {'max-width': '34em'}),
-      css('p + p').styles(raw: {'margin-top': '1em'}),
-    ]),
-    css('.placeholder').styles(
-      raw: {
-        'display': 'inline-block',
-        'margin-top': '20px',
-        'padding': '4px 12px',
-        'border': '1px dashed $dim',
-        'color': gray,
-        'font-size': '16px',
-      },
-    ),
     css('.pick', [
       css('&').styles(raw: {'display': 'block', 'width': '100%'}),
       css('.cover').styles(
         raw: {'filter': 'grayscale(1) brightness(.5)', 'transition': 'filter .25s'},
       ),
       css('&:hover .cover, &:focus-visible .cover').styles(raw: {'filter': 'grayscale(0) brightness(1)'}),
-    ]),
-    css('.pick-panel', [
-      css('&:popover-open').styles(
-        raw: {
-          'display': 'grid',
-          'grid-template-columns': '200px minmax(0, 1fr)',
-          'align-items': 'start',
-          'gap': '20px 24px',
-        },
-      ),
-      css('h3').styles(raw: {'padding-right': '44px', 'font-size': '34px'}),
-      css('.facts').styles(raw: {'margin': '12px 0', 'font-size': '17px'}),
-      css('.placeholder').styles(raw: {'margin': '0 0 12px'}),
-      css('.label').styles(raw: {'margin': '18px 0 4px', 'font-size': '18px'}),
-      css.media(narrow, [
-        css('&:popover-open').styles(raw: {'grid-template-columns': 'minmax(0, 1fr)'}),
-        css('& > .cover').styles(raw: {'width': '140px'}),
-      ]),
     ]),
     css.keyframes('title-in', {
       'from': const Styles(raw: {'font-weight': '100'}),

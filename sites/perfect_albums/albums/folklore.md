@@ -2,6 +2,7 @@
 title: "folklore"
 artists: [taylor-swift]
 year: 2020
+written: 2026-12-29 09:32
 tier: Perfect
 genres: [Pop]
 ---

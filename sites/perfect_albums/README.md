@@ -7,7 +7,8 @@ Eric's all-time best-of list, a static [Jaspr](https://jaspr.site) app.
 - `tool/small_covers.dart`: makes the smaller copies the wall loads. The deploy runs it, so there's nothing to do when
   adding a cover. Without the copies, the wall loads the full covers.
 - `lib/content/site.dart`: the words that aren't about one album.
-- `lib/pages/` and `lib/components/`: the pages, with their styles next to them. Colors and fonts are in `lib/theme.dart`.
+- `lib/pages/` and `lib/components/`: the home page (reviews), the wall and the album pages, with their styles next to them. Colors and fonts are in `lib/theme.dart`.
+- `tool/feed.dart`: makes the RSS feed. The deploy runs this too.
 - `web/arrive.js`: the second half of the star wipe from ericwindmill.com.
 
 ## Run it

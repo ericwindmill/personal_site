@@ -28,17 +28,20 @@ class SwellButton extends StatelessComponent {
 
 /// A link that gets heavier on hover.
 class SwellLink extends StatelessComponent {
-  const SwellLink(this.label, {required this.href, super.key});
+  const SwellLink(this.label, {required this.href, this.isCurrent = false, super.key});
 
   final String label;
   final String href;
+
+  /// Whether it leads to the page it's on, which keeps it heavy.
+  final bool isCurrent;
 
   @override
   Component build(BuildContext context) {
     return a(
       classes: 'swell',
       href: href,
-      attributes: {'data-text': label},
+      attributes: {'data-text': label, if (isCurrent) 'aria-current': 'page'},
       [
         span([.text(label)]),
       ],

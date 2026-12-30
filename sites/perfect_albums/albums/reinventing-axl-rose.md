@@ -2,6 +2,7 @@
 title: "Reinventing Axl Rose"
 artists: [against-me]
 year: 2002
+written: 2026-12-25 14:29
 tier: Masterpiece
 genres: [Punk, Rock]
 ---

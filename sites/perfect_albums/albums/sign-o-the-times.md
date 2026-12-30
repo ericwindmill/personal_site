@@ -2,6 +2,7 @@
 title: "Sign o’ the Times"
 artists: [prince]
 year: 1987
+written: 2026-12-29 09:32
 tier: Masterpiece
 genres: [Pop, R&B]
 ---
