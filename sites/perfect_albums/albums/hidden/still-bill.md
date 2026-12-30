@@ -1,9 +1,9 @@
 ---
-title: "I'm Wide Awake, It's Morning"
-artists: [bright-eyes]
-year: 2005
+title: "Still Bill"
+artists: [bill-withers]
+year: 1972
 tier: 10/10
-genres: [Rock, Country]
+genres: [R&B]
 hidden: true
 placeholder: true # The tier and genres are stand-ins. Delete this line once they are real.
 ---
