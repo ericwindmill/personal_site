@@ -1,0 +1,111 @@
+title: Half steps and whole steps
+about: The smallest distances between notes
+
+parts:
+  - tell: So far, every note was on a white key. The black keys are notes too, right in between. Press Play to hear them.
+    staff: false
+    piano: [C4, C5]
+    keys: [C4, D4, E4]
+    letters: false
+    notes: [C4, C#4, D4, D#4, E4]
+
+  - tell: From one key to the very next one is a half step. It’s the smallest step on a piano, like from C to this black key.
+    staff: false
+    piano: [C4, C5]
+    keys: [C4]
+    letters: false
+    notes: [C4, C#4]
+
+  - tell: Two half steps make a whole step. From C to D is a whole step, because there’s a black key in between.
+    staff: false
+    piano: [C4, C5]
+    notes: [C4, D4]
+
+  - choose: How far is it from F to G?
+    staff: false
+    piano: [C4, C5]
+    notes: [F4, G4]
+    secret: none
+    choices: &steps [Half step, Whole step]
+    answer: Whole step
+    hint: &between Not quite. Look between the two keys. Is there another one?
+    praise: Yes! There’s a black key in between, so that’s two half steps.
+
+  - tell: Now look at E and F. There’s no black key between them, so they’re only a half step apart. So are B and C.
+    staff: false
+    piano: [C4, C5]
+    notes: [E4, F4, B4, C5]
+
+  - choose: How far is it from A to B?
+    staff: false
+    piano: [C4, C5]
+    notes: [A4, B4]
+    secret: none
+    choices: *steps
+    answer: Whole step
+    hint: *between
+    praise: Yes! There’s a black key between A and B.
+
+  - press: Press the key that’s a half step above G.
+    staff: false
+    piano: [C4, C5]
+    keys: [G4]
+    letters: false
+    notes: [G#4]
+    praise: Yes! The very next key is the black one.
+
+  - press: Now press the key that’s a whole step above E.
+    staff: false
+    piano: [C4, C5]
+    keys: [E4]
+    letters: false
+    notes: [F#4]
+    praise: Yes! One half step takes you to F, and one more to the black key.
+
+  - press: And the key that’s a half step below C?
+    staff: false
+    piano: [F4, E5]
+    keys: [C5]
+    notes: [B4]
+    praise: Yes! It’s B, because there’s no black key between B and C.
+
+  - tell: The staff doesn’t show the difference. These are all one place apart, but E to F is a half step, and F to G a whole one.
+    piano: [C4, C5]
+    notes: [E4, F4, G4]
+
+  - choose: How far apart are these two notes?
+    notes: [B4, C5]
+    secret: none
+    choices: *steps
+    answer: Half step
+    hint: Not quite. Think of the piano. Is there a black key between B and C?
+    praise: Yes! B and C are right next to each other on the piano.
+
+  - press: Last one. Start on C, and go up one half step at a time until you get to E.
+    staff: false
+    piano: [C4, C5]
+    keys: [C4, E4]
+    letters: false
+    notes: [C4, C#4, D4, D#4, E4]
+    praise: Yes! From C to E is four half steps, or two whole steps.
+
+ending:
+  tell: You can measure how far apart two notes are! Next, find out what the black keys are called.
+  staff: false
+  piano: [C4, C5]
+  keys: [C4, C5]
+  letters: false
+  notes:
+    - C4 eighth
+    - C#4 eighth
+    - D4 eighth
+    - D#4 eighth
+    - E4 eighth
+    - F4 eighth
+    - F#4 eighth
+    - G4 eighth
+    - G#4 eighth
+    - A4 eighth
+    - A#4 eighth
+    - B4 eighth
+    - C5 half

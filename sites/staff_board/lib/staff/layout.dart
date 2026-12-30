@@ -17,6 +17,7 @@ class StaffLayout {
     this.clefs = const [.treble],
     this.isLesson = false,
     this.hasLedger = true,
+    this.barPad = _barPad,
   }) : isPlain = false,
        hasSignature = true,
        hasNames = false {
@@ -60,10 +61,12 @@ class StaffLayout {
     required int bars,
     List<Clef> clefs = const [.treble],
     bool hasLedger = false,
+    bool hasSigns = false,
   }) {
     StaffLayout? layout;
+    final barPad = hasSigns ? _signBarPad : _barPad;
     for (final space in _lessonSizes(width, clefs)) {
-      final slot = (width - (_lead + bars * _barPad) * space - 2) / (bars * meter.ticks);
+      final slot = (width - (_lead + bars * barPad) * space - 2) / (bars * meter.ticks);
       layout = StaffLayout._(
         meter,
         bars,
@@ -74,6 +77,7 @@ class StaffLayout {
         clefs: clefs,
         isLesson: true,
         hasLedger: hasLedger,
+        barPad: barPad,
       );
       if (slot >= 1.4 * space) break;
     }
@@ -128,6 +132,7 @@ class StaffLayout {
     required this.hasSignature,
     required this.hasLedger,
   }) : isPlain = true,
+       barPad = _barPad,
        isLesson = true,
        barsPerRow = bars {
     // Room for letters below the stems.
@@ -165,6 +170,11 @@ class StaffLayout {
   /// From a bar line to the first note after it, in spaces.
   static const _barPad = 1.7;
 
+  /// The same, with room for a sharp or a flat.
+  static const _signBarPad = 2.5;
+
+  final double barPad;
+
   /// The least room above and below a staff, in spaces.
   static const _tightAbove = 2.2;
   static const _tightBelow = 3.2;
@@ -194,12 +204,12 @@ class StaffLayout {
 
   int get rows => (bars / barsPerRow).ceil();
   double get lead => (hasSignature ? _lead : _plainLead) * space;
-  double get barWidth => _barPad * space + meter.ticks * slot;
+  double get barWidth => barPad * space + meter.ticks * slot;
 
   double get width => isPlain ? plainEnd + (hasNames ? _namesWidth * space : 0) : lead + barsPerRow * barWidth;
 
   /// Where the lines of a plain staff end.
-  double get plainEnd => barLeft(bars) + 2 * _barPad * space;
+  double get plainEnd => barLeft(bars) + 2 * barPad * space;
   double get height => rows * rowHeight;
 
   int barsIn(int row) => min(barsPerRow, bars - row * barsPerRow);
@@ -207,7 +217,7 @@ class StaffLayout {
   double barLeft(int bar) => lead + (isPlain ? bar * meter.ticks * slot : bar % barsPerRow * barWidth);
 
   /// The middle of a note head.
-  double x(int tick) => barLeft(tick ~/ meter.ticks) + _barPad * space + tick % meter.ticks * slot;
+  double x(int tick) => barLeft(tick ~/ meter.ticks) + barPad * space + tick % meter.ticks * slot;
 
   /// Where the music is at a moment between ticks. It moves on to the next note, or to the end of the row.
   double xAt(double time) {
@@ -247,9 +257,9 @@ class StaffLayout {
     final row = (y / rowHeight).floor().clamp(0, rows - 1);
     final clef = on ?? clefs.reduce((best, next) => y - _top(row, best) > (_staffPitch + 4) / 2 * space ? next : best);
     final place = (8 - 2 * (y - _top(row, clef)) / space).round();
-    if (isPlain) return (at: (x - lead - _barPad * space) / slot, place: place, clef: clef);
+    if (isPlain) return (at: (x - lead - barPad * space) / slot, place: place, clef: clef);
     final inRow = ((x - lead) / barWidth).floor().clamp(0, barsIn(row) - 1);
-    final inBar = (x - lead - inRow * barWidth - _barPad * space) / slot;
+    final inBar = (x - lead - inRow * barWidth - barPad * space) / slot;
     return (
       at: (row * barsPerRow + inRow) * meter.ticks + inBar.clamp(0, meter.ticks - .01),
       place: place,

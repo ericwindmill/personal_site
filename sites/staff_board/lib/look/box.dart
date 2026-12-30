@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../music/score.dart';
 import 'art.dart';
 import 'colors.dart';
 
@@ -182,7 +183,9 @@ class PixelButton extends StatelessWidget {
           child: child,
         ),
       ),
-      child: picture ?? Text(label, maxLines: canWrap ? 2 : 1, softWrap: canWrap, textAlign: .center),
+      child:
+          picture ??
+          Text(label, semanticsLabel: spoken(label), maxLines: canWrap ? 2 : 1, softWrap: canWrap, textAlign: .center),
     );
   }
 }

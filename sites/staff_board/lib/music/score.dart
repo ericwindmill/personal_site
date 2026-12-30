@@ -65,6 +65,26 @@ enum Clef {
   final int bottom;
 }
 
+/// What raises or lowers a note by a half step, or takes that back.
+enum Sign {
+  flat(-1, 'b'),
+  natural(0, ''),
+  sharp(1, '#');
+
+  const Sign(this.alter, this.suffix);
+
+  /// How many half steps it adds.
+  final int alter;
+
+  /// What comes after a letter, such as in "F#".
+  final String suffix;
+
+  static Sign of(int alter) => values.firstWhere((sign) => sign.alter == alter);
+}
+
+/// A line or space, and how many half steps a sharp or flat adds to it: 1, -1, or 0 without one.
+typedef Pitch = ({int step, int alter});
+
 /// Middle C, which is between the two staves of a piano.
 const middleC = -2;
 
@@ -78,6 +98,7 @@ class Note {
     required this.start,
     required this.value,
     required this.step,
+    this.alter = 0,
     this.tiedTo,
     this.clef = .treble,
   });
@@ -86,6 +107,10 @@ class Note {
   final int start;
   final NoteValue value;
   final int step;
+
+  /// How many half steps higher than its line or space it sounds: 1 for a sharp, and -1 for a flat. Whether that takes a
+  /// sign depends on the notes before it, so `Engraving` works that out.
+  final int alter;
 
   /// What a tie adds, for a note that is written as two. Ties at a bar line aren't here, because `Engraving` adds those
   /// by itself.
@@ -108,15 +133,31 @@ class Note {
   /// What it looks like, for people who can't see it when its length is the question.
   String get look => '${value.look}${tiedTo == null ? '' : ', tied to one that is ${tiedTo!.look}'}';
 
-  /// Such as "G4".
-  String get name => pitchName(step);
+  Pitch get pitch => (step: step, alter: alter);
 
-  /// Such as "G".
-  String get letter => name[0];
+  int get midi => midiPitch(step) + alter;
 
-  Note at(int start) => Note(id: id, start: start, value: value, step: step, tiedTo: tiedTo, clef: clef);
-  Note on(int step, [Clef? clef]) =>
-      Note(id: id, start: start, value: value, step: step, tiedTo: tiedTo, clef: clef ?? this.clef);
+  /// Such as "G4" or "F#4".
+  String get name => pitchName(step, alter);
+
+  /// Such as "G" or "F#".
+  String get letter => letterOf(step, alter);
+
+  Note at(int start) => _copy(start: start);
+
+  /// The same note on another line or space. It keeps its sharp or flat, unless there is another [alter].
+  Note on(int step, {Clef? clef, int? alter}) => _copy(step: step, clef: clef, alter: alter);
+  Note withId(int id) => _copy(id: id);
+
+  Note _copy({int? id, int? start, int? step, int? alter, Clef? clef}) => Note(
+    id: id ?? this.id,
+    start: start ?? this.start,
+    value: value,
+    step: step ?? this.step,
+    alter: alter ?? this.alter,
+    tiedTo: tiedTo,
+    clef: clef ?? this.clef,
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -125,11 +166,12 @@ class Note {
       other.start == start &&
       other.value == value &&
       other.step == step &&
+      other.alter == alter &&
       other.tiedTo == tiedTo &&
       other.clef == clef;
 
   @override
-  int get hashCode => Object.hash(id, start, value, step, tiedTo, clef);
+  int get hashCode => Object.hash(id, start, value, step, alter, tiedTo, clef);
 
   @override
   String toString() => '$id:$name@$start+$ticks';
@@ -141,11 +183,21 @@ int midiPitch(int step) {
   return 60 + 12 * (fromC4 / 7).floor() + const [0, 2, 4, 5, 7, 9, 11][fromC4 % 7];
 }
 
-String pitchName(int step) {
+/// Such as "G4", or "F#4" with a sharp.
+String pitchName(int step, [int alter = 0]) {
   // The bottom line is E4, two steps above C4.
   final fromC4 = step + 2;
-  return '${'CDEFGAB'[fromC4 % 7]}${4 + (fromC4 / 7).floor()}';
+  return '${'CDEFGAB'[fromC4 % 7]}${Sign.of(alter).suffix}${4 + (fromC4 / 7).floor()}';
 }
+
+/// Such as "G", or "F#" with a sharp.
+String letterOf(int step, [int alter = 0]) => '${pitchName(step)[0]}${Sign.of(alter).suffix}';
+
+/// Writes out sharps and flats in full, for screen readers: "F sharp" for "F#".
+String spoken(String text) => text.replaceAllMapped(
+  RegExp(r'\b([A-G])(#|b\b)'),
+  (match) => '${match[1]} ${match[2] == '#' ? 'sharp' : 'flat'}',
+);
 
 /// Where a [Note.place] is on the staff, such as "on the middle line".
 String placeName(int place) {
@@ -202,7 +254,7 @@ class Score {
   /// Gives a note another pitch. It goes to the other staff when there is no room for that on its own.
   Note shift(Note note, int step) => note.on(
     step,
-    !isGrand || step == middleC
+    clef: !isGrand || step == middleC
         ? note.clef
         : step > middleC
         ? .treble

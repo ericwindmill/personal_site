@@ -40,6 +40,7 @@ class Engraving {
     for (final note in score.notes) {
       pieces.addAll(_split(note));
     }
+    _addSigns();
     for (final clef in score.clefs) {
       _addRests(clef);
       _addBeams([...pieces.where((piece) => piece.note.clef == clef)]);
@@ -53,6 +54,9 @@ class Engraving {
 
   final List<Piece> pieces = [];
   final List<Rest> rests = [];
+
+  /// The signs in front of notes, by the note's id.
+  final Map<int, Sign> signs = {};
 
   /// Pairs of eighths that share a beat.
   final List<(Piece, Piece)> beams = [];
@@ -81,6 +85,17 @@ class Engraving {
       for (final (index, (start, value)) in parts.indexed)
         Piece(note: note, index: index, start: start, value: value, isLast: index == parts.length - 1),
     ];
+  }
+
+  /// A sharp or a flat lasts until the end of its bar, for its own line or space. Without bars, nothing shows how long
+  /// that is, so every sharp and flat has a sign of its own.
+  void _addSigns() {
+    final last = <(int bar, Clef, int step), int>{};
+    for (final note in score.notes) {
+      final spot = (hasBars ? note.start ~/ score.meter.ticks : 0, note.clef, note.step);
+      if (note.alter != (last[spot] ?? 0) || !hasBars && note.alter != 0) signs[note.id] = Sign.of(note.alter);
+      last[spot] = note.alter;
+    }
   }
 
   void _addRests(Clef clef) {

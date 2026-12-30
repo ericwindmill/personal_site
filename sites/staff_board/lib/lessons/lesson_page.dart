@@ -131,7 +131,7 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
   void _say(String text) {
     // What was selected in the words before would stay selected in these.
     if (_starText.hasFocus) _page.requestFocus();
-    SemanticsService.sendAnnouncement(View.of(context), text, .ltr);
+    SemanticsService.sendAnnouncement(View.of(context), spoken(text), .ltr);
   }
 
   /// Says what a box or a key did. Notes that only go up and down are sliders, which speak for themselves.
@@ -215,25 +215,37 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
     if (_part case final Press part when part.notes.length > 1 && !_isAnswered) _controller.asked = part.next(_found);
   }
 
+  /// Puts the note of an [Explore] on a key. Black keys count once there is a sharp or a flat, and that says which of their
+  /// two names to use.
+  void _moveToKey(PianoKey key) {
+    if (key.isBlack && !_part.music.hasAltered) return;
+    final isFlat = _part.music.score.notes.first.alter < 0;
+    final Pitch pitch = !key.isBlack
+        ? (step: key.step, alter: 0)
+        : isFlat
+        ? (step: key.step + 1, alter: -1)
+        : (step: key.step, alter: 1);
+    final (:step, :alter) = pitch;
+    final note = _controller.score.notes.first;
+    final (lowest, highest) = _controller.stepsFor(note);
+    if (step < lowest || step > highest) return;
+    _controller.press(() => _controller.changePitch(step - note.step, alter: alter));
+  }
+
   void _pressKey(PianoKey key) {
     _encore?.cancel();
     _controller
       ..stop()
       ..sound.playNote(keyPitch(key));
     final part = _part;
-    if (part is Explore && !key.isBlack) {
-      // The note goes to the key.
-      final note = _controller.score.notes.first;
-      final (lowest, highest) = _controller.stepsFor(note);
-      if (key.step >= lowest && key.step <= highest) {
-        _controller.press(() => _controller.changePitch(key.step - note.step));
-      }
+    if (part is Explore) {
+      _moveToKey(key);
       return;
     }
     if (part is! Press || _isAnswered) return;
-    final id = key.isBlack ? null : part.match(key.step, _found);
+    final id = part.match(key, _found);
     if (id == null) {
-      final problem = key.isBlack ? _words('black key') : part.problem(key.step, _found, _words);
+      final problem = part.problem(key, _found, _words);
       setState(() => _verdict = (text: problem, isRight: false));
       _say(problem);
       return;
@@ -241,11 +253,13 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
     final isLast = _found.length == part.notes.length - 1;
     final text = isLast
         ? part.praise
-        : _words('right key', {
-            'letter': pitchName(key.step)[0],
+        : part.music.namesKeys
+        ? _words('right key', {
+            'letter': part.music.score.note(id)!.letter,
             'number': _found.length + 2,
             'count': part.notes.length,
-          });
+          })
+        : _words('right key without a name', {'number': _found.length + 2, 'count': part.notes.length});
     setState(() {
       _found.add(id);
       _verdict = (text: text, isRight: true);
@@ -298,7 +312,8 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
       final piano = part.music.piano!;
       // Several keys can have the same letter. The ones that are asked for go first.
       final steps = [
-        for (final id in part.next(_found)) part.notes[id],
+        for (final id in part.next(_found))
+          if (part.music.score.note(id)!.alter == 0) part.notes[id],
         for (var step = piano.from; step <= piano.to; step++) step,
       ];
       final step = steps.where((step) => pitchName(step)[0] == letter).firstOrNull;
@@ -451,6 +466,7 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
                   padding: const .fromLTRB(14, 7, 14, 11),
                   child: Text(
                     verdict?.text ?? _part.text,
+                    semanticsLabel: spoken(verdict?.text ?? _part.text),
                     textAlign: .center,
                     selectionColor: const Color(0xFFCDB5FF),
                     style: TextStyle(
@@ -482,7 +498,7 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
             final layout = PianoLayout(constraints.maxWidth, from: piano.from, to: piano.to, height: pianoHeight);
             final keys = Piano(
               layout,
-              named: piano.named,
+              named: _namesOf(piano.named),
               marks: _marks,
               sounding: _sounding,
               frames: _controller.frames,
@@ -497,7 +513,7 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
             // The star flies over the keys.
             _controller
               ..resize(Size(constraints.maxWidth, double.infinity))
-              ..overKey = (step) => layout.white(step).topCenter;
+              ..overKey = (note) => layout.rectOf(keyOf(note.pitch)).topCenter;
             return Center(
               child: _stage.insteadOfStaff(size: layout.size, child: keys),
             );
@@ -508,19 +524,45 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
   }
 
   /// The piano keys that stand out: those of the notes, as long as they aren't the answer.
-  Map<int, KeyMark> _marks() {
-    final notes = _controller.shown.notes;
+  Map<PianoKey, KeyMark> _marks() {
+    final score = _part.music.score;
     return switch (_part) {
-      Press() when !_isAnswered => {for (final id in _found) _part.notes[id]: (isNamed: true)},
+      Press() when !_isAnswered => _mark([for (final id in _found) score.note(id)!]),
       // The note has to go to this key.
-      Place(:final exactly?) => {exactly: (isNamed: _isAnswered)},
-      _ => {for (final note in notes) note.step: (isNamed: _controller.isNamed(note.id))},
+      Place(:final moved, :final exactly?) => _mark([score.note(moved)!.on(exactly)], isAsked: !_isAnswered),
+      _ => _mark(_controller.shown.notes),
     };
+  }
+
+  Map<PianoKey, KeyMark> _mark(Iterable<Note> notes, {bool isAsked = false}) {
+    final names = _namesOf({
+      if (_part.music.namesKeys)
+        for (final note in notes) note.pitch,
+    });
+    return {
+      for (final note in notes)
+        keyOf(note.pitch): (
+          step: note.step,
+          names: names[keyOf(note.pitch)] ?? const [],
+          isAsked: isAsked || !_controller.isNamed(note.id) && _part is! Place,
+        ),
+    };
+  }
+
+  /// What to write on the piano's keys. Two pitches can share one.
+  static Map<PianoKey, List<String>> _namesOf(Set<Pitch> pitches) {
+    final names = <PianoKey, List<String>>{};
+    for (final (:step, :alter) in pitches) {
+      final onKey = names[keyOf((step: step, alter: alter))] ??= [];
+      final name = letterOf(step, alter);
+      if (!onKey.contains(name)) onKey.add(name);
+    }
+    return names;
   }
 
   /// The keys of the notes that the music is at. They come up for a moment before the next ones. As long as finding a key or
   /// its place is the question, Play doesn't give that away.
-  Set<int> _sounding() {
+  Set<PianoKey> _sounding() {
     if (_part is Press || _part is Place) {
       if (!_isAnswered) return const {};
     }
@@ -528,7 +570,7 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
     if (playhead == null) return const {};
     return {
       for (final note in _controller.score.notes)
-        if (note.start <= playhead && playhead < note.end - .25) note.step,
+        if (note.start <= playhead && playhead < note.end - .25) keyOf(note.pitch),
     };
   }
 

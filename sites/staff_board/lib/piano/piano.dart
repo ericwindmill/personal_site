@@ -6,20 +6,15 @@ import 'package:material_ui/material_ui.dart';
 import '../look/art.dart';
 import '../look/box.dart';
 import '../look/colors.dart';
+import '../music/piano_key.dart';
 import '../music/score.dart';
 import '../staff/grab.dart';
 
-/// How a key stands out. The one in a question has no letter.
-typedef KeyMark = ({bool isNamed});
+export '../music/piano_key.dart';
 
-/// A key of the piano. White keys have the same steps as the lines and spaces of a staff, and a black key has the step
-/// of the white one on its left.
-typedef PianoKey = ({int step, bool isBlack});
-
-/// Whether there is a black key between a white one and the next.
-bool _hasBlack(int step) => !const ['E', 'B'].contains(pitchName(step)[0]);
-
-int keyPitch(PianoKey key) => midiPitch(key.step) + (key.isBlack ? 1 : 0);
+/// How a key stands out: in the color of a [step], and with its [names], if any. A key that is in a question has a question
+/// mark in place of those.
+typedef KeyMark = ({int step, List<String> names, bool isAsked});
 
 /// Where the keys are, on whole pixels of the art.
 class PianoLayout {
@@ -46,7 +41,9 @@ class PianoLayout {
   Iterable<int> get steps => [for (var step = from; step <= to; step++) step];
 
   /// The white keys with a black one after them. A black key at the end would be cut off.
-  Iterable<int> get blackSteps => steps.where((step) => step < to && _hasBlack(step));
+  Iterable<int> get blackSteps => steps.where((step) => step < to && hasBlackAfter(step));
+
+  Rect rectOf(PianoKey key) => key.isBlack ? black(key.step) : white(key.step);
 
   PianoKey? keyAt(Offset point) {
     if (!(Offset.zero & size).contains(point)) return null;
@@ -72,14 +69,14 @@ class Piano extends StatefulWidget {
 
   final PianoLayout layout;
 
-  /// The keys with their letter on them.
-  final Set<int> named;
+  /// The keys with their names on them. A black key can have two.
+  final Map<PianoKey, List<String>> named;
 
   /// The keys that stand out, at this moment.
-  final Map<int, KeyMark> Function() marks;
+  final Map<PianoKey, KeyMark> Function() marks;
 
   /// The keys that the music is at.
-  final Set<int> Function() sounding;
+  final Set<PianoKey> Function() sounding;
 
   /// Ticks when either of those may have changed.
   final Listenable frames;
@@ -97,7 +94,7 @@ class _PianoState extends State<Piano> {
   final _down = ValueNotifier<PianoKey?>(null);
 
   /// The key that the arrows are at.
-  final _at = ValueNotifier<int?>(null);
+  final _at = ValueNotifier<PianoKey?>(null);
   var _isFocused = false;
 
   @override
@@ -124,20 +121,29 @@ class _PianoState extends State<Piano> {
 
   KeyEventResult _onKey(FocusNode _, KeyEvent event) {
     if (event is KeyUpEvent) return .ignored;
-    final PianoLayout(:from, :to) = widget.layout;
-    final at = _at.value ?? from;
+    final keys = keysBetween(widget.layout.from, widget.layout.to);
+    final at = max(0, keys.indexOf(_at.value ?? keys.first));
     switch (event.logicalKey) {
       case .arrowLeft:
-        _at.value = max(from, at - 1);
+        _at.value = keys[max(0, at - 1)];
       case .arrowRight:
-        _at.value = min(to, at + 1);
+        _at.value = keys[min(keys.length - 1, at + 1)];
       case .enter || .numpadEnter || .space:
-        if (event is KeyDownEvent) widget.onPress((step: at, isBlack: false));
+        if (event is KeyDownEvent) widget.onPress(keys[at]);
       default:
         return .ignored;
     }
     return .handled;
   }
+
+  /// Where a black key is among the others next to it.
+  static String _blackPlaceOf(int step) => switch (pitchName(step)[0]) {
+    'C' => 'first of two',
+    'D' => 'second of two',
+    'F' => 'first of three',
+    'G' => 'second of three',
+    _ => 'third of three',
+  };
 
   /// Where a white key is among the black ones, which is how people find it.
   static String _placeOf(int step) => switch (pitchName(step)[0]) {
@@ -150,15 +156,26 @@ class _PianoState extends State<Piano> {
     _ => 'right of three black keys',
   };
 
+  String _describe(PianoKey key) {
+    final mark = widget.marks()[key];
+    final names = mark?.names ?? widget.named[key] ?? const [];
+    return [
+      if (mark != null) 'Marked',
+      if (!widget.hidesNames)
+        if (key.isBlack) ...names.map(spoken) else pitchName(key.step)[0],
+      key.isBlack ? 'black key, ${_blackPlaceOf(key.step)}' : 'white key ${_placeOf(key.step)}',
+    ].join(', ');
+  }
+
   @override
   Widget build(BuildContext context) {
-    final Piano(:layout, :marks, :onPress) = widget;
+    final Piano(:layout, :onPress) = widget;
     return Focus(
       includeSemantics: false,
       onKeyEvent: _onKey,
       onFocusChange: (hasFocus) => setState(() {
         _isFocused = hasFocus;
-        if (hasFocus) _at.value ??= layout.from;
+        if (hasFocus) _at.value ??= (step: layout.from, isBlack: false);
       }),
       child: Grab(
         onGrab: (event) => _press(event.position),
@@ -174,17 +191,17 @@ class _PianoState extends State<Piano> {
               size: layout.size,
               child: Stack(
                 children: [
-                  for (final step in layout.steps)
+                  // The black keys lie on top of the white ones.
+                  for (final key in [
+                    for (final step in layout.steps) (step: step, isBlack: false),
+                    for (final step in layout.blackSteps) (step: step, isBlack: true),
+                  ])
                     Positioned.fromRect(
-                      rect: layout.white(step),
+                      rect: layout.rectOf(key),
                       child: Semantics(
                         button: true,
-                        label: [
-                          if (marks().containsKey(step)) 'Marked',
-                          if (!widget.hidesNames) pitchName(step)[0],
-                          'white key ${_placeOf(step)}',
-                        ].join(', '),
-                        onTap: () => onPress((step: step, isBlack: false)),
+                        label: _describe(key),
+                        onTap: () => onPress(key),
                         hitTestBehavior: .transparent,
                         child: const SizedBox.expand(),
                       ),
@@ -210,6 +227,18 @@ class _PianoPainter extends CustomPainter {
 
   static const _white = Color(0xFFF1EAFB);
   static const _shade = Color(0xFFB7AFD6);
+  static const _black = Color(0xFF3D2B6B);
+
+  /// The color of the note that a key is marked for, unless that would give it away.
+  static Color _colorOf(PianoKey key, KeyMark? mark) =>
+      mark?.isAsked ?? false ? restColor : pitchColor(mark?.step ?? key.step);
+
+  /// What is written on a key. Two names go below each other.
+  String? _textOn(PianoKey key, KeyMark? mark) {
+    if (mark?.isAsked ?? false) return '?';
+    final names = mark == null || mark.names.isEmpty ? piano.named[key] : mark.names;
+    return names?.join('\n');
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -220,9 +249,10 @@ class _PianoPainter extends CustomPainter {
     canvas.drawRect((Offset.zero & layout.size).inflate(pixel), flat(quietBox.fill));
 
     for (final step in layout.steps) {
-      final mark = marks[step];
-      final isDown = sounding.contains(step) || down == (step: step, isBlack: false);
-      final color = mark != null && !mark.isNamed ? restColor : pitchColor(step);
+      final PianoKey id = (step: step, isBlack: false);
+      final mark = marks[id];
+      final isDown = sounding.contains(id) || down == id;
+      final color = _colorOf(id, mark);
       // Pale until it is pressed, and then deeper than its note, because the notes are light to stand out in the dark.
       final fill = isDown
           ? _deep(color)
@@ -242,12 +272,7 @@ class _PianoPainter extends CustomPainter {
           ..drawRect(Rect.fromLTRB(key.left, 0, key.left + pixel, key.bottom), shadow)
           ..drawRect(Rect.fromLTRB(key.right - 2 * pixel, 0, key.right - pixel, key.bottom), shadow);
       }
-      final text = mark == null
-          ? (piano.named.contains(step) ? pitchName(step)[0] : null)
-          : mark.isNamed
-          ? pitchName(step)[0]
-          : '?';
-      if (text != null) {
+      if (_textOn(id, mark) case final text?) {
         final ink = fill.computeLuminance() < .22 ? cream : darkInk;
         _paintText(canvas, text, key, isDown: isDown, color: ink);
       }
@@ -255,19 +280,32 @@ class _PianoPainter extends CustomPainter {
 
     for (final step in layout.blackSteps) {
       final key = layout.black(step);
-      final isDown = down == (step: step, isBlack: true);
+      final PianoKey id = (step: step, isBlack: true);
+      final mark = marks[id];
+      final isDown = sounding.contains(id) || down == id;
+      final color = _colorOf(id, mark);
+      // The other way around from the white keys: these are dark, and light up when they are pressed.
+      final fill = isDown
+          ? color
+          : mark != null
+          ? Color.lerp(_black, color, .42)!
+          : _black;
       canvas
         ..drawRect(Rect.fromLTRB(key.left - pixel, 0, key.right + pixel, key.bottom + pixel), flat(sky))
         ..drawRect(key, flat(const Color(0xFF241640)))
         ..drawRect(
           Rect.fromLTRB(key.left + pixel, 0, key.right - pixel, key.bottom - (isDown ? 1 : 3) * pixel),
-          flat(isDown ? const Color(0xFF6F5BAA) : const Color(0xFF3D2B6B)),
+          flat(fill),
         );
+      if (_textOn(id, mark) case final text?) {
+        _paintText(canvas, text, key, isDown: isDown, color: isDown ? darkInk : cream);
+      }
     }
 
     if (isFocused && state._at.value != null) {
-      final key = layout.white(state._at.value!);
-      final box = Rect.fromLTRB(key.left, key.bottom - 2 * pixel, key.right - pixel, key.bottom);
+      final at = state._at.value!;
+      final key = layout.rectOf(at);
+      final box = Rect.fromLTRB(key.left, key.bottom - 2 * pixel, key.right - (at.isBlack ? 0 : pixel), key.bottom);
       canvas.drawRect(box, flat(sky));
       canvas.drawRect(Rect.fromLTRB(box.left, box.top + 2 * pixel, box.right, box.bottom + 3 * pixel), flat(gold));
     }
@@ -279,11 +317,19 @@ class _PianoPainter extends CustomPainter {
   }
 
   void _paintText(Canvas canvas, String text, Rect key, {required bool isDown, required Color color}) {
+    // Two characters are about as wide as they are high.
+    final isLong = text.split('\n').any((line) => line.length > 1);
     final painter = TextPainter(
       text: TextSpan(
         text: text,
-        style: TextStyle(fontFamily: 'Jersey 15', fontSize: min(26, key.width), height: 1, color: color),
+        style: TextStyle(
+          fontFamily: 'Jersey 15',
+          fontSize: min(text.contains('\n') ? 20 : 26, key.width * (isLong ? .8 : 1)),
+          height: .85,
+          color: color,
+        ),
       ),
+      textAlign: .center,
       textDirection: .ltr,
     )..layout();
     painter

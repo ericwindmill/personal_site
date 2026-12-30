@@ -1,0 +1,80 @@
+title: Naturals
+about: How to cancel a sharp or a flat, and how long they last
+
+parts:
+  - tell: This sign is a natural. It cancels a sharp or a flat. So after F sharp, this is just F again, on the white key.
+    piano: [C4, C5]
+    light: natural
+    notes: [F#4, F4]
+
+  - tell: It works for flats, too. After B flat, the natural takes you back up to B.
+    piano: [C4, C5]
+    light: natural
+    notes: [Bb4, B4]
+
+  - choose: What is the last note?
+    notes: [G#4, G4]
+    secret: last
+    choices: [G, G#, Gb]
+    answer: G
+    hint: Not quite. A natural takes the sharp away.
+    praise: Yes! The natural cancels the sharp, so it’s just G.
+
+  - tell: "Here’s why we need it: a sharp or a flat lasts until the end of its bar. So the second F here is F sharp, too."
+    bars: 1
+    light: sharp
+    notes: [F#4, G4, F#4, E4]
+
+  - choose: What is the last note in this bar?
+    bars: 1
+    notes: [C#5, D5, B4, C#5]
+    secret: last
+    choices: [C, C#, Cb]
+    answer: C#
+    hint: Not quite. Is there a sign on the same line or space, earlier in the bar?
+    praise: Yes! The sharp from the first note still counts.
+
+  - tell: The next bar line ends it. In the second bar, F is just F again, without any sign.
+    bars: 2
+    notes: [F#4 half, G4 half, F4 half, E4 half]
+
+  - choose: What is the last note?
+    bars: 2
+    notes: [Bb4 half, A4 half, G4 half, B4 half]
+    secret: last
+    choices: [B, B#, Bb]
+    answer: B
+    hint: Not quite. The flat is in the first bar. Does it last past the bar line?
+    praise: Yes! The bar line ended the flat, so it’s just B.
+
+  - choose: And in this bar?
+    bars: 1
+    notes: [A4, Ab4, A4, A4]
+    secret: last
+    choices: [A, A#, Ab]
+    answer: A
+    hint: Not quite. Look for the last sign before it on the same line or space.
+    praise: Yes! The natural lasts until the end of the bar, just like a flat or a sharp.
+
+  - tell: A sign only counts for its own line or space. The high F is in another octave, so it’s not sharp.
+    bars: 1
+    notes: [F#4 half, F5 half]
+
+  - press: Press the keys for these notes. Watch out for the third one.
+    bars: 1
+    piano: [C4, C5]
+    keys: [C4, C5]
+    notes: [F#4, G4, F#4, E4]
+    praise: Yes! The sharp counted for both of them.
+
+  - press: Last one. This bar has a flat and a natural.
+    bars: 1
+    piano: [C4, C5]
+    keys: [C4, C5]
+    notes: [A4, Bb4, B4, C5]
+    praise: Yes! You went up one half step at a time, all the way to C.
+
+ending:
+  tell: You can read sharps, flats and naturals! Now you know every key on the piano, and how to write it down.
+  bars: 1
+  notes: [C5, B4, Bb4, A4]

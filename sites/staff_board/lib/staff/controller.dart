@@ -239,16 +239,16 @@ class StaffController extends ChangeNotifier {
   ({NoteValue value, Offset at, double progress})? gone;
 
   /// The note to show the name of: the one in the hand, and for a moment the one that was just let go.
-  ({int step, Offset at, double opacity})? get named {
+  ({Pitch pitch, Offset at, double opacity})? get named {
     if (!isNamed(_drag?.note.id ?? _let ?? -1)) return null;
     if (_drag case final drag?) {
       return drag.hasMoved && drag.landing == null || drag.isNew && !drag.hasMoved
           ? null
-          : (step: drag.note.step, at: drag.at, opacity: 1);
+          : (pitch: drag.note.pitch, at: drag.at, opacity: 1);
     }
     final note = _score.note(_let ?? -1);
     if (note == null) return null;
-    return (step: note.step, at: _sprites['${note.id}/0']!.at, opacity: min(1, _letTime / _fadeTime));
+    return (pitch: note.pitch, at: _sprites['${note.id}/0']!.at, opacity: min(1, _letTime / _fadeTime));
   }
 
   int? _let;
@@ -274,8 +274,8 @@ class StaffController extends ChangeNotifier {
   /// The star's own place, from the top left of the staff.
   Offset Function()? home;
 
-  /// The middle of a piano key's top, for when there is a piano in place of the staff.
-  Offset Function(int step)? overKey;
+  /// The middle of the top of a note's piano key, for when there is a piano in place of the staff.
+  Offset Function(Note note)? overKey;
 
   /// Where the star flies while the music plays: above the staff or the piano, hopping on every beat.
   Offset get _overMusic {
@@ -284,7 +284,7 @@ class StaffController extends ChangeNotifier {
     final hop = prefersStill ? 0 : 5 * sin(time / ticksPerBeat % 1 * pi);
     if (overKey case final overKey? when !_setup.hasStaff) {
       final note = _score.notes.lastWhere((note) => note.start <= time, orElse: () => _score.notes.first);
-      return overKey(note.step) - Offset(0, 30.0 + hop);
+      return overKey(note) - Offset(0, 30.0 + hop);
     }
     return Offset(layout.xAt(time), layout.y(8, layout.rowOf(time.floor())) - max(24, 2.8 * s) - hop);
   }
@@ -386,7 +386,7 @@ class StaffController extends ChangeNotifier {
     if (_score.notes.isEmpty) return;
     Duration time(int ticks) => Duration(microseconds: (ticks * _secondsPerTick * 1e6).round());
     sound.playLine([
-      for (final note in _score.notes) (midi: midiPitch(note.step), at: time(note.start), length: time(note.ticks)),
+      for (final note in _score.notes) (midi: note.midi, at: time(note.start), length: time(note.ticks)),
     ]);
     _playSeconds = 0;
     _let = null;
@@ -437,7 +437,14 @@ class StaffController extends ChangeNotifier {
             hasLedger: _setup.hasLedger,
           )
         : !_setup.isFree
-        ? .lesson(_room.width, meter: _score.meter, bars: _score.bars, clefs: clefs, hasLedger: _setup.hasLedger)
+        ? .lesson(
+            _room.width,
+            meter: _score.meter,
+            bars: _score.bars,
+            clefs: clefs,
+            hasLedger: _setup.hasLedger,
+            hasSigns: _setup.hasSigns,
+          )
         : .fit(_room.width, height: _room.height, meter: _score.meter, bars: _score.bars);
     _place();
     for (final sprite in _sprites.values) {
@@ -630,7 +637,8 @@ class StaffController extends ChangeNotifier {
     if (_isPressed) announce?.call(_describeSelected());
   }
 
-  void changePitch(int steps) {
+  /// Moves the selected note up or down. It keeps its sharp or flat, unless there is another [alter].
+  void changePitch(int steps, {int? alter}) {
     final from = selected;
     if (from == null || !canMove(from.id)) return;
     final step = from.step + steps;
@@ -638,7 +646,7 @@ class StaffController extends ChangeNotifier {
     if (step < lowest || step > highest) {
       return _finish(from, steps > 0 ? words('as high as it goes') : words('as low as it goes'), isTrouble: true);
     }
-    final note = _score.shift(from, step);
+    final note = _score.shift(from, step).on(step, alter: alter);
     // On the note itself, screen readers already read the new pitch, because it is the value of the slider.
     _change(
       _score.remove(from.id).insert(note),
@@ -723,8 +731,8 @@ class StaffController extends ChangeNotifier {
     _selected = note?.id ?? -1;
     hasFocus = selectionShown.value = !_isPressed;
     _outcome = text == null ? null : (text: text, isTrouble: isTrouble);
-    if (text != null) announce?.call(text);
-    if (isHeard && note != null) sound.playNote(midiPitch(note.step));
+    if (text != null) announce?.call(spoken(text));
+    if (isHeard && note != null) sound.playNote(note.midi);
     frames.tick();
     notifyListeners();
   }
@@ -751,7 +759,7 @@ class StaffController extends ChangeNotifier {
     if (piece == null) return false;
     if (!canMove(piece.note.id)) {
       // It stays put, but it can be heard.
-      if (!isPlaying) sound.playNote(midiPitch(piece.note.step));
+      if (!isPlaying) sound.playNote(piece.note.midi);
       return false;
     }
     stop();
@@ -832,9 +840,9 @@ class StaffController extends ChangeNotifier {
       final heardStep = drag.note.step;
       final (lowest, highest) = _score.stepsOn(spot.clef, hasLedger: _setup.hasLedger);
       final step = (spot.place + spot.clef.bottom).clamp(lowest, highest);
-      final note = drag.note = drag.note.on(step, spot.clef);
+      final note = drag.note = drag.note.on(step, clef: spot.clef);
       // Every line and space can be heard on the way, because the notes are what lessons are about.
-      if (!_setup.canAdd && note.step != heardStep) sound.playNote(midiPitch(note.step));
+      if (!_setup.canAdd && note.step != heardStep) sound.playNote(note.midi);
       final result = landing.apply(drag.original, note);
       drag
         ..landing = landing
@@ -874,7 +882,7 @@ class StaffController extends ChangeNotifier {
     if (drag?.hasMoved ?? false) _score = shown;
     // Tapping a note plays it too. Before anything else, so the sound is as close to the hand as it can be.
     if (_score.note(drag?.note.id ?? -1) case final note?) {
-      sound.playNote(midiPitch(note.step));
+      sound.playNote(note.midi);
       // Keys carry on from here.
       _selected = note.id;
       hasFocus = true;

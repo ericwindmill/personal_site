@@ -2,6 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:yaml/yaml.dart';
 
 import '../lessons/lesson.dart';
+import '../music/engraving.dart';
+import '../music/piano_key.dart';
 import '../music/score.dart';
 import 'words.dart';
 
@@ -261,15 +263,17 @@ String _letter(ContentMap part) {
 
 /// A goal such as "C4". Null when it is only a letter.
 int? _exactGoal(ContentMap part) =>
-    part.has('goal') && part.text('goal').length > 1 ? _step(part, part.text('goal')) : null;
+    part.has('goal') && part.text('goal').length > 1 ? _pitch(part, part.text('goal')).step : null;
 
 /// Where a note should go: any place with a letter, or just one of them, such as "C4".
 (String, int?) _goal(ContentMap part, Music music) {
   final goal = part.text('goal');
   if (goal.length == 1 && music.piano == null) return (_letter(part), null);
-  final step = _step(part, goal, range: music.range);
-  _checkKeys(part, music.piano, [step]);
-  return (goal[0], step);
+  final pitch = _pitch(part, goal, range: music.range);
+  final moved = music.score.notes.last;
+  if (pitch.alter != moved.alter) part.fail('the note to move is ${moved.letter}, and it can\'t become $goal');
+  _checkKeys(part, music.piano, [pitch]);
+  return (goal[0], pitch.step);
 }
 
 /// The first and the last key of a piano, such as [C4, C5].
@@ -283,21 +287,24 @@ Keys? _readPiano(ContentMap part) {
     from: from,
     to: to,
     named: !part.has('keys')
-        ? const <int>{}
+        ? const <Pitch>{}
         : part.isList('keys')
-        ? {for (final key in part.texts('keys')) _step(part, key, range: _pianoRange)}
+        ? {for (final key in part.texts('keys')) _pitch(part, key)}
         : part.text('keys') == 'all'
-        ? {for (var step = from; step <= to; step++) step}
+        ? {for (var step = from; step <= to; step++) (step: step, alter: 0)}
         : part.fail('"keys" should be all, or a list of notes'),
   );
   _checkKeys(part, piano, piano.named);
   return piano;
 }
 
-void _checkKeys(ContentMap part, Keys? piano, Iterable<int> steps) {
+void _checkKeys(ContentMap part, Keys? piano, Iterable<Pitch> pitches) {
   if (piano == null) return;
-  for (final step in steps) {
-    if (step < piano.from || step > piano.to) part.fail('"piano" has no key for ${pitchName(step)}');
+  final keys = keysBetween(piano.from, piano.to);
+  for (final pitch in pitches) {
+    if (!keys.contains(keyOf(pitch))) {
+      part.fail('"piano" has no key for ${pitchName(pitch.step, pitch.alter)}');
+    }
   }
 }
 
@@ -316,21 +323,28 @@ Music _readMusic(ContentMap part, {required bool hasSignature, required List<Cle
   final hasStaff = part.flag('staff', or: true);
   if (!hasStaff && (piano == null || bars != null)) part.fail('without a staff, there should be a piano and no bars');
   final meter = part.has('meter') ? _meter(part) : null;
-  final (lit, litClefs) = _readLight(part, clefs);
+  final (lit, litClefs, litSigns) = _readLight(part, clefs);
   if (litClefs.isNotEmpty && !hasStaff) part.fail('without a staff, there is no clef to light up');
   final score = Music.lineUp(
-    [for (final (value, step, _) in notes) (value, step)],
+    [for (final (value, pitch, _) in notes) (value, pitch?.step)],
     bars: bars,
     hasSignature: hasSignature,
     meter: meter,
     ties: {for (final (index, (_, _, tiedTo)) in notes.indexed) index: ?tiedTo},
+    alters: {for (final (index, (_, pitch, _)) in notes.indexed) index: ?pitch?.alter},
     clefs: clefs,
-    left: [for (final (value, step, _) in left) (value, step)],
+    left: [for (final (value, pitch, _) in left) (value, pitch?.step)],
     leftTies: {for (final (index, (_, _, tiedTo)) in left.indexed) index: ?tiedTo},
+    leftAlters: {for (final (index, (_, pitch, _)) in left.indexed) index: ?pitch?.alter},
   );
   if (!score.fits) part.fail('the notes are longer than the bars');
+  // Signs that aren't there can't light up.
+  final signs = Engraving(score, hasBars: bars != null).signs.values;
+  if (litSigns.isNotEmpty && (!hasStaff || !signs.toSet().containsAll(litSigns))) {
+    part.fail('there is no ${litSigns.map((sign) => sign.name).join(' or ')} to light up');
+  }
   final steps = [for (final note in score.notes) note.step];
-  _checkKeys(part, piano, steps);
+  _checkKeys(part, piano, [for (final note in score.notes) note.pitch]);
   // Middle C has its ledger line between two staves, where there is always room for it.
   bool isBeyond(int step, {required bool hasLedger}) =>
       step < score.stepsOn(clefs.last, hasLedger: hasLedger).$1 ||
@@ -354,17 +368,19 @@ Music _readMusic(ContentMap part, {required bool hasSignature, required List<Cle
     hasLedger: hasLedger,
     hasStaff: hasStaff,
     piano: piano,
+    namesKeys: piano == null || part.flag('letters', or: true),
     lit: lit,
     litClefs: litClefs,
+    litSigns: litSigns,
     names: _places(part, 'label', clefs),
     isCounted: countsHalves || part.flag('count', or: false),
     countsHalves: countsHalves,
   );
 }
 
-typedef _WrittenNote = (NoteValue, int?, NoteValue?);
+typedef _WrittenNote = (NoteValue, Pitch?, NoteValue?);
 
-/// A note such as "G4", "G4 half" or "rest half", and what is tied on to it, as in "G4 half + quarter". It is a quarter
+/// A note such as "G4", "F#4", "Bb4", "G4 half" or "rest half", and what is tied on to it, as in "G4 half + quarter". It is a quarter
 /// note when there is no length.
 _WrittenNote _note(ContentMap part, String text) {
   final [first, ...ties] = text.split(' + ');
@@ -373,7 +389,7 @@ _WrittenNote _note(ContentMap part, String text) {
   if (name == 'rest' && ties.isNotEmpty) part.fail('a rest has no ties');
   return (
     rest.isEmpty ? .quarter : _length(part, rest.join(' ')),
-    name == 'rest' ? null : _step(part, name),
+    name == 'rest' ? null : _pitch(part, name),
     ties.isEmpty ? null : _length(part, ties.single),
   );
 }
@@ -383,9 +399,9 @@ NoteValue _length(ContentMap part, String name) =>
     NoteValue.values.where((value) => value.kind == name).firstOrNull ??
     part.fail('"$name" is not a length. There are ${NoteValue.values.map((value) => value.kind).join(', ')}');
 
-/// What lights up: clefs by their name, along with lines and spaces.
-(Set<int>, Set<Clef>) _readLight(ContentMap part, List<Clef> clefs) {
-  if (!part.has('light')) return (const {}, const {});
+/// What lights up: clefs and signs by their name, along with lines and spaces.
+(Set<int>, Set<Clef>, Set<Sign>) _readLight(ContentMap part, List<Clef> clefs) {
+  if (!part.has('light')) return (const {}, const {}, const {});
   Set<Clef>? clefsOf(String name) => switch (name) {
     'clef' => {...clefs},
     'treble clef' || 'bass clef' => {
@@ -393,17 +409,21 @@ NoteValue _length(ContentMap part, String name) =>
     },
     _ => null,
   };
+  Sign? signOf(String name) => Sign.values.where((sign) => sign.name == name).firstOrNull;
   if (!part.isList('light')) {
-    final lit = clefsOf(part.text('light'));
-    return lit == null ? (_places(part, 'light', clefs), const {}) : (const {}, lit);
+    final name = part.text('light');
+    if (signOf(name) case final sign?) return (const {}, const {}, {sign});
+    final lit = clefsOf(name);
+    return lit == null ? (_places(part, 'light', clefs), const {}, const {}) : (const {}, lit, const {});
   }
   final names = part.texts('light');
   return (
     {
       for (final name in names)
-        if (clefsOf(name) == null) _step(part, name),
+        if (clefsOf(name) == null && signOf(name) == null) _step(part, name),
     },
     {for (final name in names) ...?clefsOf(name)},
+    {for (final name in names) ?signOf(name)},
   );
 }
 
@@ -431,4 +451,17 @@ int _step(ContentMap part, String name, {(int, int) range = _pianoRange}) {
   final (lowest, highest) = range;
   return [for (var step = lowest; step <= highest; step++) step].where((step) => pitchName(step) == name).firstOrNull ??
       part.fail('there is no note "$name". They go from ${pitchName(lowest)} to ${pitchName(highest)}');
+}
+
+/// A note with or without a sharp or a flat, such as "F#4", "Bb4" or "G4".
+Pitch _pitch(ContentMap part, String name, {(int, int) range = _pianoRange}) {
+  final sign = RegExp(r'^[A-G]([#b])-?\d$').firstMatch(name)?[1];
+  return (
+    step: _step(part, sign == null ? name : name.replaceFirst(sign, '', 1), range: range),
+    alter: switch (sign) {
+      '#' => 1,
+      'b' => -1,
+      _ => 0,
+    },
+  );
 }
