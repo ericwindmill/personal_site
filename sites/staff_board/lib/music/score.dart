@@ -82,6 +82,41 @@ enum Sign {
   static Sign of(int alter) => values.firstWhere((sign) => sign.alter == alter);
 }
 
+/// The sharps or flats at the start of a staff, which go for every note with their letter.
+class KeySignature {
+  const KeySignature(this.fifths) : assert(fifths >= -7 && fifths <= 7);
+
+  /// The one of a major key, such as "D" or "Bb". Null when there is no such key.
+  static KeySignature? ofMajor(String name) {
+    final index = majorKeys.indexOf(name);
+    return index < 0 ? null : KeySignature(index - 7);
+  }
+
+  /// From seven flats to seven sharps.
+  static const majorKeys = ['Cb', 'Gb', 'Db', 'Ab', 'Eb', 'Bb', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#'];
+
+  static const none = KeySignature(0);
+
+  /// How many sharps there are, or flats when it is below zero.
+  final int fifths;
+
+  bool get isEmpty => fifths == 0;
+  int get count => fifths.abs();
+  Sign get sign => Sign.of(fifths.sign);
+
+  /// The letters with a sharp or a flat, in the order that they are written.
+  List<String> get letters => (fifths > 0 ? 'FCGDAEB' : 'BEADGCF').split('').take(count).toList();
+
+  /// What it adds to a line or space.
+  int alterOf(int step) => letters.contains(letterOf(step)) ? fifths.sign : 0;
+
+  /// The [Note.place] of each sign, from left to right. A bass clef has them one line lower.
+  List<int> placesOn(Clef clef) => [
+    for (final place in (fifths > 0 ? const [8, 5, 9, 6, 3, 7, 4] : const [4, 7, 3, 6, 2, 5, 1]).take(count))
+      clef == .bass ? place - 2 : place,
+  ];
+}
+
 /// A line or space, and how many half steps a sharp or flat adds to it: 1, -1, or 0 without one.
 typedef Pitch = ({int step, int alter});
 
@@ -217,8 +252,13 @@ String placeName(int place) {
 /// Nothing here knows about bars or rests. Those are worked out from where the notes are (see `Engraving`), so no
 /// edit can leave them wrong.
 class Score {
-  Score({required this.meter, this.bars = 4, List<Note> notes = const [], this.clefs = const [.treble]})
-    : notes = List.unmodifiable(<Note>[...notes]..sort(_compare));
+  Score({
+    required this.meter,
+    this.bars = 4,
+    List<Note> notes = const [],
+    this.clefs = const [.treble],
+    this.key = .none,
+  }) : notes = List.unmodifiable(<Note>[...notes]..sort(_compare));
 
   /// Notes that start together go from the top staff to the bottom one.
   static int _compare(Note one, Note other) =>
@@ -230,6 +270,11 @@ class Score {
 
   /// The clef of each staff, from the top. There are two for a piano.
   final List<Clef> clefs;
+
+  final KeySignature key;
+
+  /// The sharp or flat of a note that moves to [step]. A key signature decides, and without one, the note keeps its own.
+  int alterFor(Note note, int step) => key.isEmpty ? note.alter : key.alterOf(step);
 
   bool get isGrand => clefs.length > 1;
 
@@ -254,6 +299,7 @@ class Score {
   /// Gives a note another pitch. It goes to the other staff when there is no room for that on its own.
   Note shift(Note note, int step) => note.on(
     step,
+    alter: step == note.step ? null : alterFor(note, step),
     clef: !isGrand || step == middleC
         ? note.clef
         : step > middleC
@@ -286,9 +332,9 @@ class Score {
 
   Note? note(int id) => notes.where((note) => note.id == id).firstOrNull;
 
-  Score withNotes(Iterable<Note> notes) => Score(meter: meter, bars: bars, notes: [...notes], clefs: clefs);
+  Score withNotes(Iterable<Note> notes) => Score(meter: meter, bars: bars, notes: [...notes], clefs: clefs, key: key);
 
-  Score withMeter(Meter meter) => Score(meter: meter, bars: bars, notes: notes, clefs: clefs);
+  Score withMeter(Meter meter) => Score(meter: meter, bars: bars, notes: notes, clefs: clefs, key: key);
 
   /// Takes a note out. Nothing else moves, so its time is left empty.
   Score remove(int id) => withNotes(notes.where((note) => note.id != id));

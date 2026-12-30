@@ -18,6 +18,7 @@ class StaffLayout {
     this.isLesson = false,
     this.hasLedger = true,
     this.barPad = _barPad,
+    this.keySigns = 0,
   }) : isPlain = false,
        hasSignature = true,
        hasNames = false {
@@ -62,11 +63,12 @@ class StaffLayout {
     List<Clef> clefs = const [.treble],
     bool hasLedger = false,
     bool hasSigns = false,
+    int keySigns = 0,
   }) {
     StaffLayout? layout;
     final barPad = hasSigns ? _signBarPad : _barPad;
     for (final space in _lessonSizes(width, clefs)) {
-      final slot = (width - (_lead + bars * barPad) * space - 2) / (bars * meter.ticks);
+      final slot = (width - (_lead + _keyWidth(keySigns) + bars * barPad) * space - 2) / (bars * meter.ticks);
       layout = StaffLayout._(
         meter,
         bars,
@@ -78,6 +80,7 @@ class StaffLayout {
         isLesson: true,
         hasLedger: hasLedger,
         barPad: barPad,
+        keySigns: keySigns,
       );
       if (slot >= 1.4 * space) break;
     }
@@ -101,12 +104,16 @@ class StaffLayout {
     bool hasNames = false,
     bool hasSignature = false,
     bool hasLedger = false,
+    int keySigns = 0,
   }) {
     final ticks = bars * meter.ticks;
     StaffLayout? layout;
     for (final space in _lessonSizes(width, clefs)) {
       final slot =
-          (width - ((hasSignature ? _lead : _plainLead) + 2 * _barPad + (hasNames ? _namesWidth : 0)) * space) / ticks;
+          (width -
+              ((hasSignature ? _lead : _plainLead) + _keyWidth(keySigns) + 2 * _barPad + (hasNames ? _namesWidth : 0)) *
+                  space) /
+          ticks;
       layout = StaffLayout._plain(
         meter,
         bars,
@@ -116,6 +123,7 @@ class StaffLayout {
         hasNames: hasNames,
         hasSignature: hasSignature,
         hasLedger: hasLedger,
+        keySigns: keySigns,
       );
       if (slot >= 1.4 * space) break;
     }
@@ -131,6 +139,7 @@ class StaffLayout {
     required this.hasNames,
     required this.hasSignature,
     required this.hasLedger,
+    required this.keySigns,
   }) : isPlain = true,
        barPad = _barPad,
        isLesson = true,
@@ -163,6 +172,20 @@ class StaffLayout {
 
   /// Room for just the clef.
   static const _plainLead = 3.9;
+
+  /// How many sharps or flats there are in the key signature, between the clef and the time signature.
+  final int keySigns;
+
+  /// From one of those to the next, in spaces.
+  static const _keyStep = 1.15;
+
+  static double _keyWidth(int signs) => signs == 0 ? 0 : signs * _keyStep + .5;
+
+  /// The middle of a sign in the key signature.
+  double keyX(int index) => (_plainLead + .4 + index * _keyStep) * space;
+
+  /// The middle of the time signature.
+  double get meterX => (4.6 + _keyWidth(keySigns)) * space;
 
   /// Room for the letters of the lines and spaces, which are in two columns.
   static const _namesWidth = 3.6;
@@ -203,7 +226,7 @@ class StaffLayout {
   final double slot;
 
   int get rows => (bars / barsPerRow).ceil();
-  double get lead => (hasSignature ? _lead : _plainLead) * space;
+  double get lead => ((hasSignature ? _lead : _plainLead) + _keyWidth(keySigns)) * space;
   double get barWidth => barPad * space + meter.ticks * slot;
 
   double get width => isPlain ? plainEnd + (hasNames ? _namesWidth * space : 0) : lead + barsPerRow * barWidth;
@@ -243,6 +266,9 @@ class StaffLayout {
 
   /// The middle of the letters below one of the staves. Between two staves, there is just enough room for them.
   double lettersY(int row, Clef clef) => clef == clefs.last ? belowY(row) : y(0, row, clef) + 2.5 * space;
+
+  /// The middle of what is written between two notes, above the first staff of a row and clear of a sharp on its top line.
+  double stepsY(int row) => y(8, row) - 2.2 * space;
 
   /// The middle of the letter for a line or a space. Lines come first, and spaces are next to them.
   double nameX(int place) => plainEnd + (place.isEven ? 1.2 : 2.8) * space;

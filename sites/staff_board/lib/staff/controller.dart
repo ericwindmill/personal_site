@@ -435,6 +435,7 @@ class StaffController extends ChangeNotifier {
             hasNames: _setup.names.isNotEmpty,
             hasSignature: _setup.hasSignature,
             hasLedger: _setup.hasLedger,
+            keySigns: _score.key.count,
           )
         : !_setup.isFree
         ? .lesson(
@@ -443,6 +444,7 @@ class StaffController extends ChangeNotifier {
             bars: _score.bars,
             clefs: clefs,
             hasLedger: _setup.hasLedger,
+            keySigns: _score.key.count,
             hasSigns: _setup.hasSigns,
           )
         : .fit(_room.width, height: _room.height, meter: _score.meter, bars: _score.bars);
@@ -840,7 +842,7 @@ class StaffController extends ChangeNotifier {
       final heardStep = drag.note.step;
       final (lowest, highest) = _score.stepsOn(spot.clef, hasLedger: _setup.hasLedger);
       final step = (spot.place + spot.clef.bottom).clamp(lowest, highest);
-      final note = drag.note = drag.note.on(step, clef: spot.clef);
+      final note = drag.note = drag.note.on(step, clef: spot.clef, alter: _score.alterFor(drag.note, step));
       // Every line and space can be heard on the way, because the notes are what lessons are about.
       if (!_setup.canAdd && note.step != heardStep) sound.playNote(note.midi);
       final result = landing.apply(drag.original, note);

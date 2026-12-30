@@ -211,6 +211,7 @@ Part _readPart(ContentMap part, {required bool hasSignature, required List<Clef>
       return Place(text, music, letter: letter, exactly: exactly, praise: part.text('praise'));
     case 'swap':
       if (!music.hasBars) part.fail('"bars" is missing');
+      if (!music.score.key.isEmpty) part.fail('a "swap" can\'t have a key signature');
       if (music.score.isGrand) part.fail('a "swap" needs just one staff');
       if (music.score.isFull) part.fail('there is no rest to swap');
       return Swap(
@@ -271,7 +272,11 @@ int? _exactGoal(ContentMap part) =>
   if (goal.length == 1 && music.piano == null) return (_letter(part), null);
   final pitch = _pitch(part, goal, range: music.range);
   final moved = music.score.notes.last;
-  if (pitch.alter != moved.alter) part.fail('the note to move is ${moved.letter}, and it can\'t become $goal');
+  if (!music.score.key.isEmpty) {
+    if (pitch.alter != music.score.key.alterOf(pitch.step)) part.fail('$goal is not in the key signature');
+  } else if (pitch.alter != moved.alter) {
+    part.fail('the note to move is ${moved.letter}, and it can\'t become $goal');
+  }
   _checkKeys(part, music.piano, [pitch]);
   return (goal[0], pitch.step);
 }
@@ -312,6 +317,11 @@ Meter _meter(ContentMap part) =>
     Meter.values.where((meter) => meter.label == part.text('meter')).firstOrNull ??
     part.fail('"meter" should be ${Meter.values.map((meter) => meter.label).join(', ')}');
 
+/// The signature of a major key, such as "D".
+KeySignature _keySignature(ContentMap part) =>
+    KeySignature.ofMajor(part.text(_keyName)) ??
+    part.fail('"key signature" should be a major key: ${KeySignature.majorKeys.join(', ')}');
+
 Music _readMusic(ContentMap part, {required bool hasSignature, required List<Clef> clefs}) {
   final bars = part.has('bars') ? part.number('bars') : null;
   // More would be too small on a phone.
@@ -323,7 +333,10 @@ Music _readMusic(ContentMap part, {required bool hasSignature, required List<Cle
   final hasStaff = part.flag('staff', or: true);
   if (!hasStaff && (piano == null || bars != null)) part.fail('without a staff, there should be a piano and no bars');
   final meter = part.has('meter') ? _meter(part) : null;
-  final (lit, litClefs, litSigns) = _readLight(part, clefs);
+  final key = part.has(_keyName) ? _keySignature(part) : KeySignature.none;
+  final (lit, litClefs, litSigns, litKey) = _readLight(part, clefs);
+  if (!hasStaff && !key.isEmpty) part.fail('without a staff, there is no key signature');
+  if (litKey && key.isEmpty) part.fail('there is no key signature to light up');
   if (litClefs.isNotEmpty && !hasStaff) part.fail('without a staff, there is no clef to light up');
   final score = Music.lineUp(
     [for (final (value, pitch, _) in notes) (value, pitch?.step)],
@@ -336,12 +349,23 @@ Music _readMusic(ContentMap part, {required bool hasSignature, required List<Cle
     left: [for (final (value, pitch, _) in left) (value, pitch?.step)],
     leftTies: {for (final (index, (_, _, tiedTo)) in left.indexed) index: ?tiedTo},
     leftAlters: {for (final (index, (_, pitch, _)) in left.indexed) index: ?pitch?.alter},
+    key: key,
   );
   if (!score.fits) part.fail('the notes are longer than the bars');
   // Signs that aren't there can't light up.
   final signs = Engraving(score, hasBars: bars != null).signs.values;
   if (litSigns.isNotEmpty && (!hasStaff || !signs.toSet().containsAll(litSigns))) {
     part.fail('there is no ${litSigns.map((sign) => sign.name).join(' or ')} to light up');
+  }
+  final showsSteps = part.flag('steps', or: false);
+  if (showsSteps) {
+    if (!hasStaff || score.isGrand) part.fail('"steps" needs just one staff');
+    for (var i = 1; i < score.notes.length; i++) {
+      final (from, to) = (score.notes[i - 1], score.notes[i]);
+      if (!const [1, 2].contains((to.midi - from.midi).abs())) {
+        part.fail('${from.name} and ${to.name} are not a half or a whole step apart');
+      }
+    }
   }
   final steps = [for (final note in score.notes) note.step];
   _checkKeys(part, piano, [for (final note in score.notes) note.pitch]);
@@ -372,11 +396,16 @@ Music _readMusic(ContentMap part, {required bool hasSignature, required List<Cle
     lit: lit,
     litClefs: litClefs,
     litSigns: litSigns,
+    litKey: litKey,
+    showsSteps: showsSteps,
     names: _places(part, 'label', clefs),
     isCounted: countsHalves || part.flag('count', or: false),
     countsHalves: countsHalves,
   );
 }
+
+/// What a lesson calls the key signature, both to set it and to light it up.
+const _keyName = 'key signature';
 
 typedef _WrittenNote = (NoteValue, Pitch?, NoteValue?);
 
@@ -399,9 +428,9 @@ NoteValue _length(ContentMap part, String name) =>
     NoteValue.values.where((value) => value.kind == name).firstOrNull ??
     part.fail('"$name" is not a length. There are ${NoteValue.values.map((value) => value.kind).join(', ')}');
 
-/// What lights up: clefs and signs by their name, along with lines and spaces.
-(Set<int>, Set<Clef>, Set<Sign>) _readLight(ContentMap part, List<Clef> clefs) {
-  if (!part.has('light')) return (const {}, const {}, const {});
+/// What lights up: clefs, signs and the key signature by their name, along with lines and spaces.
+(Set<int>, Set<Clef>, Set<Sign>, bool) _readLight(ContentMap part, List<Clef> clefs) {
+  if (!part.has('light')) return (const {}, const {}, const {}, false);
   Set<Clef>? clefsOf(String name) => switch (name) {
     'clef' => {...clefs},
     'treble clef' || 'bass clef' => {
@@ -412,18 +441,20 @@ NoteValue _length(ContentMap part, String name) =>
   Sign? signOf(String name) => Sign.values.where((sign) => sign.name == name).firstOrNull;
   if (!part.isList('light')) {
     final name = part.text('light');
-    if (signOf(name) case final sign?) return (const {}, const {}, {sign});
+    if (name == _keyName) return (const {}, const {}, const {}, true);
+    if (signOf(name) case final sign?) return (const {}, const {}, {sign}, false);
     final lit = clefsOf(name);
-    return lit == null ? (_places(part, 'light', clefs), const {}, const {}) : (const {}, lit, const {});
+    return lit == null ? (_places(part, 'light', clefs), const {}, const {}, false) : (const {}, lit, const {}, false);
   }
   final names = part.texts('light');
   return (
     {
       for (final name in names)
-        if (clefsOf(name) == null && signOf(name) == null) _step(part, name),
+        if (name != _keyName && clefsOf(name) == null && signOf(name) == null) _step(part, name),
     },
     {for (final name in names) ...?clefsOf(name)},
     {for (final name in names) ?signOf(name)},
+    names.contains(_keyName),
   );
 }
 

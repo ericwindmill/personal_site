@@ -124,6 +124,18 @@ void main() {
       () => read('place: Hi, notes: [F4], goal: G#4, piano: [C4, C5], praise: p'),
       failsWith('the note to move is F'),
     );
+    read('tell: Hi, notes: [F#4], key signature: D, light: key signature');
+    expect(() => read('tell: Hi, notes: [F#4], key signature: H'), failsWith('should be a major key'));
+    expect(() => read('tell: Hi, notes: [F#4], light: key signature'), failsWith('no key signature to light up'));
+    expect(
+      () => read('swap: Hi, notes: [], bars: 1, key signature: D, praise: p'),
+      failsWith('can\'t have a key signature'),
+    );
+    expect(
+      () => read('place: Hi, notes: [G4], goal: C5, key signature: D, praise: p'),
+      failsWith('C5 is not in the key signature'),
+    );
+    expect(() => read('tell: Hi, notes: [E4, G4], steps: true'), failsWith('E4 and G4 are not a half or a whole step'));
     final file = ContentMap.parse('test.yaml', 'title: T\ntitel: T')..text('title');
     expect(file.finish, failsWith('nothing uses "titel"'));
   });

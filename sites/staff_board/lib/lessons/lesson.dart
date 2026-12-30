@@ -33,6 +33,8 @@ class Music {
     this.lit = const {},
     this.litClefs = const {},
     this.litSigns = const {},
+    this.litKey = false,
+    this.showsSteps = false,
     this.names = const {},
     this.isCounted = false,
     this.countsHalves = false,
@@ -61,6 +63,12 @@ class Music {
   /// The kinds of signs in front of notes that light up.
   final Set<Sign> litSigns;
 
+  /// Whether the key signature lights up.
+  final bool litKey;
+
+  /// Whether it says between the notes if they are a whole or a half step apart.
+  final bool showsSteps;
+
   /// The lines and spaces with their letter at the end of the staff.
   final Set<int> names;
 
@@ -82,8 +90,8 @@ class Music {
   /// Whether the keys of the notes have their names on them.
   final bool namesKeys;
 
-  /// Whether any of the notes has a sharp or a flat.
-  bool get hasAltered => score.notes.any((note) => note.alter != 0);
+  /// Whether any of the notes has a sharp or a flat, or could get one from the key signature.
+  bool get hasAltered => !score.key.isEmpty || score.notes.any((note) => note.alter != 0);
 
   /// The lowest and the highest step for a note.
   (int, int) get range => (
@@ -109,6 +117,7 @@ class Music {
     List<(NoteValue, int?)> left = const [],
     Map<int, NoteValue> leftTies = const {},
     Map<int, int> leftAlters = const {},
+    KeySignature key = .none,
   }) {
     int lengthOf(List<(NoteValue, int?)> notes, Map<int, NoteValue> ties) =>
         [...notes.map((note) => note.$1), ...ties.values].fold(0, (sum, value) => sum + value.ticks);
@@ -150,6 +159,7 @@ class Music {
       bars: bars ?? ((isShort ? 8 : length) / shown.ticks).ceil(),
       notes: placed,
       clefs: clefs,
+      key: key,
     );
     // Ids go in the order of the music, also from one hand to the other.
     return score.withNotes([
@@ -192,6 +202,8 @@ sealed class Part {
     lit: music.lit,
     litClefs: music.litClefs,
     litSigns: music.litSigns,
+    litKey: music.litKey,
+    showsSteps: music.showsSteps,
     names: music.names,
     count: music.isCounted ? count : .off,
     countsHalves: music.countsHalves,
@@ -321,8 +333,15 @@ sealed class Task extends Question {
 }
 
 /// What the star says about a note in the wrong place: where it is, and which way to go to the [goal], which is a letter.
-/// The note keeps its sharp or flat on the way, if it has one.
-String _explainPlace(Pitch pitch, String goal, Words words, {required (int, int) range, int? exactly}) {
+/// The note keeps its sharp or flat on the way, if it has one, unless there is a key signature to follow.
+String _explainPlace(
+  Pitch pitch,
+  String goal,
+  Words words, {
+  required (int, int) range,
+  required KeySignature key,
+  int? exactly,
+}) {
   final (:step, :alter) = pitch;
   final (lowest, highest) = range;
   // The nearest right place, unless only one is.
@@ -332,7 +351,11 @@ String _explainPlace(Pitch pitch, String goal, Words words, {required (int, int)
           .where((at) => pitchName(at)[0] == goal)
           .reduce((best, at) => (at - step).abs() < (best - step).abs() ? at : best);
   final far = (target - step).abs();
-  final values = {'letter': letterOf(step, alter), 'goal': '$goal${Sign.of(alter).suffix}', 'count': far};
+  final values = {
+    'letter': letterOf(step, alter),
+    'goal': letterOf(target, key.isEmpty ? alter : key.alterOf(target)),
+    'count': far,
+  };
   if (pitchName(step)[0] == goal) {
     return target > step ? words('other one higher', values) : words('other one lower', values);
   }
@@ -360,7 +383,9 @@ class Place extends Task {
   String? problem(Score score, Words words) {
     final note = score.note(moved)!;
     final range = score.stepsFor(note, hasLedger: music.hasLedger);
-    return accepts(note.step) ? null : _explainPlace(note.pitch, letter, words, range: range, exactly: exactly);
+    return accepts(note.step)
+        ? null
+        : _explainPlace(note.pitch, letter, words, range: range, key: score.key, exactly: exactly);
   }
 }
 
@@ -401,7 +426,7 @@ class Swap extends Task {
     }
     if (letter case final letter?) {
       final wrong = added.where((note) => note.letter != letter).firstOrNull;
-      if (wrong != null) return _explainPlace(wrong.pitch, letter, words, range: music.range);
+      if (wrong != null) return _explainPlace(wrong.pitch, letter, words, range: music.range, key: score.key);
     }
     return null;
   }
