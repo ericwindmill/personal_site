@@ -2,10 +2,6 @@ import 'dart:math';
 
 import '../music/score.dart';
 
-/// The lowest and the highest step without ledger lines, and with them.
-const staffRange = (-1, 9);
-const ledgerRange = (-4, 12);
-
 /// Turns times and pitches into places on the screen, and back.
 ///
 /// Every bar is the same width and every eighth has its own fixed spot in it, so a place depends only on this and
@@ -18,6 +14,7 @@ class StaffLayout {
     this.space,
     this.slot,
     double height, {
+    this.clefs = const [.treble],
     this.isLesson = false,
     this.hasLedger = true,
   }) : isPlain = false,
@@ -25,8 +22,8 @@ class StaffLayout {
        hasNames = false {
     // Room that is left over goes between the rows, up to a point.
     final more = isLesson && hasLedger ? _ledgerRoom * space : 0;
-    final tight = (_tightAbove + 4 + _tightBelow) * space + 2 * more;
-    final spare = (min(height / rows, 10.8 * space + 2 * more) - tight).clamp(0, double.infinity);
+    final tight = (_tightAbove + 4 + _tightBelow + _moreStaves) * space + 2 * more;
+    final spare = (min(height / rows, (10.8 + _moreStaves) * space + 2 * more) - tight).clamp(0, double.infinity);
     // Whole pixels of the art, like [space], so every row is drawn the same.
     _above = ((_tightAbove * space + more + spare / 2) / 2).floor() * 2;
     rowHeight = ((tight + spare) / 2).floor() * 2;
@@ -57,9 +54,15 @@ class StaffLayout {
 
   /// A staff for a lesson: a bar or two in one row, as large as it can be. Without eighths, notes can be closer together
   /// than on the free staff.
-  factory StaffLayout.lesson(double width, {required Meter meter, required int bars, bool hasLedger = false}) {
+  factory StaffLayout.lesson(
+    double width, {
+    required Meter meter,
+    required int bars,
+    List<Clef> clefs = const [.treble],
+    bool hasLedger = false,
+  }) {
     StaffLayout? layout;
-    for (final space in [if (width >= 480) 18.0, 14.0, 12.0, 10.0]) {
+    for (final space in _lessonSizes(width, clefs)) {
       final slot = (width - (_lead + bars * _barPad) * space - 2) / (bars * meter.ticks);
       layout = StaffLayout._(
         meter,
@@ -68,6 +71,7 @@ class StaffLayout {
         space,
         min(slot, 2.6 * space),
         .infinity,
+        clefs: clefs,
         isLesson: true,
         hasLedger: hasLedger,
       );
@@ -76,18 +80,27 @@ class StaffLayout {
     return layout!;
   }
 
+  /// Two staves are a size smaller, so that there is room for them.
+  static List<double> _lessonSizes(double width, List<Clef> clefs) => [
+    if (width >= 480 && clefs.length == 1) 18,
+    if (width >= 480 || clefs.length == 1) 14,
+    12,
+    10,
+  ];
+
   /// A staff without bars, in one row, as large as it can be.
   factory StaffLayout.plain(
     double width, {
     required Meter meter,
     required int bars,
+    List<Clef> clefs = const [.treble],
     bool hasNames = false,
     bool hasSignature = false,
     bool hasLedger = false,
   }) {
     final ticks = bars * meter.ticks;
     StaffLayout? layout;
-    for (final space in [if (width >= 480) 18.0, 14.0, 12.0, 10.0]) {
+    for (final space in _lessonSizes(width, clefs)) {
       final slot =
           (width - ((hasSignature ? _lead : _plainLead) + 2 * _barPad + (hasNames ? _namesWidth : 0)) * space) / ticks;
       layout = StaffLayout._plain(
@@ -95,6 +108,7 @@ class StaffLayout {
         bars,
         space,
         min(slot, 2.6 * space),
+        clefs: clefs,
         hasNames: hasNames,
         hasSignature: hasSignature,
         hasLedger: hasLedger,
@@ -109,6 +123,7 @@ class StaffLayout {
     this.bars,
     this.space,
     this.slot, {
+    required this.clefs,
     required this.hasNames,
     required this.hasSignature,
     required this.hasLedger,
@@ -118,8 +133,16 @@ class StaffLayout {
     // Room for letters below the stems.
     final more = hasLedger ? _ledgerRoom : 0;
     _above = ((2.6 + more) * space / 2).floor() * 2;
-    rowHeight = ((10.6 + 2 * more) * space / 2).floor() * 2;
+    rowHeight = ((10.6 + _moreStaves + 2 * more) * space / 2).floor() * 2;
   }
+
+  /// The clef of each staff in a row, from the top.
+  final List<Clef> clefs;
+
+  /// From the lines of one staff to the same ones of the next, in spaces.
+  static const _staffPitch = 9;
+
+  int get _moreStaves => (clefs.length - 1) * _staffPitch;
 
   /// Whether there is a time signature.
   final bool hasSignature;
@@ -159,9 +182,6 @@ class StaffLayout {
   /// Whether notes can be on ledger lines.
   final bool hasLedger;
 
-  int get lowestStep => hasLedger ? ledgerRange.$1 : staffRange.$1;
-  int get highestStep => hasLedger ? ledgerRange.$2 : staffRange.$2;
-
   final Meter meter;
   final int bars;
   final int barsPerRow;
@@ -197,29 +217,43 @@ class StaffLayout {
     return x(tick) + (next - x(tick)) * (time - tick);
   }
 
-  /// The middle of a line or a space. Lines are one pixel of the art thick, so that is one to the side of its edge.
-  double y(int step, int row) => row * rowHeight + _above + (8 - step) / 2 * space + 1;
+  /// The middle of a line or a space, counted from the bottom line of a staff, like [Note.place]. Lines are one pixel of
+  /// the art thick, so that is one to the side of its edge.
+  double y(int place, int row, [Clef? clef]) => _top(row, clef) + (8 - place) / 2 * space + 1;
 
-  /// The middle of the letters or numbers below a row.
-  double belowY(int row) => y(0, row) + (isLesson && hasLedger ? 2.7 + _ledgerRoom : 2.7) * space;
+  /// The top line of a staff. The first one in the row when there is no [clef].
+  double _top(int row, [Clef? clef]) =>
+      row * rowHeight + _above + (clef == null ? 0 : clefs.indexOf(clef) * _staffPitch * space);
+
+  /// The middle of a note's line or space.
+  double noteY(Note note) => y(note.place, rowOf(note.start), note.clef);
+
+  /// The middle of the letters or numbers below the last staff of a row.
+  double belowY(int row) => y(0, row, clefs.last) + (isLesson && hasLedger ? 2.7 + _ledgerRoom : 2.7) * space;
+
+  /// The middle of the letters below one of the staves. Between two staves, there is just enough room for them.
+  double lettersY(int row, Clef clef) => clef == clefs.last ? belowY(row) : y(0, row, clef) + 2.5 * space;
 
   /// The middle of the letter for a line or a space. Lines come first, and spaces are next to them.
-  double nameX(int step) => plainEnd + (step.isEven ? 1.2 : 2.8) * space;
+  double nameX(int place) => plainEnd + (place.isEven ? 1.2 : 2.8) * space;
 
-  /// The time and pitch at a point, or null when it is off the staff.
-  ({double at, int step})? locate(double x, double y) {
+  /// The time and place at a point, or null when it is off the staff. With two staves, it is on the one that is nearest,
+  /// unless [on] says which.
+  ({double at, int place, Clef clef})? locate(double x, double y, {Clef? on}) {
     final margin = 2 * space;
     // The boxes to drop a note on are right below the staff of a lesson.
     final below = isLesson && !isPlain ? 0 : margin;
     if (x < -margin || x > width + margin || y < -margin || y > height + below) return null;
     final row = (y / rowHeight).floor().clamp(0, rows - 1);
-    final step = (8 - 2 * (y - row * rowHeight - _above) / space).round().clamp(lowestStep, highestStep);
-    if (isPlain) return (at: (x - lead - _barPad * space) / slot, step: step);
+    final clef = on ?? clefs.reduce((best, next) => y - _top(row, best) > (_staffPitch + 4) / 2 * space ? next : best);
+    final place = (8 - 2 * (y - _top(row, clef)) / space).round();
+    if (isPlain) return (at: (x - lead - _barPad * space) / slot, place: place, clef: clef);
     final inRow = ((x - lead) / barWidth).floor().clamp(0, barsIn(row) - 1);
     final inBar = (x - lead - inRow * barWidth - _barPad * space) / slot;
     return (
       at: (row * barsPerRow + inRow) * meter.ticks + inBar.clamp(0, meter.ticks - .01),
-      step: step,
+      place: place,
+      clef: clef,
     );
   }
 }

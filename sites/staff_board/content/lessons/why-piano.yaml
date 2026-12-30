@@ -1,0 +1,55 @@
+title: Why the piano helps
+about: A tool for any kind of musician
+
+parts:
+  - tell: You don’t need to play the piano to learn music theory. But it’s a great way to see it, with every note in a row.
+    staff: false
+    piano: [C4, C5]
+    notes: [C4, D4, E4, F4, G4, A4, B4, C5]
+
+  - tell: Low notes are on the left, and high notes are on the right. Press Play and watch them climb.
+    staff: false
+    piano: [C3, C5]
+    notes: [C3, G3, C4, G4, C5]
+
+  - choose: Two keys are marked. Which one sounds higher?
+    staff: false
+    piano: [C4, C5]
+    notes: [D4, A4]
+    secret: none
+    choices: [D, A]
+    answer: A
+    hint: Not quite. The further to the right a key is, the higher it sounds.
+    praise: Yes! A is further to the right, so it sounds higher.
+
+  - tell: That’s a lot like the staff turned on its side. A note goes up on the staff, and its key goes to the right.
+    piano: [C4, C5]
+    notes: [E4, F4, G4, A4, B4]
+
+  - explore: See for yourself. Drag the note, or press a key. They always go together.
+    piano: [D4, G5]
+    notes: [A4]
+
+  - choose: The second note is higher than the first. Which way do you go on the piano to get there?
+    piano: [C4, C5]
+    notes: [F4, C5]
+    secret: none
+    choices: [Left, Right]
+    answer: Right
+    hint: Not quite. Find the F on the piano, and then the C.
+    praise: Yes! Up on the staff is to the right on the piano.
+
+  - tell: Every note on the staff has just one key. On a guitar or a violin, you can often play the same note in a few places.
+    piano: [C4, C5]
+    notes: [C5, A4, F4, G4]
+
+  - press: Try it. This time, every key has its letter on it. Press the key for this note.
+    piano: [C4, C5]
+    keys: all
+    notes: [G4]
+    praise: Yes! One note, one key.
+
+ending:
+  tell: So when we need to see how music works, we’ll look at a piano. Next, learn to find the keys without their letters.
+  piano: [C4, C5]
+  notes: [C4, E4, G4, C5]

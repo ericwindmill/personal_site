@@ -22,10 +22,13 @@ class Piece {
 }
 
 class Rest {
-  const Rest({required this.start, required this.value, this.isWholeBar = false});
+  const Rest({required this.start, required this.value, this.clef = .treble, this.isWholeBar = false});
 
   final int start;
   final NoteValue value;
+
+  /// The staff that it is on.
+  final Clef clef;
 
   /// An empty bar is written as a whole rest in its middle, whatever the time signature.
   final bool isWholeBar;
@@ -37,8 +40,10 @@ class Engraving {
     for (final note in score.notes) {
       pieces.addAll(_split(note));
     }
-    _addRests();
-    _addBeams();
+    for (final clef in score.clefs) {
+      _addRests(clef);
+      _addBeams([...pieces.where((piece) => piece.note.clef == clef)]);
+    }
   }
 
   final Score score;
@@ -78,23 +83,23 @@ class Engraving {
     ];
   }
 
-  void _addRests() {
+  void _addRests(Clef clef) {
     var at = 0;
-    for (final note in score.notes) {
-      _fillWithRests(at, note.start);
+    for (final note in score.notes.where((note) => note.clef == clef)) {
+      _fillWithRests(clef, at, note.start);
       at = note.end;
     }
-    _fillWithRests(at, score.capacity);
+    _fillWithRests(clef, at, score.capacity);
   }
 
-  void _fillWithRests(int from, int to) {
+  void _fillWithRests(Clef clef, int from, int to) {
     final perBar = score.meter.ticks;
     var at = from;
     while (at < to) {
       final inBar = at % perBar;
       final room = (to - at).clamp(0, perBar - inBar);
       if (room == perBar) {
-        rests.add(Rest(start: at, value: .whole, isWholeBar: true));
+        rests.add(Rest(start: at, value: .whole, clef: clef, isWholeBar: true));
         at += perBar;
         continue;
       }
@@ -105,12 +110,12 @@ class Engraving {
         >= 2 => NoteValue.quarter,
         _ => NoteValue.eighth,
       };
-      rests.add(Rest(start: at, value: value));
+      rests.add(Rest(start: at, value: value, clef: clef));
       at += value.ticks;
     }
   }
 
-  void _addBeams() {
+  void _addBeams(List<Piece> pieces) {
     for (var i = 1; i < pieces.length; i++) {
       final (first, second) = (pieces[i - 1], pieces[i]);
       if (first.value == .eighth &&

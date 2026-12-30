@@ -1,5 +1,13 @@
 // Made by art/app.js. Every place in assets/sheet.png: left, top, width, height, and where its middle is.
 const sheetPlaces = <String, (double, double, double, double, double, double)>{
+  'bassClef.5': (155, 189, 14, 18, 5.5, 5.5),
+  'bassClef.6': (120, 189, 17, 22, 7.5, 6.5),
+  'bassClef.7': (79, 189, 20, 26, 8.5, 7.5),
+  'bassClef.9': (29, 189, 26, 33, 10.5, 9.5),
+  'bassClef.edge.5': (138, 189, 16, 20, 6.5, 6.5),
+  'bassClef.edge.6': (100, 189, 19, 24, 8.5, 7.5),
+  'bassClef.edge.7': (56, 189, 22, 28, 9.5, 8.5),
+  'bassClef.edge.9': (0, 189, 28, 35, 11.5, 10.5),
   'clef.5': (168, 68, 11, 34, 6.5, 21.5),
   'clef.6': (16, 68, 13, 40, 7.5, 25.5),
   'clef.7': (144, 0, 15, 48, 8.5, 30.5),

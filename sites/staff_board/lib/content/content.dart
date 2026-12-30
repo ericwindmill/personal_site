@@ -3,18 +3,20 @@ import 'package:yaml/yaml.dart';
 
 import '../lessons/lesson.dart';
 import '../music/score.dart';
-import '../staff/layout.dart';
 import 'words.dart';
 
 /// Something the app can do, as it is listed on the first page.
 typedef MenuEntry = ({String id, String title, String about});
+
+/// A few lessons that belong together.
+typedef Chapter = ({String title, List<Lesson> lessons});
 
 /// Every text in the app, and the lessons. It all comes from the files in `content/`.
 class Content {
   const Content({
     required this.title,
     required this.menu,
-    required this.lessons,
+    required this.chapters,
     required this.app,
     required this.learn,
     required this.freePlay,
@@ -23,13 +25,16 @@ class Content {
 
   final String title;
   final List<MenuEntry> menu;
-  final List<Lesson> lessons;
+  final List<Chapter> chapters;
 
   /// The words of the whole app, of the lessons, of the free staff, and of the animations that explain it.
   final Words app;
   final Words learn;
   final Words freePlay;
   final Words tutorial;
+
+  /// All of them, in order.
+  List<Lesson> get lessons => [for (final chapter in chapters) ...chapter.lessons];
 
   MenuEntry entry(String id) => menu.firstWhere((entry) => entry.id == id);
 
@@ -40,21 +45,29 @@ class Content {
       for (final name in ['app', 'learn', 'free-play', 'tutorial']) open('$name.yaml'),
     ].wait;
     final [app, learn, freePlay, tutorial] = files;
-    final ids = learn.texts('lessons');
-    final lessons = await [for (final id in ids) open('lessons/$id.yaml')].wait;
+    final chapters = [
+      for (final chapter in learn.maps('chapters')) (title: chapter.text('title'), ids: chapter.texts('lessons')),
+    ];
+    final lessons = await [
+      for (final (title: _, :ids) in chapters)
+        for (final id in ids) open('lessons/$id.yaml').then((file) => (id, file)),
+    ].wait;
+    final byId = Map.fromEntries(lessons.map((lesson) => MapEntry(lesson.$1, readLesson(lesson.$1, lesson.$2))));
     final content = Content(
       title: app.text('title'),
       menu: [
         for (final entry in app.maps('menu'))
           (id: entry.text('id'), title: entry.text('title'), about: entry.text('about')),
       ],
-      lessons: [for (final (index, id) in ids.indexed) readLesson(id, lessons[index])],
+      chapters: [
+        for (final (:title, :ids) in chapters) (title: title, lessons: [for (final id in ids) byId[id]!]),
+      ],
       app: app.words('words'),
       learn: learn.words('words'),
       freePlay: freePlay.words('words'),
       tutorial: tutorial.words('words'),
     );
-    for (final file in [...files, ...lessons]) {
+    for (final file in [...files, for (final (_, file) in lessons) file]) {
       file.finish();
     }
     return content;
@@ -146,26 +159,37 @@ const _spaces = {1, 3, 5, 7};
 
 Lesson readLesson(String id, ContentMap file) {
   final hasSignature = file.flag('signature', or: false);
-  final parts = [for (final part in file.maps('parts')) _readPart(part, hasSignature: hasSignature)];
+  final clefs = _readClefs(file) ?? const [.treble];
+  final parts = [for (final part in file.maps('parts')) _readPart(part, hasSignature: hasSignature, clefs: clefs)];
   final ending = file.map('ending');
   return Lesson(
     id: id,
     title: file.text('title'),
     about: file.text('about'),
     parts: parts,
-    ending: switch (_readPart(ending, hasSignature: hasSignature)) {
+    ending: switch (_readPart(ending, hasSignature: hasSignature, clefs: clefs)) {
       final Tell tell => tell,
       _ => ending.fail('the ending should be a "tell"'),
     },
   );
 }
 
-Part _readPart(ContentMap part, {required bool hasSignature}) {
+/// The staves of a part, or of a whole lesson. Null when it doesn't say.
+List<Clef>? _readClefs(ContentMap file) => !file.has('clef')
+    ? null
+    : switch (file.text('clef')) {
+        'treble' => const [.treble],
+        'bass' => const [.bass],
+        'both' => const [.treble, .bass],
+        _ => file.fail('"clef" should be treble, bass or both'),
+      };
+
+Part _readPart(ContentMap part, {required bool hasSignature, required List<Clef> clefs}) {
   final kinds = ['tell', 'explore', 'choose', 'press', 'place', 'swap'].where(part.has).toList();
   if (kinds.length != 1) part.fail('there should be one of "tell", "explore", "choose", "press", "place" and "swap"');
   final kind = kinds.single;
   final text = part.text(kind);
-  final music = _readMusic(part, hasSignature: hasSignature);
+  final music = _readMusic(part, hasSignature: hasSignature, clefs: _readClefs(part) ?? clefs);
   final notes = music.score.notes;
   // A bar can be all rest.
   if (notes.isEmpty && kind != 'swap' && !(kind == 'choose' && music.hasBars)) part.fail('there should be a note');
@@ -185,6 +209,7 @@ Part _readPart(ContentMap part, {required bool hasSignature}) {
       return Place(text, music, letter: letter, exactly: exactly, praise: part.text('praise'));
     case 'swap':
       if (!music.hasBars) part.fail('"bars" is missing');
+      if (music.score.isGrand) part.fail('a "swap" needs just one staff');
       if (music.score.isFull) part.fail('there is no rest to swap');
       return Swap(
         text,
@@ -216,9 +241,14 @@ Part _readPart(ContentMap part, {required bool hasSignature}) {
           'all' => {for (final note in notes) note.id},
           'last' => {notes.last.id},
           'none' => const {},
+          'left' || 'right' when music.score.isTogether => {
+            for (final note in notes)
+              if (note.clef == (secret == 'left' ? Clef.bass : Clef.treble)) note.id,
+          },
+          'left' || 'right' => part.fail('both hands should play together for "$secret"'),
           'meter' when music.hasBars => const {},
           'meter' => part.fail('"bars" is missing'),
-          _ => part.fail('"secret" should be all, last, none or meter'),
+          _ => part.fail('"secret" should be all, last, none, left, right or meter'),
         },
       );
   }
@@ -275,32 +305,43 @@ Meter _meter(ContentMap part) =>
     Meter.values.where((meter) => meter.label == part.text('meter')).firstOrNull ??
     part.fail('"meter" should be ${Meter.values.map((meter) => meter.label).join(', ')}');
 
-Music _readMusic(ContentMap part, {required bool hasSignature}) {
+Music _readMusic(ContentMap part, {required bool hasSignature, required List<Clef> clefs}) {
   final bars = part.has('bars') ? part.number('bars') : null;
   // More would be too small on a phone.
   if (bars != null && (bars < 1 || bars > 2)) part.fail('"bars" should be 1 or 2');
   final notes = [for (final note in part.texts('notes')) _note(part, note)];
+  final left = part.has('left') ? [for (final note in part.texts('left')) _note(part, note)] : const <_WrittenNote>[];
+  if (left.isNotEmpty && clefs.length == 1) part.fail('"left" needs "clef: both"');
   final piano = _readPiano(part);
   final hasStaff = part.flag('staff', or: true);
   if (!hasStaff && (piano == null || bars != null)) part.fail('without a staff, there should be a piano and no bars');
   final meter = part.has('meter') ? _meter(part) : null;
+  final (lit, litClefs) = _readLight(part, clefs);
+  if (litClefs.isNotEmpty && !hasStaff) part.fail('without a staff, there is no clef to light up');
   final score = Music.lineUp(
     [for (final (value, step, _) in notes) (value, step)],
     bars: bars,
     hasSignature: hasSignature,
     meter: meter,
     ties: {for (final (index, (_, _, tiedTo)) in notes.indexed) index: ?tiedTo},
+    clefs: clefs,
+    left: [for (final (value, step, _) in left) (value, step)],
+    leftTies: {for (final (index, (_, _, tiedTo)) in left.indexed) index: ?tiedTo},
   );
   if (!score.fits) part.fail('the notes are longer than the bars');
   final steps = [for (final note in score.notes) note.step];
   _checkKeys(part, piano, steps);
-  final (lowest, highest) = staffRange;
+  // Middle C has its ledger line between two staves, where there is always room for it.
+  bool isBeyond(int step, {required bool hasLedger}) =>
+      step < score.stepsOn(clefs.last, hasLedger: hasLedger).$1 ||
+      step > score.stepsOn(clefs.first, hasLedger: hasLedger).$2;
   final hasLedger =
       hasStaff &&
-      (part.flag('ledger', or: false) || [...steps, ?_exactGoal(part)].any((step) => step < lowest || step > highest));
+      (part.flag('ledger', or: false) || [...steps, ?_exactGoal(part)].any((step) => isBeyond(step, hasLedger: false)));
   if (hasStaff) {
-    for (final step in steps) {
-      if (step < ledgerRange.$1 || step > ledgerRange.$2) part.fail('${pitchName(step)} is too far from the staff');
+    for (final note in score.notes) {
+      final (lowest, highest) = score.stepsOn(note.clef, hasLedger: true);
+      if (note.step < lowest || note.step > highest) part.fail('${note.name} is too far from the staff');
     }
   }
   // The "and" between the beats is only worth counting once there are eighths.
@@ -313,16 +354,19 @@ Music _readMusic(ContentMap part, {required bool hasSignature}) {
     hasLedger: hasLedger,
     hasStaff: hasStaff,
     piano: piano,
-    lit: _places(part, 'light'),
-    names: _places(part, 'label'),
+    lit: lit,
+    litClefs: litClefs,
+    names: _places(part, 'label', clefs),
     isCounted: countsHalves || part.flag('count', or: false),
     countsHalves: countsHalves,
   );
 }
 
+typedef _WrittenNote = (NoteValue, int?, NoteValue?);
+
 /// A note such as "G4", "G4 half" or "rest half", and what is tied on to it, as in "G4 half + quarter". It is a quarter
 /// note when there is no length.
-(NoteValue, int?, NoteValue?) _note(ContentMap part, String text) {
+_WrittenNote _note(ContentMap part, String text) {
   final [first, ...ties] = text.split(' + ');
   if (ties.length > 1) part.fail('"$text" has more than one tie');
   final [name, ...rest] = first.split(' ');
@@ -339,15 +383,43 @@ NoteValue _length(ContentMap part, String name) =>
     NoteValue.values.where((value) => value.kind == name).firstOrNull ??
     part.fail('"$name" is not a length. There are ${NoteValue.values.map((value) => value.kind).join(', ')}');
 
+/// What lights up: clefs by their name, along with lines and spaces.
+(Set<int>, Set<Clef>) _readLight(ContentMap part, List<Clef> clefs) {
+  if (!part.has('light')) return (const {}, const {});
+  Set<Clef>? clefsOf(String name) => switch (name) {
+    'clef' => {...clefs},
+    'treble clef' || 'bass clef' => {
+      clefs.where((clef) => '${clef.name} clef' == name).firstOrNull ?? part.fail('there is no $name to light up'),
+    },
+    _ => null,
+  };
+  if (!part.isList('light')) {
+    final lit = clefsOf(part.text('light'));
+    return lit == null ? (_places(part, 'light', clefs), const {}) : (const {}, lit);
+  }
+  final names = part.texts('light');
+  return (
+    {
+      for (final name in names)
+        if (clefsOf(name) == null) _step(part, name),
+    },
+    {for (final name in names) ...?clefsOf(name)},
+  );
+}
+
 /// Lines and spaces: all of them, only the ones or the others, or a list of notes that are on them.
-Set<int> _places(ContentMap part, String name) {
+Set<int> _places(ContentMap part, String name, List<Clef> clefs) {
   if (!part.has(name)) return const {};
   if (part.isList(name)) return {for (final note in part.texts(name)) _step(part, note)};
-  return switch (part.text(name)) {
+  final places = switch (part.text(name)) {
     'lines' => _lines,
     'spaces' => _spaces,
     'all' => {..._lines, ..._spaces},
     _ => part.fail('"$name" should be lines, spaces, all, or a list of notes'),
+  };
+  return {
+    for (final clef in clefs)
+      for (final place in places) clef.bottom + place,
   };
 }
 

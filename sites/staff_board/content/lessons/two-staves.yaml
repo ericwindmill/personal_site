@@ -1,0 +1,83 @@
+title: Two staves at once
+about: Reading notes that line up
+clef: both
+
+parts:
+  - tell: When notes line up, one right above the other, you hear them at the same time.
+    notes: [E4 half, G4 half]
+    left: [C3 half, E3 half]
+
+  - tell: Each staff keeps its own count. Here, the bottom one holds one long note while the top one plays four.
+    bars: 1
+    notes: [E4, F4, G4, E4]
+    left: [C3 whole]
+    count: true
+
+  - tell: Sometimes they take turns. While one staff has a note, the other has a rest.
+    bars: 1
+    notes: [rest, E4, rest, E4]
+    left: [C3, rest, G3, rest]
+    count: true
+
+  - choose: Which note is on the bottom staff?
+    notes: [G4 half]
+    left: [E3 half]
+    secret: left
+    choices: [C, E, G]
+    answer: E
+    hint: "Not quite. The bottom staff has a bass clef. For its spaces: All Cows Eat Grass."
+    praise: Yes! There’s an E on the bottom staff, and a G on the top one.
+
+  - choose: How many notes does the top staff play while the bottom one holds a single note?
+    bars: 1
+    notes: [E4, G4, C5 half]
+    left: [C3 whole]
+    count: true
+    choices: [1, 2, 3, 4]
+    answer: 3
+    hint: Not quite. Only count the notes on the top staff.
+    praise: Yes! They last 1, 1 and 2 beats. That’s 4 in all, as long as the whole note.
+
+  - choose: On which beat do notes on both staves start together?
+    bars: 1
+    notes: [rest, G4, C5, G4]
+    left: [C3 half, E3 half]
+    count: true
+    choices: [Beat 1, Beat 2, Beat 3]
+    answer: Beat 3
+    hint: Not quite. Look for two notes that line up, one right above the other.
+    praise: Yes! On beat 3, there’s a new note on both staves.
+
+  - press: Press the keys for both notes. One at a time is fine, in any order.
+    piano: [C3, C5]
+    keys: [C4]
+    notes: [E4]
+    left: [C3]
+    praise: Yes! On a real piano, you’d press them at the same time, one with each hand.
+
+  - press: Now two pairs. Press both keys for the first pair, and then both for the second.
+    piano: [C3, C5]
+    keys: [C4]
+    notes: [E4, D4]
+    left: [C3, G3]
+    praise: Yes! While the top note went down, the bottom one went up.
+
+  - place: Drag the bottom note to C, so that both staves have the same letter.
+    notes: [C5]
+    left: [G3]
+    goal: C
+    praise: Yes! They’re both C, in different octaves.
+
+  - press: Last one. Start with the two notes that line up, and then play the rest in order.
+    piano: [C3, C5]
+    keys: [C4]
+    bars: 1
+    notes: [E4, D4, C4, D4]
+    left: [C3 whole]
+    praise: Yes! That’s Mary Had a Little Lamb again, now with a low note under it.
+
+ending:
+  tell: You can read two staves at once, just like on a real page of piano music!
+  bars: 2
+  notes: [E4, D4, C4, D4, E4, E4, E4 half]
+  left: [C3 whole, C3 whole]

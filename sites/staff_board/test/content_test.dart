@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:staff_board/content/content.dart';
 import 'package:staff_board/content/words.dart';
+import 'package:staff_board/music/score.dart';
 
 /// Checks the files in `content/`, so that a typo there never goes live.
 void main() {
@@ -91,6 +92,31 @@ void main() {
     expect(() => read('tell: Hi, notes: [E4], staff: false'), failsWith('there should be a piano'));
     expect(() => read('explore: Hi, notes: [E4], staff: false, piano: [C4, C5]'), failsWith('needs a staff'));
     expect(() => read('tell: Hi, notes: [C3]'), failsWith('C3 is too far from the staff'));
+    read('tell: Hi, notes: [C2, E4], clef: bass');
+    read('tell: Hi, notes: [E4], left: [C3], clef: both');
+    expect(() => read('tell: Hi, notes: [E4], clef: alto'), failsWith('"clef" should be treble, bass or both'));
+    expect(() => read('tell: Hi, notes: [C5], clef: bass'), failsWith('C5 is too far from the staff'));
+    expect(() => read('tell: Hi, notes: [E4], left: [C3]'), failsWith('"left" needs "clef: both"'));
+    expect(() => read('tell: Hi, notes: [B3], left: [C3], clef: both'), failsWith('B3 is too far from the staff'));
+    expect(
+      () => read('choose: Hi, notes: [E4], clef: both, secret: left, choices: [E], answer: E, hint: h, praise: p'),
+      failsWith('both hands should play together'),
+    );
+    expect(() => read('swap: Hi, notes: [], bars: 1, clef: both, praise: p'), failsWith('needs just one staff'));
+    final part = readLesson(
+      'test',
+      ContentMap.parse(
+        'test.yaml',
+        'title: T\nabout: A\nparts: [{tell: Hi, notes: [E4], light: [clef, G4]}]\nending: {tell: Bye, notes: [E4]}',
+      ),
+    ).parts.single;
+    expect((part.music.lit.single, part.music.litClefs.single), (2, Clef.treble));
+    read('tell: Hi, notes: [E4], clef: both, light: bass clef');
+    expect(() => read('tell: Hi, notes: [E4], light: bass clef'), failsWith('there is no bass clef to light up'));
+    expect(
+      () => read('tell: Hi, notes: [E4], staff: false, piano: [C4, C5], light: clef'),
+      failsWith('there is no clef to light up'),
+    );
     final file = ContentMap.parse('test.yaml', 'title: T\ntitel: T')..text('title');
     expect(file.finish, failsWith('nothing uses "titel"'));
   });

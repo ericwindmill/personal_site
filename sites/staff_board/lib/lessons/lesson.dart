@@ -1,6 +1,7 @@
+import 'dart:math';
+
 import '../content/words.dart';
 import '../music/score.dart';
-import '../staff/layout.dart';
 import '../staff/setup.dart';
 
 /// A few short parts that teach one thing, and check it along the way.
@@ -28,6 +29,7 @@ class Music {
     this.score, {
     this.hasBars = false,
     this.lit = const {},
+    this.litClefs = const {},
     this.names = const {},
     this.isCounted = false,
     this.countsHalves = false,
@@ -49,6 +51,9 @@ class Music {
   /// The lines and spaces that light up.
   final Set<int> lit;
 
+  /// The clefs that light up.
+  final Set<Clef> litClefs;
+
   /// The lines and spaces with their letter at the end of the staff.
   final Set<int> names;
 
@@ -67,11 +72,17 @@ class Music {
   /// The piano below the staff. Null when there is none.
   final Keys? piano;
 
-  /// The lowest and the highest place for a note.
-  (int, int) get range => hasLedger ? ledgerRange : staffRange;
+  /// The lowest and the highest step for a note.
+  (int, int) get range => (
+    score.stepsOn(score.clefs.last, hasLedger: hasLedger).$1,
+    score.stepsOn(score.clefs.first, hasLedger: hasLedger).$2,
+  );
 
-  /// Puts notes one after another. A step is how far a note is above the bottom line, and null is a rest. The lengths
-  /// in [ties] are tied on to the note at that place in the list.
+  /// Puts notes one after another. Null is a rest instead of a step. The lengths in [ties] are tied on to the note at
+  /// that place in the list.
+  ///
+  /// With two staves, the notes go on the one for their pitch. When there is something for the [left] hand to play at the
+  /// same time, the others are all for the right one.
   ///
   /// Without [bars], they go as near the middle of the staff as they can.
   static Score lineUp(
@@ -80,20 +91,41 @@ class Music {
     bool hasSignature = false,
     Meter? meter,
     Map<int, NoteValue> ties = const {},
+    List<Clef> clefs = const [.treble],
+    List<(NoteValue, int?)> left = const [],
+    Map<int, NoteValue> leftTies = const {},
   }) {
-    final length = [...notes.map((note) => note.$1), ...ties.values].fold(0, (sum, value) => sum + value.ticks);
+    int lengthOf(List<(NoteValue, int?)> notes, Map<int, NoteValue> ties) =>
+        [...notes.map((note) => note.$1), ...ties.values].fold(0, (sum, value) => sum + value.ticks);
+    final length = max(lengthOf(notes, ties), lengthOf(left, leftTies));
     final isShort = bars == null && length <= 4;
-    var at = isShort ? 2 : 0;
-    var id = 0;
     final placed = <Note>[];
-    for (final (index, (value, step)) in notes.indexed) {
-      final tiedTo = ties[index];
-      if (step != null) placed.add(Note(id: id++, start: at, value: value, step: step, tiedTo: tiedTo));
-      at += value.ticks + (tiedTo?.ticks ?? 0);
+    void place(List<(NoteValue, int?)> notes, Map<int, NoteValue> ties, Clef Function(int step) clefOf) {
+      var at = isShort ? 2 : 0;
+      for (final (index, (value, step)) in notes.indexed) {
+        final tiedTo = ties[index];
+        if (step != null) {
+          placed.add(Note(id: placed.length, start: at, value: value, step: step, tiedTo: tiedTo, clef: clefOf(step)));
+        }
+        at += value.ticks + (tiedTo?.ticks ?? 0);
+      }
     }
+
+    place(notes, ties, (step) => left.isEmpty && step < middleC ? clefs.last : clefs.first);
+    place(left, leftTies, (_) => clefs.last);
     // Where nothing shows the bars, shorter ones leave less room over at the end.
     final Meter shown = meter ?? (bars == null && !hasSignature ? .twoFour : .fourFour);
-    return Score(meter: shown, bars: bars ?? ((isShort ? 8 : length) / shown.ticks).ceil(), notes: placed);
+    final score = Score(
+      meter: shown,
+      bars: bars ?? ((isShort ? 8 : length) / shown.ticks).ceil(),
+      notes: placed,
+      clefs: clefs,
+    );
+    // Ids go in the order of the music, also from one hand to the other.
+    return score.withNotes([
+      for (final (id, note) in score.notes.indexed)
+        Note(id: id, start: note.start, value: note.value, step: note.step, tiedTo: note.tiedTo, clef: note.clef),
+    ]);
   }
 }
 
@@ -104,7 +136,7 @@ sealed class Part {
   final String text;
   final Music music;
 
-  /// The notes on the staff, as steps up from its bottom line.
+  /// The steps of the notes, by their id.
   List<int> get notes => [for (final note in music.score.notes) note.step];
 
   Set<int> get _all => {for (var i = 0; i < notes.length; i++) i};
@@ -129,6 +161,7 @@ sealed class Part {
     hidden: hidden,
     hidesAdded: hidesAdded,
     lit: music.lit,
+    litClefs: music.litClefs,
     names: music.names,
     count: music.isCounted ? count : .off,
     countsHalves: music.countsHalves,
@@ -202,7 +235,7 @@ class Choose extends Question {
   );
 }
 
-/// Asks to press the piano keys of all the notes, in order.
+/// Asks to press the piano keys of all the notes, in order. For notes that start together, any order will do.
 class Press extends Question {
   const Press(super.text, super.music, {required super.praise});
 
@@ -212,12 +245,24 @@ class Press extends Question {
   /// Without a staff, there is nothing to say which of the keys with the same letter it should be.
   bool _accepts(int step, int goal) => music.hasStaff ? step == goal : pitchName(step)[0] == pitchName(goal)[0];
 
-  /// What the star says about a key. Null when it is the right one for the note at [index].
-  String? problem(int step, int index, Words words) {
-    if (_accepts(step, notes[index])) return null;
+  /// The notes to press a key for, once some were [found]. There are two when both hands play at once.
+  Set<int> next(Set<int> found) {
+    final left = music.score.notes.where((note) => !found.contains(note.id));
+    return {
+      for (final note in left)
+        if (note.start == left.first.start) note.id,
+    };
+  }
+
+  /// The note that a key is right for.
+  int? match(int step, Set<int> found) => next(found).where((id) => _accepts(step, notes[id])).firstOrNull;
+
+  /// What the star says about a key that isn't right for any of the notes that are next.
+  String problem(int step, Set<int> found, Words words) {
+    final goals = [for (final id in next(found)) notes[id]];
     final piano = music.piano!;
     final goal = [for (var at = piano.from; at <= piano.to; at++) at]
-        .where((at) => _accepts(at, notes[index]))
+        .where((at) => goals.any((goal) => _accepts(at, goal)))
         .reduce((best, at) => (at - step).abs() < (best - step).abs() ? at : best);
     final far = (goal - step).abs();
     final values = {'letter': pitchName(step)[0], 'count': far};
@@ -271,7 +316,8 @@ class Place extends Task {
   @override
   String? problem(Score score, Words words) {
     final step = score.note(moved)!.step;
-    return accepts(step) ? null : _explainPlace(step, letter, words, range: music.range, exactly: exactly);
+    final range = score.stepsFor(score.note(moved)!, hasLedger: music.hasLedger);
+    return accepts(step) ? null : _explainPlace(step, letter, words, range: range, exactly: exactly);
   }
 }
 

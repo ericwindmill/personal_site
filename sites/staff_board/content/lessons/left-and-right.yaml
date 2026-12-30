@@ -1,0 +1,62 @@
+title: Left hand, right hand
+about: How music for the piano is written
+
+parts:
+  - tell: Think of middle C as the center. Usually, the left hand plays to the left of it, and the right hand to the right.
+    staff: false
+    piano: [C3, C5]
+    keys: [C4]
+    notes: [C3, G3, C4, E4, C5]
+
+  - tell: One staff doesn’t have room for all of that. So piano music has two, with a curly brace that joins them.
+    clef: both
+    notes: [C3, G3, E4, C5]
+
+  - tell: The top staff is the one you know, with a treble clef. It has the high notes, usually for the right hand.
+    clef: both
+    light: treble clef
+    notes: [E4, G4, C5]
+
+  - tell: The bottom staff starts with another sign, the bass clef. It has the low notes, usually for the left hand.
+    clef: both
+    light: bass clef
+    notes: [C3, E3, G3]
+
+  - choose: Which hand would usually play this note?
+    clef: both
+    notes: [G4]
+    secret: none
+    choices: &hands [Left hand, Right hand]
+    answer: Right hand
+    hint: &staves Not quite. The top staff is usually for the right hand, and the bottom one for the left.
+    praise: Yes! It’s on the top staff, with the treble clef.
+
+  - choose: And this one?
+    clef: both
+    notes: [E3]
+    secret: none
+    choices: *hands
+    answer: Left hand
+    hint: *staves
+    praise: Yes! It’s on the bottom staff, with the bass clef.
+
+  - tell: With your right thumb on middle C, each finger gets a key of its own. The other four land on D, E, F and G.
+    piano: [C4, C5]
+    notes: [C4, D4, E4, F4, G4]
+
+  - tell: These are habits, not rules. Hands move around, and they can even cross. The notes stay the same.
+    staff: false
+    piano: [C3, C5]
+    keys: [C4]
+    notes: [G4, C4, G3, C3]
+
+  - press: Last one. Play these notes in order. If you have a real piano, try it there with your right hand.
+    piano: [C4, C5]
+    keys: [C4]
+    notes: [E4, E4, F4, G4]
+    praise: Yes! That’s how Beethoven’s Ode to Joy starts.
+
+ending:
+  tell: That’s all the piano you need for now! Next, learn to read the notes of that bass clef.
+  clef: both
+  notes: [C3, E3, G3, C4, E4, G4, C5]

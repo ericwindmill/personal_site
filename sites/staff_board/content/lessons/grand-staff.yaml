@@ -1,0 +1,66 @@
+title: The grand staff
+about: Both clefs at once, with middle C between them
+clef: both
+
+parts:
+  - tell: You’ve read each clef on its own. Here they are together, joined by a brace. This is called the grand staff.
+    notes: [C3, G3, E4, C5]
+
+  - tell: Each staff keeps its own letters. The top one still goes by the treble clef, and the bottom one by the bass clef.
+    light: clef
+    notes: [E4, G4, C5, C3, E3, G3]
+
+  - tell: Middle C is right between them. It can be written with either staff, but it’s the same note and the same key.
+    piano: [F3, G4]
+    notes: [C4, rest]
+    left: [rest, C4]
+
+  - tell: From the top staff, you can walk down to the bottom one without skipping a letter.
+    piano: [F3, G4]
+    notes: [G4, F4, E4, D4, C4, B3, A3, G3, F3]
+
+  - choose: What is this note?
+    notes: [B3]
+    choices: [A, B, C, D]
+    answer: B
+    hint: &middle Not quite. Middle C is on the ledger line between the staves. Count from there.
+    praise: Yes! B is just above the bottom staff, one place below middle C.
+
+  - choose: And this one?
+    notes: [D4]
+    choices: [A, B, C, D]
+    answer: D
+    hint: *middle
+    praise: Yes! D is just below the top staff, one place above middle C.
+
+  - press: Press the key for this note.
+    piano: [C3, B4]
+    keys: [C4]
+    notes: [G3]
+    praise: Yes! It’s on the bottom staff, so it’s to the left of middle C.
+
+  - press: And this one? It’s a G, too.
+    piano: [C3, B4]
+    keys: [C4]
+    notes: [G4]
+    praise: Yes! It’s on the top staff, so it’s to the right of middle C.
+
+  - place: Drag the note to middle C, then press Check.
+    notes: [A4]
+    goal: C4
+    praise: Yes! That’s middle C, between the two staves.
+
+  - place: Drag this one from the top staff to the D on the bottom staff.
+    notes: [G4]
+    goal: D3
+    praise: Yes! D is on the middle line of the bottom staff.
+
+  - press: Last one. Play these notes in order.
+    piano: [C3, C5]
+    keys: [C4]
+    notes: [C3, G3, E4, C5]
+    praise: Yes! You went up two octaves, from one staff to the other.
+
+ending:
+  tell: You can find your way around the grand staff! Next, read both staves at once.
+  notes: [C3, E3, G3, C4, E4, G4, C5]

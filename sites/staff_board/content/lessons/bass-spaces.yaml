@@ -1,0 +1,75 @@
+title: Bass clef spaces
+about: A second set of letters, for low notes
+clef: bass
+
+parts:
+  - tell: Here’s the bass clef again. It’s for low notes, such as those of a cello, a bass guitar, or the left side of a piano.
+    light: clef
+    notes: [C3, E3, G3, E3]
+
+  - tell: "The letters still go up one at a time, but they start in another place. Here, the bottom space is A instead of F."
+    notes: [A2, B2, C3, D3, E3]
+    light: [A2]
+
+  - tell: "From the bottom up, the spaces are A, C, E, G. To remember them: All Cows Eat Grass."
+    notes: [A2, C3, E3, G3]
+    light: spaces
+
+  - choose: What is this note?
+    notes: [C3]
+    choices: [A, C, E, G]
+    answer: C
+    hint: &cows "Not quite. Start at the bottom space: All Cows Eat Grass."
+    praise: Yes! C is in the second space.
+
+  - choose: And this one?
+    notes: [G3]
+    choices: [A, C, E, G]
+    answer: G
+    hint: *cows
+    praise: Yes! G is in the top space.
+
+  - choose: With a treble clef, a note in this space is C. What is it with a bass clef?
+    notes: [E3]
+    choices: [A, C, E, G]
+    answer: E
+    hint: *cows
+    praise: Yes! Always look at the clef first. It decides what the letters are.
+
+  - tell: On a piano, all of these are to the left of middle C.
+    piano: [A2, E4]
+    keys: [C4]
+    notes: [A2, C3, E3, G3]
+
+  - press: Press the key for this note. Middle C is there to help you.
+    piano: [C3, E4]
+    keys: [C4]
+    notes: [G3]
+    praise: Yes! This G is just a few keys to the left of middle C.
+
+  - place: Drag the note to C, then press Check.
+    notes: [G3]
+    goal: C
+    praise: Yes! C is in the second space.
+
+  - place: Drag this one to E.
+    notes: [A2]
+    goal: E
+    praise: Yes! E is in the third space.
+
+  - choose: These four spell a word. Which one?
+    notes: [C3, A2, G3, E3]
+    choices: [Cage, Each, Edge]
+    answer: Cage
+    hint: Not quite. Name one note at a time, starting with the first.
+    praise: Yes! C, A, G, E. You read that in a new clef.
+
+  - press: Last one. Play these notes in order.
+    piano: [C3, E4]
+    keys: [C4]
+    notes: [C3, E3, G3, E3]
+    praise: Yes! Lots of songs have a pattern like this one under the melody.
+
+ending:
+  tell: That’s all four spaces! Next come the lines of the bass clef.
+  notes: [A2, C3, E3, G3]

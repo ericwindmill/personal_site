@@ -50,11 +50,37 @@ enum Meter {
   String get label => '$beats/4';
 }
 
+/// The lowest and the highest place on a staff without ledger lines, and with them. See [Note.place].
+const staffRange = (-1, 9);
+const ledgerRange = (-4, 12);
+
+/// Says which notes the lines and spaces of a staff are.
+enum Clef {
+  treble(0),
+  bass(-12);
+
+  const Clef(this.bottom);
+
+  /// The step of the bottom line.
+  final int bottom;
+}
+
+/// Middle C, which is between the two staves of a piano.
+const middleC = -2;
+
 /// A note at a place in time.
 ///
-/// [step] counts lines and spaces up from the bottom line of the staff, so 0 is E4 and 8 is F5.
+/// [step] is its pitch, counted in letters up from E4, the bottom line of a staff with a treble clef. So F5, the top
+/// line, is 8.
 class Note {
-  const Note({required this.id, required this.start, required this.value, required this.step, this.tiedTo});
+  const Note({
+    required this.id,
+    required this.start,
+    required this.value,
+    required this.step,
+    this.tiedTo,
+    this.clef = .treble,
+  });
 
   final int id;
   final int start;
@@ -65,8 +91,16 @@ class Note {
   /// by itself.
   final NoteValue? tiedTo;
 
+  /// The staff that it is on.
+  final Clef clef;
+
+  /// Counts lines and spaces up from the bottom line of its staff, so 0 to 8 are on the staff, and even ones on lines.
+  int get place => step - clef.bottom;
+
   int get ticks => value.ticks + (tiedTo?.ticks ?? 0);
   int get end => start + ticks;
+
+  bool overlaps(Note other) => start < other.end && other.start < end;
 
   /// Such as "half note" or "half note tied to a quarter note".
   String get label => '${value.label}${tiedTo == null ? '' : ' tied to ${tiedTo!.withArticle}'}';
@@ -80,8 +114,9 @@ class Note {
   /// Such as "G".
   String get letter => name[0];
 
-  Note at(int start) => Note(id: id, start: start, value: value, step: step, tiedTo: tiedTo);
-  Note on(int step) => Note(id: id, start: start, value: value, step: step, tiedTo: tiedTo);
+  Note at(int start) => Note(id: id, start: start, value: value, step: step, tiedTo: tiedTo, clef: clef);
+  Note on(int step, [Clef? clef]) =>
+      Note(id: id, start: start, value: value, step: step, tiedTo: tiedTo, clef: clef ?? this.clef);
 
   @override
   bool operator ==(Object other) =>
@@ -90,10 +125,11 @@ class Note {
       other.start == start &&
       other.value == value &&
       other.step == step &&
-      other.tiedTo == tiedTo;
+      other.tiedTo == tiedTo &&
+      other.clef == clef;
 
   @override
-  int get hashCode => Object.hash(id, start, value, step, tiedTo);
+  int get hashCode => Object.hash(id, start, value, step, tiedTo, clef);
 
   @override
   String toString() => '$id:$name@$start+$ticks';
@@ -111,34 +147,72 @@ String pitchName(int step) {
   return '${'CDEFGAB'[fromC4 % 7]}${4 + (fromC4 / 7).floor()}';
 }
 
-/// Where a step is on the staff, such as "on the middle line".
-String placeName(int step) {
+/// Where a [Note.place] is on the staff, such as "on the middle line".
+String placeName(int place) {
   const names = ['bottom', 'second', 'middle', 'fourth', 'top'];
-  if (step < -1) return 'below the staff';
-  if (step == -1) return 'just below the staff';
-  if (step > 9) return 'above the staff';
-  if (step == 9) return 'just above the staff';
-  return step.isEven
-      ? 'on the ${names[step ~/ 2]} line'
-      : 'in the ${const ['first', 'second', 'third', 'top'][step ~/ 2]} space';
+  if (place < -1) return 'below the staff';
+  if (place == -1) return 'just below the staff';
+  if (place > 9) return 'above the staff';
+  if (place == 9) return 'just above the staff';
+  return place.isEven
+      ? 'on the ${names[place ~/ 2]} line'
+      : 'in the ${const ['first', 'second', 'third', 'top'][place ~/ 2]} space';
 }
 
-/// One line of music: notes in order that never overlap.
+/// One line of music: notes in order that never overlap. With two staves, that goes for each of them, because a hand
+/// plays each.
 ///
 /// Nothing here knows about bars or rests. Those are worked out from where the notes are (see `Engraving`), so no
 /// edit can leave them wrong.
 class Score {
-  Score({required this.meter, this.bars = 4, List<Note> notes = const []})
-    : notes = List.unmodifiable([...notes]..sort((one, other) => one.start.compareTo(other.start)));
+  Score({required this.meter, this.bars = 4, List<Note> notes = const [], this.clefs = const [.treble]})
+    : notes = List.unmodifiable(<Note>[...notes]..sort(_compare));
+
+  /// Notes that start together go from the top staff to the bottom one.
+  static int _compare(Note one, Note other) =>
+      one.start == other.start ? one.clef.index - other.clef.index : one.start.compareTo(other.start);
 
   final Meter meter;
   final int bars;
   final List<Note> notes;
 
+  /// The clef of each staff, from the top. There are two for a piano.
+  final List<Clef> clefs;
+
+  bool get isGrand => clefs.length > 1;
+
+  /// Whether any notes sound at the same time, one in each hand.
+  late final bool isTogether =
+      isGrand && notes.any((one) => notes.any((other) => one.clef != other.clef && one.overlaps(other)));
+
+  /// The lowest and the highest step on one of the staves. In between two staves, neither goes past middle C.
+  (int, int) stepsOn(Clef clef, {required bool hasLedger}) {
+    final (lowest, highest) = hasLedger ? ledgerRange : staffRange;
+    return (
+      isGrand && clef == .treble ? middleC : clef.bottom + lowest,
+      isGrand && clef == .bass ? middleC : clef.bottom + highest,
+    );
+  }
+
+  /// The lowest and the highest step that [note] can move to. It can go to the other staff, unless both hands play.
+  (int, int) stepsFor(Note note, {required bool hasLedger}) => isTogether
+      ? stepsOn(note.clef, hasLedger: hasLedger)
+      : (stepsOn(clefs.last, hasLedger: hasLedger).$1, stepsOn(clefs.first, hasLedger: hasLedger).$2);
+
+  /// Gives a note another pitch. It goes to the other staff when there is no room for that on its own.
+  Note shift(Note note, int step) => note.on(
+    step,
+    !isGrand || step == middleC
+        ? note.clef
+        : step > middleC
+        ? .treble
+        : .bass,
+  );
+
   int get capacity => bars * meter.ticks;
 
   /// Where the last note ends.
-  int get length => notes.isEmpty ? 0 : notes.last.end;
+  int get length => notes.fold(0, (length, note) => max(length, note.end));
 
   bool get fits => length <= capacity;
 
@@ -160,20 +234,21 @@ class Score {
 
   Note? note(int id) => notes.where((note) => note.id == id).firstOrNull;
 
-  Score withNotes(Iterable<Note> notes) => Score(meter: meter, bars: bars, notes: [...notes]);
+  Score withNotes(Iterable<Note> notes) => Score(meter: meter, bars: bars, notes: [...notes], clefs: clefs);
 
-  Score withMeter(Meter meter) => Score(meter: meter, bars: bars, notes: notes);
+  Score withMeter(Meter meter) => Score(meter: meter, bars: bars, notes: notes, clefs: clefs);
 
   /// Takes a note out. Nothing else moves, so its time is left empty.
   Score remove(int id) => withNotes(notes.where((note) => note.id != id));
 
   /// Puts [added] at its start. When it needs more room than is empty there, the notes after it move later, but only
-  /// as far as they have to. The rests between them get used up before the end of the music moves.
+  /// as far as they have to. The rests between them get used up before the end of the music moves. The other staff stays
+  /// as it is.
   Score insert(Note added) {
     final result = [added];
     var free = added.end;
     for (final note in notes) {
-      if (note.start < added.start) {
+      if (note.start < added.start || note.clef != added.clef) {
         result.add(note);
       } else {
         final pushed = note.at(max(note.start, free));

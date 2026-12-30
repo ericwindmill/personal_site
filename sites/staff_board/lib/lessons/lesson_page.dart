@@ -9,6 +9,7 @@ import '../content/words.dart';
 import '../look/art.dart';
 import '../look/box.dart';
 import '../look/colors.dart';
+import '../look/copyable.dart';
 import '../look/move_buttons.dart';
 import '../music/score.dart';
 import '../piano/piano.dart';
@@ -60,7 +61,7 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
   Score? _checked;
 
   /// The notes of a [Press] whose key was found, by their id.
-  var _found = 0;
+  final _found = <int>{};
 
   /// Waits for the last key to finish sounding before the music starts.
   Timer? _encore;
@@ -73,6 +74,10 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
   final _controls = FocusNode(canRequestFocus: false, skipTraversal: true);
   final _firstAnswer = FocusNode();
   final _main = FocusNode();
+
+  // Text that can be copied takes the focus when it is clicked, but Tab goes past it.
+  final _titleText = FocusNode(skipTraversal: true);
+  final _starText = FocusNode(skipTraversal: true);
 
   Lesson get _lesson => widget.lesson;
   bool get _isEnding => _index == _lesson.parts.length;
@@ -117,13 +122,17 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
   void dispose() {
     _encore?.cancel();
     _controller.dispose();
-    for (final node in [_page, _controls, _firstAnswer, _main]) {
+    for (final node in [_page, _controls, _firstAnswer, _main, _titleText, _starText]) {
       node.dispose();
     }
     super.dispose();
   }
 
-  void _say(String text) => SemanticsService.sendAnnouncement(View.of(context), text, .ltr);
+  void _say(String text) {
+    // What was selected in the words before would stay selected in these.
+    if (_starText.hasFocus) _page.requestFocus();
+    SemanticsService.sendAnnouncement(View.of(context), text, .ltr);
+  }
 
   /// Says what a box or a key did. Notes that only go up and down are sliders, which speak for themselves.
   void _announce(String text) {
@@ -174,7 +183,7 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
     setState(() {
       _index = index;
       _wrong.clear();
-      _found = 0;
+      _found.clear();
       _verdict = switch (_part) {
         Question(:final praise) when _isAnswered => (text: praise, isRight: true),
         _ => null,
@@ -201,9 +210,9 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
     _moveFocus();
   }
 
-  /// Marks the note to press a key for, when there is more than one.
+  /// Marks the notes to press a key for, when there are others.
   void _askForKey() {
-    if (_part case Press(:final notes) when notes.length > 1 && !_isAnswered) _controller.asked = _found;
+    if (_part case final Press part when part.notes.length > 1 && !_isAnswered) _controller.asked = part.next(_found);
   }
 
   void _pressKey(PianoKey key) {
@@ -215,31 +224,37 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
     if (part is Explore && !key.isBlack) {
       // The note goes to the key.
       final note = _controller.score.notes.first;
-      if (key.step >= _controller.layout.lowestStep && key.step <= _controller.layout.highestStep) {
+      final (lowest, highest) = _controller.stepsFor(note);
+      if (key.step >= lowest && key.step <= highest) {
         _controller.press(() => _controller.changePitch(key.step - note.step));
       }
       return;
     }
     if (part is! Press || _isAnswered) return;
-    final problem = key.isBlack ? _words('black key') : part.problem(key.step, _found, _words);
-    if (problem != null) {
+    final id = key.isBlack ? null : part.match(key.step, _found);
+    if (id == null) {
+      final problem = key.isBlack ? _words('black key') : part.problem(key.step, _found, _words);
       setState(() => _verdict = (text: problem, isRight: false));
       _say(problem);
       return;
     }
-    final isLast = _found == part.notes.length - 1;
+    final isLast = _found.length == part.notes.length - 1;
     final text = isLast
         ? part.praise
-        : _words('right key', {'letter': pitchName(key.step)[0], 'number': _found + 2, 'count': part.notes.length});
+        : _words('right key', {
+            'letter': pitchName(key.step)[0],
+            'number': _found.length + 2,
+            'count': part.notes.length,
+          });
     setState(() {
-      _found++;
+      _found.add(id);
       _verdict = (text: text, isRight: true);
     });
     if (isLast) {
       _finishQuestion();
       _moveFocus();
     } else {
-      _controller.name(_found - 1, next: _found);
+      _controller.name(id, next: part.next(_found));
     }
     _say(text);
   }
@@ -278,11 +293,14 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
         return .handled;
       }
     }
-    if (_part case Press(:final notes, :final music) when !_isAnswered) {
+    if (_part case final Press part when !_isAnswered) {
       final letter = event.logicalKey.keyLabel.toUpperCase();
-      final piano = music.piano!;
-      // Several keys can have the same letter. The one that is asked for goes first.
-      final steps = [notes[_found], for (var step = piano.from; step <= piano.to; step++) step];
+      final piano = part.music.piano!;
+      // Several keys can have the same letter. The ones that are asked for go first.
+      final steps = [
+        for (final id in part.next(_found)) part.notes[id],
+        for (var step = piano.from; step <= piano.to; step++) step,
+      ];
       final step = steps.where((step) => pitchName(step)[0] == letter).firstOrNull;
       if (step != null) {
         _pressKey((step: step, isBlack: false));
@@ -291,7 +309,7 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
     }
     // Everywhere else, Enter belongs to what has the focus.
     final isEnter = event.logicalKey == .enter || event.logicalKey == .numpadEnter;
-    if (!isEnter || !node.hasPrimaryFocus) return .ignored;
+    if (!isEnter || ![node, _titleText, _starText].any((node) => node.hasPrimaryFocus)) return .ignored;
     _isChecking ? _check() : _goOn();
     return .handled;
   }
@@ -324,19 +342,34 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
     );
   }
 
-  Widget _upright({required bool isSmall}) => Column(
-    // Phones keep the buttons near the thumb. Bigger screens keep everything together.
-    mainAxisAlignment: isSmall ? .spaceBetween : .start,
-    spacing: isSmall ? 10 : 34,
-    children: [
-      _top(isSmall: isSmall),
-      _star(isSmall: isSmall),
-      // The star flies above the staff, clear of its own words.
-      if (!isSmall) const SizedBox(),
-      _music(pianoHeight: isSmall ? 92 : 140),
-      _buttons(isSmall: isSmall),
-    ],
-  );
+  Widget _upright({required bool isSmall}) {
+    // A piano takes a lot of room next to two staves, or to a staff and answers, so everything else makes some.
+    final Music(:score, :hasStaff, :piano) = _part.music;
+    final isFull = piano != null && (score.isGrand || hasStaff && _part is Choose);
+    return Column(
+      // Phones keep the buttons near the thumb. Bigger screens keep everything together.
+      mainAxisAlignment: isSmall ? .spaceBetween : .start,
+      spacing: isSmall
+          ? 10
+          : isFull
+          ? 20
+          : 34,
+      children: [
+        _top(isSmall: isSmall),
+        _star(isSmall: isSmall),
+        // The star flies above the staff, clear of its own words.
+        if (!isSmall) const SizedBox(),
+        _music(
+          pianoHeight: isSmall
+              ? 92
+              : isFull
+              ? 104
+              : 140,
+        ),
+        _buttons(isSmall: isSmall),
+      ],
+    );
+  }
 
   Widget _sideways() => Column(
     spacing: 8,
@@ -367,9 +400,13 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
           children: [
             Semantics(
               headingLevel: 1,
-              child: Text(
-                _lesson.title,
-                style: TextStyle(fontSize: isSmall ? 20 : 28, height: 1, color: soft),
+              child: Copyable(
+                focusNode: _titleText,
+                child: Text(
+                  _lesson.title,
+                  selectionColor: const Color(0xFF5A3FA0),
+                  style: TextStyle(fontSize: isSmall ? 20 : 28, height: 1, color: soft),
+                ),
               ),
             ),
             Semantics(
@@ -404,18 +441,23 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
             padding: const .only(right: 14),
             child: CustomPaint(
               painter: const BubblePainter(),
-              child: Container(
-                // Room for a few lines, so the staff stays put when the star says more.
-                constraints: BoxConstraints(minHeight: size * 5.1),
-                alignment: .center,
-                padding: const .fromLTRB(14, 7, 14, 11),
-                child: Text(
-                  verdict?.text ?? _part.text,
-                  textAlign: .center,
-                  style: TextStyle(
-                    fontSize: size,
-                    height: 1.08,
-                    color: verdict != null && !verdict.isRight ? const Color(0xFFB3123A) : darkInk,
+              // Around all of the bubble, so that a drag can start next to the words.
+              child: Copyable(
+                focusNode: _starText,
+                child: Container(
+                  // Room for a few lines, so the staff stays put when the star says more.
+                  constraints: BoxConstraints(minHeight: size * 5.1),
+                  alignment: .center,
+                  padding: const .fromLTRB(14, 7, 14, 11),
+                  child: Text(
+                    verdict?.text ?? _part.text,
+                    textAlign: .center,
+                    selectionColor: const Color(0xFFCDB5FF),
+                    style: TextStyle(
+                      fontSize: size,
+                      height: 1.08,
+                      color: verdict != null && !verdict.isRight ? const Color(0xFFB3123A) : darkInk,
+                    ),
                   ),
                 ),
               ),
@@ -469,25 +511,25 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
   Map<int, KeyMark> _marks() {
     final notes = _controller.shown.notes;
     return switch (_part) {
-      Press() when !_isAnswered => {for (final note in notes.take(_found)) note.step: (isNamed: true)},
+      Press() when !_isAnswered => {for (final id in _found) _part.notes[id]: (isNamed: true)},
       // The note has to go to this key.
       Place(:final exactly?) => {exactly: (isNamed: _isAnswered)},
       _ => {for (final note in notes) note.step: (isNamed: _controller.isNamed(note.id))},
     };
   }
 
-  /// The key of the note that the music is at. It comes up for a moment before the next one. As long as finding a key or
+  /// The keys of the notes that the music is at. They come up for a moment before the next ones. As long as finding a key or
   /// its place is the question, Play doesn't give that away.
-  int? _sounding() {
+  Set<int> _sounding() {
     if (_part is Press || _part is Place) {
-      if (!_isAnswered) return null;
+      if (!_isAnswered) return const {};
     }
     final playhead = _controller.playhead;
-    if (playhead == null) return null;
-    return _controller.score.notes
-        .where((note) => note.start <= playhead && playhead < note.end - .25)
-        .firstOrNull
-        ?.step;
+    if (playhead == null) return const {};
+    return {
+      for (final note in _controller.score.notes)
+        if (note.start <= playhead && playhead < note.end - .25) note.step,
+    };
   }
 
   Widget _staff() {
@@ -495,6 +537,10 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
     final canMove = _isMovable && !_isAnswered;
     final label = [
       canMove ? _words('staff to move on') : _words('staff'),
+      if (_controller.score.isGrand)
+        _words('staff both')
+      else if (_controller.score.clefs.single == .bass)
+        _words('staff bass'),
       if (_controller.setup.hasSignature && !_controller.setup.hidesMeter)
         _words('staff meter', {'meter': _controller.score.meter.label}),
       if (names.isNotEmpty) _words('staff names', {'names': names.map((step) => pitchName(step)[0]).join(', ')}),
