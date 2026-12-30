@@ -35,3 +35,6 @@ migrate_working_dir/
 
 # Firebase
 .firebase/
+
+# Made by tool/small_covers.dart
+/web/covers/small/

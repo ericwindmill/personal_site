@@ -26,7 +26,8 @@ jobs:
         with:
           sdk: 3.14.4
       - run: dart pub get --enforce-lockfile
-      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: dart format --output=none --set-exit-if-changed lib test tool
+      - run: dart run tool/small_covers.dart
       - run: dart run jaspr_cli:jaspr build --sitemap-domain=https://perfect-albums.ericwindmill.com --sitemap-exclude='404'
       - run: dart analyze
       - run: dart test

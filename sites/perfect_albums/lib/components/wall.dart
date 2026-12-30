@@ -608,7 +608,7 @@ class _WallState extends State<Wall> with ViewTransitionMixin {
       styles: Styles(raw: {'view-transition-name': 'cover-${album.slug}'}),
       [
         a(classes: album == _lit ? 'lit' : null, href: album.path, [
-          Cover(title: album.title, src: album.cover, isNamed: true, isLazy: true),
+          Cover(title: album.title, src: album.smallCover ?? album.cover, isNamed: true, isLazy: true),
           span(classes: 'caption', [
             span(classes: 'heavy', [.text(album.title)]),
             span([.text(album.artist)]),

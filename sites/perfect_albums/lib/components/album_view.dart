@@ -66,14 +66,14 @@ class AlbumView extends StatelessComponent {
         type: .button,
         classes: 'pick',
         attributes: {'popovertarget': panel, 'aria-label': 'About ${other.title}'},
-        [Cover(title: other.title, src: other.cover, isNamed: true, isLazy: isInList)],
+        [Cover(title: other.title, src: other.smallCover ?? other.cover, isNamed: true, isLazy: isInList)],
       ),
       Panel(
         id: panel,
         label: other.title,
         classes: 'pick-panel',
         [
-          Cover(title: other.title, src: other.cover, isNamed: true, isLazy: true),
+          Cover(title: other.title, src: other.smallCover ?? other.cover, isNamed: true, isLazy: true),
           div([
             h3(classes: 'heavy', [.text(other.title)]),
             _facts(other),

@@ -34,11 +34,12 @@ class Album {
     this.isHidden = false,
     this.found,
     this.cover,
+    this.smallCover,
   });
 
   /// Parses an album. Throws a [FormatException] naming the file if something is wrong,
   /// so a bad entry fails the build instead of publishing half-finished.
-  factory Album.parse(String slug, String source, {String? cover, String folder = 'albums'}) {
+  factory Album.parse(String slug, String source, {String? cover, String? smallCover, String folder = 'albums'}) {
     final file = '$folder/$slug.md';
     final match = RegExp(r'^---\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n(.*))?$', dotAll: true).firstMatch(source);
     final front = match == null ? null : loadYaml(match.group(1)!);
@@ -85,6 +86,7 @@ class Album {
       isHidden: flag('hidden'),
       found: optional('found'),
       cover: cover,
+      smallCover: smallCover,
     );
   }
 
@@ -111,6 +113,9 @@ class Album {
   /// When Eric found it: a year, or something like "college".
   final String? found;
   final String? cover;
+
+  /// The copy that `tool/small_covers.dart` makes, if it has run.
+  final String? smallCover;
 
   String get path => '/$slug';
 }
@@ -153,6 +158,7 @@ class Catalog {
         slug,
         file.readAsStringSync(),
         cover: cover(slug),
+        smallCover: File('$root/web/covers/small/$slug.jpg').existsSync() ? '/covers/small/$slug.jpg' : null,
         folder: folder == 'albums' ? folder : 'albums/$folder',
       );
     }
@@ -218,6 +224,7 @@ class Catalog {
     links: album.links,
     found: album.found,
     cover: album.cover,
+    smallCover: album.smallCover,
     isPlaceholder: album.isPlaceholder,
     isFeatured: isFeatured(album),
     others: [

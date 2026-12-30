@@ -47,6 +47,7 @@ class AlbumEntry {
     this.links = const {},
     this.found,
     this.cover,
+    this.smallCover,
     this.isPlaceholder = false,
     this.isFeatured = true,
     this.others = const [],
@@ -71,6 +72,9 @@ class AlbumEntry {
 
   /// The cover's path, or null while there is no image for it.
   final String? cover;
+
+  /// A smaller copy of the cover for the wall, or null while there isn't one.
+  final String? smallCover;
 
   /// Whether the tier, genres and words are stand-ins until Eric writes the real ones.
   final bool isPlaceholder;
@@ -97,6 +101,7 @@ class AlbumEntry {
     links: {...(map['links'] as Map).cast<String, String>()},
     found: map['found'] as String?,
     cover: map['cover'] as String?,
+    smallCover: map['smallCover'] as String?,
     isPlaceholder: map['isPlaceholder'] as bool,
     isFeatured: map['isFeatured'] as bool,
     others: [
@@ -121,6 +126,7 @@ class AlbumEntry {
     'links': links,
     'found': found,
     'cover': cover,
+    'smallCover': smallCover,
     'isPlaceholder': isPlaceholder,
     'isFeatured': isFeatured,
     'others': [
