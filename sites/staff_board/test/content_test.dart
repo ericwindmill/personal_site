@@ -117,6 +117,13 @@ void main() {
       () => read('tell: Hi, notes: [E4], staff: false, piano: [C4, C5], light: clef'),
       failsWith('there is no clef to light up'),
     );
+    read('tell: Hi, notes: [F#4, Gb4, F4], light: natural, piano: [C4, C5]');
+    expect(() => read('tell: Hi, notes: [F#4], light: flat'), failsWith('there is no flat to light up'));
+    expect(() => read('tell: Hi, notes: [C#5], piano: [C4, C5]'), failsWith('"piano" has no key for C#5'));
+    expect(
+      () => read('place: Hi, notes: [F4], goal: G#4, piano: [C4, C5], praise: p'),
+      failsWith('the note to move is F'),
+    );
     final file = ContentMap.parse('test.yaml', 'title: T\ntitel: T')..text('title');
     expect(file.finish, failsWith('nothing uses "titel"'));
   });

@@ -149,7 +149,13 @@ class StaffKeys extends StatelessWidget {
     final hasName = controller.isNamed(note.id);
     String pitch(int step) {
       final there = score.shift(note, step);
-      return '${hasName ? '${there.letter}, ' : ''}${controller.placeOf(there)}';
+      // Its sign shows, even when its name is a question.
+      final sign = hasName ? null : controller.engraving.signs[note.id];
+      return [
+        if (hasName) spoken(there.letter),
+        controller.placeOf(there),
+        if (sign != null) 'with a ${sign.name} sign',
+      ].join(', ');
     }
 
     if (!controller.canMove(note.id)) {

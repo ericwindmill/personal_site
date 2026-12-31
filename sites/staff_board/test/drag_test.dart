@@ -209,10 +209,10 @@ void main() {
     expect(controller.named, isNull);
     // From G, on the second line, up to the middle one.
     final gesture = await drag(tester, head(2), head(2) - Offset(0, controller.layout.space));
-    expect(controller.named!.step, 4);
+    expect(controller.named!.pitch.step, 4);
     await gesture.up();
     await tester.pump(const Duration(milliseconds: 100));
-    expect(controller.named!.step, 4);
+    expect(controller.named!.pitch.step, 4);
     await tester.pumpAndSettle();
     expect(controller.named, isNull);
 

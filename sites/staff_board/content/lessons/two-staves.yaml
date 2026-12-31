@@ -77,7 +77,7 @@ parts:
     praise: Yes! That’s Mary Had a Little Lamb again, now with a low note under it.
 
 ending:
-  tell: You can read two staves at once, just like on a real page of piano music!
+  tell: You can read two staves at once, just like on a real page of piano music! Next, meet the black keys.
   bars: 2
   notes: [E4, D4, C4, D4, E4, E4, E4 half]
   left: [C3 whole, C3 whole]

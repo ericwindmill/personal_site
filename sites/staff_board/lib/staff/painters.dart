@@ -84,6 +84,37 @@ class _NoteShape {
   }
 }
 
+/// Draws the sign in front of a note, to the left of its head.
+void _paintSign(
+  Canvas canvas,
+  Art art,
+  Sign sign,
+  Offset head,
+  double space, {
+  required int place,
+  required Color color,
+  bool isLit = false,
+}) {
+  // Clear of the line through or under notes that are off the staff.
+  final hasLedger = place <= -2 || place >= 10;
+  final at = Offset(head.dx - (hasLedger ? 1.75 : 1.4) * space, head.dy);
+  final edge = '${sign.name}.edge.${_size(space)}';
+  if (isLit) _paintShine(canvas, art, edge, at);
+  art
+    ..draw(canvas, edge, at, tint: sky)
+    ..draw(canvas, '${sign.name}.${_size(space)}', at, tint: color);
+}
+
+/// Lights up a shape all around, which fades on the way out.
+void _paintShine(Canvas canvas, Art art, String edge, Offset at) {
+  for (final reach in [4, 3, 2]) {
+    for (var i = 0; i < 8; i++) {
+      final way = Offset.fromDirection(i * pi / 4, reach * pixel);
+      art.draw(canvas, edge, at + Offset(snap(way.dx), snap(way.dy)), tint: gold, opacity: .09);
+    }
+  }
+}
+
 /// The lines, clefs, bar lines and time signature: everything that never moves.
 class EmptyStaffPainter extends CustomPainter {
   const EmptyStaffPainter(this.layout, this.art, {this.hidesMeter = false, this.lit = const {}});
@@ -163,15 +194,7 @@ class EmptyStaffPainter extends CustomPainter {
 
   void _paintInk(Canvas canvas, String name, Offset at, {bool isLit = false}) {
     final edge = '$name.edge.${_size(layout.space)}';
-    if (isLit) {
-      // Its own shape all around it, which fades on the way out.
-      for (final reach in [4, 3, 2]) {
-        for (var i = 0; i < 8; i++) {
-          final way = Offset.fromDirection(i * pi / 4, reach * pixel);
-          art.draw(canvas, edge, at + Offset(snap(way.dx), snap(way.dy)), tint: gold, opacity: .09);
-        }
-      }
-    }
+    if (isLit) _paintShine(canvas, art, edge, at);
     art
       ..draw(canvas, edge, at, tint: sky)
       ..draw(canvas, '$name.${_size(layout.space)}', at, tint: isLit ? gold : cream);
@@ -275,6 +298,11 @@ class MusicPainter extends CustomPainter {
         );
       }
       shape.paint(canvas, art, color: color, stemColor: stemColor, flag: !beamed.contains(piece));
+      if (piece.index > 0) continue;
+      if (engraving.signs[piece.note.id] case final sign?) {
+        final isLit = controller.setup.litSigns.contains(sign);
+        _paintSign(canvas, art, sign, shape.center, s, place: place, color: isLit ? gold : color, isLit: isLit);
+      }
     }
   }
 
@@ -548,10 +576,12 @@ class AbovePainter extends _PagePainter {
   }
 
   /// The letter of a note on a tag above it, clear of a finger.
-  void _paintName(Canvas canvas, Size size, ({int step, Offset at, double opacity}) named) {
+  void _paintName(Canvas canvas, Size size, ({Pitch pitch, Offset at, double opacity}) named) {
     final s = controller.layout.space;
-    final color = pitchColor(named.step);
-    final tag = s < 18 ? const Size(36, 40) : const Size(44, 48);
+    final letter = letterOf(named.pitch.step, named.pitch.alter);
+    final color = pitchColor(named.pitch.step);
+    final more = letter.length > 1 ? 12.0 : 0.0;
+    final tag = s < 18 ? Size(36 + more, 40) : Size(44 + more, 48);
     final origin = staffOffset();
     var at = named.at - Offset(0, 3.5 * s + tag.height / 2 + 8);
     // Where there is no room above, it makes way to the side.
@@ -568,7 +598,7 @@ class AbovePainter extends _PagePainter {
     PixelBox((fill: color, edge: Color.lerp(color, sky, .45)!, line: null)).paint(canvas, tag);
     _text(
       canvas,
-      'CDEFGAB'[(named.step + 2) % 7],
+      letter,
       Offset(tag.width / 2, tag.height / 2 - 2),
       TextStyle(fontFamily: 'Jersey 15', fontSize: tag.height * .85, height: 1, color: darkInk),
     );
@@ -587,6 +617,17 @@ class AbovePainter extends _PagePainter {
         color: isOff ? restColor : _pitchColor(controller, drag.note),
         stemColor: isOff ? restColor : cream,
       );
+    if (controller.engraving.signs[drag.note.id] case final sign?) {
+      _paintSign(
+        canvas,
+        art,
+        sign,
+        shape.center,
+        s,
+        place: drag.note.place,
+        color: isOff ? restColor : _pitchColor(controller, drag.note),
+      );
+    }
 
     // A ring of pixels that fills up until the hold is long enough to replace. It waits a moment, so passing by
     // doesn't flash it.

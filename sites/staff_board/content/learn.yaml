@@ -32,6 +32,13 @@ chapters:
       - grand-staff
       - two-staves
 
+  - title: Sharps and flats
+    lessons:
+      - half-steps
+      - sharps-and-flats
+      - two-names
+      - naturals
+
 # Words in {braces} get filled in by the app.
 words:
   done: Done
@@ -65,8 +72,13 @@ words:
   one key left: That’s {letter}. Go one white key to the left.
   keys right: That’s {letter}. Go {count} white keys to the right.
   keys left: That’s {letter}. Go {count} white keys to the left.
-  black key: That’s a black key. We’ll get to those later. This one is white.
+  black key: That’s a black key. This one is white.
+  half step right: Not quite. Go one half step to the right.
+  half step left: Not quite. Go one half step to the left.
+  half steps right: Not quite. Go {count} half steps to the right. Every key counts, also the black ones.
+  half steps left: Not quite. Go {count} half steps to the left. Every key counts, also the black ones.
   right key: Yes, that’s {letter}! Now note {number} of {count}.
+  right key without a name: Yes! Now note {number} of {count}.
 
   # What the star says while there are rests left to swap for notes.
   half a beat of rest: Bar {bar} still has half a beat of rest.

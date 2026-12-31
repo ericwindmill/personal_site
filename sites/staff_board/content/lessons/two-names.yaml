@@ -1,0 +1,91 @@
+title: Two names for one key
+about: Why F sharp and G flat sound the same
+
+parts:
+  - tell: Go up a half step from F, and you get F sharp. Go down a half step from G, and you get G flat. It’s the same key!
+    piano: [C4, C5]
+    notes: [F#4, Gb4]
+
+  - tell: They’re in different places on the staff, but they sound the same. Press Play and listen.
+    piano: [G4, G5]
+    notes: [C#5, Db5]
+
+  - choose: This key is D sharp. What is its other name?
+    staff: false
+    piano: [C4, C5]
+    notes: [D#4]
+    secret: none
+    choices: [Db, Eb, E#]
+    answer: Eb
+    hint: Not quite. Which white key is right after it? This one is a half step lower.
+    praise: Yes! It’s a half step below E, so it’s also E flat.
+
+  - choose: And this one is B flat. What is its other name?
+    staff: false
+    piano: [C4, C5]
+    notes: [Bb4]
+    secret: none
+    choices: [Ab, A#, B#]
+    answer: A#
+    hint: Not quite. Which white key is right before it? This one is a half step higher.
+    praise: Yes! It’s a half step above A, so it’s also A sharp.
+
+  - press: Press the key for each of these notes.
+    piano: [G4, G5]
+    keys: [G4, G5]
+    notes: [D#5, Eb5]
+    praise: Yes! It was the same key twice.
+
+  - choose: Do these two notes sound the same?
+    notes: [G#4, Ab4]
+    secret: none
+    choices: &same [The same, Different]
+    answer: The same
+    hint: Not quite. G sharp is a half step above G. And A flat is a half step below A.
+    praise: Yes! Both are the black key between G and A.
+
+  - choose: And these two?
+    notes: [A#4, Ab4]
+    secret: none
+    choices: *same
+    answer: Different
+    hint: Not quite. One is a half step above A, and the other is a half step below it.
+    praise: Yes! They share a letter, but one is above A, and the other is below it.
+
+  - tell: So which name do you use? It depends on the music. On the way up, it’s often a sharp.
+    piano: [C4, C5]
+    notes: [F4, F#4, G4]
+
+  - tell: On the way down, it’s often a flat. That way, each note moves on from the last one.
+    piano: [C4, C5]
+    notes: [G4, Gb4, F4]
+
+  - tell: White keys can have another name, too. There’s no black key after E, so E sharp is the same key as F.
+    piano: [C4, C5]
+    notes: [E#4, F4]
+
+  - choose: Which white key is C flat?
+    notes: [Cb5]
+    secret: none
+    choices: [A, B, D]
+    answer: B
+    hint: Not quite. Go down a half step from C. Is there a black key there?
+    praise: Yes! There’s no black key between B and C, so C flat is the same key as B.
+
+  - place: This note has a flat. Drag it to where the marked key is, then press Check.
+    piano: [C4, C5]
+    keys: [C4, C5]
+    notes: [Bb4]
+    goal: Gb4
+    praise: Yes! With a flat, this key is G flat. With a sharp, it would be F sharp.
+
+  - press: Last one. Play these notes in order.
+    piano: [C4, C5]
+    keys: [C4, C5]
+    notes: [A4, Ab4, G4, Gb4]
+    praise: Yes! Every note was a half step lower than the one before.
+
+ending:
+  tell: One key, two names, and the same sound! Next, learn the sign that takes back a sharp or a flat.
+  piano: [C4, C5]
+  notes: [F#4, Gb4, G#4, Ab4]
