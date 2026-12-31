@@ -1,16 +1,16 @@
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
-import '../components/album_view.dart';
 import '../components/chrome.dart';
-import '../components/review_tabs.dart';
+import '../components/reviews.dart';
+import '../components/swell.dart';
 import '../components/view_nav.dart';
 import '../components/wordmark.dart';
 import '../content/album.dart';
 import '../content/site.dart';
 import '../theme.dart';
 
-/// The home page: every perfect album in full, like a blog.
+/// The home page: a small wall of the perfect albums, then all of them in full, like a blog.
 class ReviewsPage extends StatelessComponent {
   const ReviewsPage(this.reviews, {super.key});
 
@@ -26,11 +26,8 @@ class ReviewsPage extends StatelessComponent {
         div(classes: 'about gutter', [
           for (final paragraph in about.split(RegExp(r'\n\s*\n'))) p([.text(paragraph)]),
         ]),
-        const hr(classes: 'divider'),
-        ReviewTabs(paths: [for (final album in reviews) album.path]),
-        ul(classes: 'reviews gutter', [
-          for (final album in reviews) li(id: album.slug, [AlbumView(album, isInList: true)]),
-        ]),
+        Reviews(reviews: reviews),
+        const div(classes: 'see-all gutter', [SwellLink('All albums', href: '/wall')]),
       ]),
       const SiteFooter(),
     ]);
@@ -47,9 +44,14 @@ class ReviewsPage extends StatelessComponent {
       },
     ),
     css('.about p + p').styles(raw: {'margin-top': '1em'}),
-    css('.reviews > li', [
-      css('&').styles(raw: {'padding': 'clamp(36px, 5vw, 72px) 0 clamp(64px, 9vw, 128px)'}),
-      css('& + li').styles(raw: {'border-top': '1px solid $white'}),
-    ]),
+    css('.see-all .swell').styles(raw: {'justify-items': 'center'}),
+    css('.see-all').styles(
+      raw: {
+        'padding-bottom': 'clamp(56px, 7vw, 104px)',
+        'font-size': 'clamp(34px, 5vw, 72px)',
+        'letter-spacing': '-.035em',
+        'text-align': 'center',
+      },
+    ),
   ];
 }

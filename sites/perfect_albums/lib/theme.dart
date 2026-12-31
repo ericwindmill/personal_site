@@ -13,6 +13,9 @@ const perfectYellow = '#FFD60A';
 /// The page's left and right margin.
 const gutter = 'clamp(18px, 4vw, 56px)';
 
+/// How wide a review gets, so wide screens leave room beside it.
+const contentWidth = '1080px';
+
 // Variable in weight, and in how far the ends of strokes flare out (FLAR) and swell (VOLM).
 const fontsUrl =
     'https://fonts.googleapis.com/css2'

@@ -5,7 +5,8 @@ import '../content/album.dart';
 import '../theme.dart';
 import 'star.dart';
 
-/// The year, tier and genres of an album, in a row.
+/// The genres and record label of an album, in a row. The tier comes first unless it's perfect, which gets a
+/// [PerfectLine] instead.
 class AlbumFacts extends StatelessComponent {
   const AlbumFacts(this.album, {super.key});
 
@@ -14,9 +15,9 @@ class AlbumFacts extends StatelessComponent {
   @override
   Component build(BuildContext context) {
     return ul(classes: 'facts', [
-      li([.text('${album.year}')]),
-      li([TierName(album.tier)]),
+      if (!album.isPerfect) li([TierName(album.tier)]),
       for (final genre in album.genres) li([.text(genre.label)]),
+      if (album.recordLabel case final label?) li([.text(label)]),
       if (album.found case final found?) li([.text('Found: $found')]),
     ]);
   }
@@ -25,13 +26,42 @@ class AlbumFacts extends StatelessComponent {
   static List<StyleRule> get styles => [
     css('.facts', [
       css('&').styles(raw: {'display': 'flex', 'flex-wrap': 'wrap', 'font-weight': '500'}),
-      css('li:not(:last-child)::after').styles(raw: {'content': '"-" / ""', 'margin': '0 .4em'}),
+      css('li:not(:last-child)::after').styles(raw: {'content': '","', 'margin-right': '.3em'}),
     ]),
     css('.write-up', [
       css('&').styles(raw: {'max-width': '34em'}),
       css('p + p').styles(raw: {'margin-top': '1em'}),
     ]),
   ];
+}
+
+/// What Eric wrote about an album.
+class AlbumWriteUp extends StatelessComponent {
+  const AlbumWriteUp(this.album, {super.key});
+
+  final AlbumEntry album;
+
+  @override
+  Component build(BuildContext context) {
+    if (!album.isPerfect && album.html.isEmpty) return const .fragment([]);
+    return div(classes: 'write-up', [
+      if (album.isPerfect) PerfectLine(album),
+      if (album.html.isNotEmpty) RawText(album.html),
+    ]);
+  }
+}
+
+/// How every perfect album's write-up starts.
+class PerfectLine extends StatelessComponent {
+  const PerfectLine(this.album, {super.key});
+
+  final AlbumEntry album;
+
+  @override
+  Component build(BuildContext context) => p([
+    .text('${album.title} is a perfect album. '),
+    const Star(),
+  ]);
 }
 
 /// The day Eric wrote about an album, if it's known.

@@ -4,12 +4,13 @@ import 'dart:io';
 import 'package:perfect_albums/content/album.dart';
 import 'package:perfect_albums/content/catalog.dart';
 import 'package:perfect_albums/content/feed.dart';
+import 'package:perfect_albums/content/review_sort.dart';
 import 'package:perfect_albums/content/site.dart';
 import 'package:perfect_albums/content/wall_filter.dart';
 import 'package:test/test.dart';
 
 String _album({String artists = 'a', String tier = 'Perfect', String genres = 'Rock, R&B'}) =>
-    '---\ntitle: "1999"\nartists: [$artists]\nyear: 1982\nwritten: 2026-12-30\ntier: $tier\ngenres: [$genres]\n---\n\nIt is *good*.\n';
+    '---\ntitle: "1999"\nartists: [$artists]\nyear: 1982\nlabel: Warner\nwritten: 2026-12-30\ntier: $tier\ngenres: [$genres]\n---\n\nIt is *good*.\n';
 
 Album _named(String slug, List<String> artists) => Album.parse(slug, _album(artists: artists.join(', ')));
 
@@ -23,6 +24,7 @@ void main() {
     expect(album.tier, Tier.perfect);
     expect(album.genres, [Genre.rock, Genre.rnb]);
     expect(album.html, contains('<em>good</em>'));
+    expect(album.recordLabel, 'Warner');
     expect(album.isPlaceholder, isFalse);
   });
 
@@ -114,6 +116,26 @@ void main() {
     expect(catalog.albums, hasLength(4));
   });
 
+  test('reviews sort by when they were written or when the album came out', () {
+    AlbumEntry review(String title, int year, int day) => AlbumEntry(
+      slug: title,
+      title: title,
+      artist: 'Someone',
+      year: year,
+      tier: .perfect,
+      written: DateTime(2026, 12, day),
+    );
+    final reviews = [review('a', 2020, 1), review('b', 1984, 3), review('c', 2020, 2)];
+    String order(ReviewSort sort) => [for (final album in sort.apply(reviews)) album.title].join();
+    expect(order(.newestReview), 'bca');
+    expect(order(.oldestReview), 'acb');
+    expect(order(.newestAlbum), 'cab');
+    expect(order(.oldestAlbum), 'bac');
+    for (final sort in ReviewSort.values) {
+      expect(ReviewSort.fromQuery(Uri.parse(sort.toPath()).queryParameters), sort);
+    }
+  });
+
   test('a perfect album needs a date, and the others can go without', () {
     Catalog catalog(String tier) => Catalog(
       artists: const [Artist(id: 'a', name: 'A')],
@@ -135,6 +157,7 @@ void main() {
     expect(feed, contains('<pubDate>Wed, 30 Dec 2026 00:00:00 GMT</pubDate>'));
     expect(feed, contains('src="$siteUrl/images/cat.png"'));
     expect(feed, isNot(contains('<img')));
+    expect(feed, contains('1999 is a perfect album. ★'));
   });
 
   test('the real list has no mistakes', () => expect(Catalog.load().reviews, isNotEmpty));

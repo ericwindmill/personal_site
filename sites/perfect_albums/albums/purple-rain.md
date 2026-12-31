@@ -2,6 +2,7 @@
 title: "Purple Rain"
 artists: [prince]
 year: 1984
+label: "Warner Bros."
 written: 2026-12-29 13:38
 tier: Perfect
 genres: [Pop, R&B, Rock]

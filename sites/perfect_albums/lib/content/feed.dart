@@ -14,7 +14,7 @@ String rssFeed(Catalog catalog) {
       <link>$siteUrl${album.path}</link>
       <guid>$siteUrl${album.path}</guid>
       <pubDate>${_date(album.written!)}</pubDate>
-      <description>${escape(_withFullAddresses(album.html))}</description>
+      <description>${escape('<p>${escape(album.title)} is a perfect album. ★</p>\n${_withFullAddresses(album.html)}')}</description>
     </item>
 ''',
   ];
