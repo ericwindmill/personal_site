@@ -81,9 +81,13 @@ These are optional:
 - `ledger: true`: leaves room for ledger lines when none of the notes need them, so notes can also be dragged there.
 - `count: true`: counts the beats below the staff, instead of the letters. It counts through each bar, or through each
   note when there are no `bars`. In a `choose`, the numbers wait for the answer. `count: halves` also puts an & halfway through each beat.
+- `key signature`: the major key whose sharps or flats go next to the clef, such as `D` or `Bb`. Write the notes as they
+  sound, so `F#4` in D. The staff leaves out the signs that aren't needed, and puts a natural in front of `F4`. A note
+  that moves takes its sharp or flat from the key signature. Not for a `swap`.
+- `steps: true`: writes W for a whole step or H for a half step between each two notes, above the staff.
 - `label`: puts letters at the end of the staff, for its `lines`, its `spaces`, `all`, or a list such as `[G4, B4]`.
 - `light`: lights up lines and spaces, chosen the same way. `clef`, `treble clef` and `bass clef` light up the sign at the
-  start, and `sharp`, `flat` and `natural` those in front of notes, also in a list: `[clef, G4]`.
+  start, and `sharp`, `flat` and `natural` those in front of notes, also in a list: `[clef, G4]`. So does `key signature`.
 - `letters: false`: leaves out the letters below the notes, for `tell` and `choose`, and on the piano keys of the notes,
   also for `press`. Those from `keys` stay.
 - `secret`: which notes a `choose` is about, so nothing gives their letters away: `all` (unless you say otherwise),

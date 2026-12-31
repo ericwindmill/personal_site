@@ -1,0 +1,85 @@
+title: A major scale from any note
+about: The same pattern, with a new starting place
+
+parts:
+  - tell: Here are the white keys from G to G. Press Play. Does it sound like a major scale? Listen to the end.
+    piano: [G4, G5]
+    notes: &white [G4, A4, B4, C5, D5, E5, F5, G5]
+
+  - tell: Something is off. A major scale ends with a whole step and then a half step, but here, it’s the other way around.
+    steps: true
+    notes: *white
+
+  - tell: Make the F a half step higher, and the pattern fits. This is the G major scale, with F sharp.
+    piano: [G4, G5]
+    steps: true
+    notes: &g [G4, A4, B4, C5, D5, E5, F#5, G5]
+
+  - press: Play the G major scale.
+    piano: [G4, G5]
+    notes: *g
+    praise: Yes! It starts on another note, but it still sounds like a major scale.
+
+  - tell: Now start on F. After two whole steps, there should be a half step. But from A to B is a whole step.
+    piano: [F4, F5]
+    steps: true
+    notes: [F4, G4, A4, B4]
+
+  - choose: So what should the fourth note of F major be?
+    piano: [F4, F5]
+    notes: [F4, G4, A4]
+    secret: none
+    choices: [Bb, B#, C]
+    answer: Bb
+    hint: Not quite. Go up a half step from A. Which name for that key has a B in it?
+    praise: Yes! From A to B flat is a half step.
+
+  - tell: This is the F major scale. It uses every letter once, so its fourth note is B flat, and not A sharp.
+    piano: [F4, F5]
+    steps: true
+    notes: [F4, G4, A4, Bb4, C5, D5, E5, F5]
+
+  - choose: Let’s build D major. After D and E, what comes next?
+    piano: [D4, D5]
+    notes: [D4, E4]
+    secret: none
+    choices: [F, F#, Gb]
+    answer: F#
+    hint: Not quite. It’s a whole step above E, and it’s the next letter.
+    praise: Yes! F sharp is a whole step above E. G flat is the same key, but then the scale would have no F.
+
+  - choose: And after B, what comes next?
+    piano: [D4, D5]
+    notes: [D4, E4, F#4, G4, A4, B4]
+    secret: none
+    choices: [C, C#, Cb]
+    answer: C#
+    hint: Not quite. There’s one more whole step before the half step at the end.
+    praise: Yes! From B to C sharp is a whole step, and then it’s a half step to D.
+
+  - press: Play the D major scale. It has two sharps.
+    piano: [D4, D5]
+    notes: [D4, E4, F#4, G4, A4, B4, C#5, D5]
+    praise: Yes! Whole, whole, half, whole, whole, whole, half.
+
+  - choose: A scale is named after the note where it starts. Which one is this?
+    notes: [A4, B4, C#5, D5, E5, F#5, G#5, A5]
+    letters: false
+    secret: none
+    choices: [E major, A major, F major]
+    answer: A major
+    hint: Not quite. Read the first note. It’s in the second space.
+    praise: Yes! It’s A major, with three sharps.
+
+  - press: Last one. Play F major by yourself. Start on the marked F, and follow the pattern up to the next one.
+    staff: false
+    piano: [F4, F5]
+    keys: [F4, F5]
+    letters: false
+    notes: [F4, G4, A4, Bb4, C5, D5, E5, F5]
+    praise: Yes! With the pattern, you can find a major scale from any key.
+
+ending:
+  tell: You can start a major scale anywhere! Next, learn how to write one without a sign in front of every sharp or flat.
+  piano: [D4, D5]
+  notes: [D4, E4, F#4, G4, A4, B4, C#5, D5]

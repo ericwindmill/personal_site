@@ -1,0 +1,100 @@
+title: Key signatures
+about: Sharps or flats written once, at the start
+
+parts:
+  - tell: Here’s D major again. A song in D major would need a sharp for every F and every C. That’s a lot of signs!
+    light: sharp
+    notes: &d [D4, E4, F#4, G4, A4, B4, C#5, D5]
+
+  - tell: So they’re written just once, next to the clef. This is a key signature. It makes every F and every C sharp.
+    key signature: D
+    light: key signature
+    notes: *d
+
+  - tell: Unlike a sign in front of a note, it counts in every octave. The sharp is on the high F, but the low F is sharp, too.
+    piano: [F4, G5]
+    key signature: G
+    light: key signature
+    notes: [F#5, F#4]
+
+  - explore: Try it. Drag the note up and down. When it gets to F or C, it’s sharp without a sign of its own.
+    piano: [D4, G5]
+    key signature: D
+    notes: [E4]
+
+  - choose: What is this note?
+    key signature: D
+    notes: [F#4]
+    choices: [F, F#, Fb]
+    answer: F#
+    hint: Not quite. Look at the key signature. Which letters have a sharp there?
+    praise: Yes! The key signature makes every F sharp.
+
+  - choose: And this one?
+    key signature: D
+    notes: [G4]
+    choices: [G, G#, Gb]
+    answer: G
+    hint: Not quite. The two sharps are for F and C. Is there one for G?
+    praise: Yes! There’s no sharp for G, so it’s just G.
+
+  - tell: There are key signatures with flats, too. This one is for F major. It has one flat, on the line for B.
+    key signature: F
+    light: key signature
+    notes: [F4, G4, A4, Bb4, C5, D5, E5, F5]
+
+  - choose: Which notes does this key signature change?
+    key signature: F
+    notes: [F4]
+    secret: none
+    choices: [Every F, Every B, Only one B]
+    answer: Every B
+    hint: Not quite. Which line is the flat on? It counts for that letter in every octave.
+    praise: Yes! With this key signature, every B is B flat.
+
+  - press: Press the keys for these notes. Don’t forget the key signature!
+    piano: [C4, C5]
+    keys: [C4, C5]
+    key signature: G
+    notes: [G4, F#4, E4, F#4]
+    praise: Yes! F was sharp both times.
+
+  - tell: A natural cancels a key signature, too, but only until the end of its bar. In the second bar, F is sharp again.
+    bars: 2
+    key signature: G
+    light: natural
+    notes: [F#4 half, F4 half, F#4 half, G4 half]
+
+  - choose: What is the last note?
+    bars: 1
+    key signature: G
+    notes: [G4, F4, E4, F4]
+    secret: last
+    choices: [F, F#, Fb]
+    answer: F
+    hint: Not quite. Is there a sign for F earlier in this bar?
+    praise: Yes! The natural still counts, because it’s the same bar.
+
+  - place: Drag this note to C sharp, then press Check. The key signature takes care of the sharp.
+    key signature: D
+    notes: [G4]
+    goal: C#5
+    praise: Yes! With this key signature, C is always C sharp.
+
+  - tell: With two staves, each has the key signature. This one is for B flat major, so every B and every E is flat.
+    clef: both
+    key signature: Bb
+    light: key signature
+    notes: [Bb2, Eb3, Bb4, Eb5]
+
+  - press: Last one. Play this tune, and watch the key signature.
+    piano: [D4, D5]
+    keys: [D4, D5]
+    key signature: D
+    notes: [F#4, F#4, G4, A4, A4, G4, F#4, E4]
+    praise: Yes! That’s Beethoven’s Ode to Joy, in D major.
+
+ending:
+  tell: You can read key signatures! Next, learn how to tell which key one stands for.
+  key signature: D
+  notes: [D4, F#4, A4, D5, A4, F#4, D4 half]

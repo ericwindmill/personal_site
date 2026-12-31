@@ -170,9 +170,13 @@ class StaffKeys extends StatelessWidget {
       final other = score.isTogether
           ? score.notes.where((other) => other.start == note.start && other.id != note.id).firstOrNull
           : null;
+      final previous = setup.showsSteps ? score.notes.where((other) => other.end == note.start).firstOrNull : null;
+      final distance = previous == null
+          ? null
+          : 'a ${(note.midi - previous.midi).abs() == 1 ? 'half' : 'whole'} step from the last one';
       final together = other == null ? null : 'together with one on the other staff';
       return Semantics(
-        label: 'Note: ${[?length, ?when, pitch(note.step), ?together].join(', ')}',
+        label: 'Note: ${[?length, ?when, pitch(note.step), ?distance, ?together].join(', ')}',
         child: const SizedBox.expand(),
       );
     }

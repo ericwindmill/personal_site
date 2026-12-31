@@ -219,7 +219,7 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
   /// two names to use.
   void _moveToKey(PianoKey key) {
     if (key.isBlack && !_part.music.hasAltered) return;
-    final isFlat = _part.music.score.notes.first.alter < 0;
+    final isFlat = _part.music.score.key.fifths < 0 || _part.music.score.notes.first.alter < 0;
     final Pitch pitch = !key.isBlack
         ? (step: key.step, alter: 0)
         : isFlat
@@ -529,7 +529,7 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
     return switch (_part) {
       Press() when !_isAnswered => _mark([for (final id in _found) score.note(id)!]),
       // The note has to go to this key.
-      Place(:final moved, :final exactly?) => _mark([score.note(moved)!.on(exactly)], isAsked: !_isAnswered),
+      Place(:final moved, :final exactly?) => _mark([score.shift(score.note(moved)!, exactly)], isAsked: !_isAnswered),
       _ => _mark(_controller.shown.notes),
     };
   }
@@ -585,6 +585,12 @@ class _LessonPageState extends State<LessonPage> with SingleTickerProviderStateM
         _words('staff bass'),
       if (_controller.setup.hasSignature && !_controller.setup.hidesMeter)
         _words('staff meter', {'meter': _controller.score.meter.label}),
+      if (!_controller.score.key.isEmpty)
+        _words('staff key', {
+          'names': _controller.score.key.letters
+              .map((letter) => spoken('$letter${_controller.score.key.sign.suffix}'))
+              .join(', '),
+        }),
       if (names.isNotEmpty) _words('staff names', {'names': names.map((step) => pitchName(step)[0]).join(', ')}),
     ].join(' ');
     return Row(

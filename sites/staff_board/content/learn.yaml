@@ -39,6 +39,12 @@ chapters:
       - two-names
       - naturals
 
+  - title: Major scales and keys
+    lessons:
+      - major-scale
+      - any-major-scale
+      - key-signatures
+
 # Words in {braces} get filled in by the app.
 words:
   done: Done
@@ -94,4 +100,5 @@ words:
   staff meter: The time signature is {meter}.
   staff bass: It has a bass clef.
   staff both: There are two, with a treble clef above and a bass clef below.
+  staff key: "In the key signature: {names}."
   staff names: The lines and spaces are labeled {names}.
