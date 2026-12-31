@@ -2,6 +2,7 @@
 title: "To Pimp a Butterfly"
 artists: [kendrick-lamar]
 year: 2015
+label: "Top Dawg / Aftermath / Interscope"
 written: 2026-12-29 09:32
 tier: Perfect
 genres: [Hip Hop]

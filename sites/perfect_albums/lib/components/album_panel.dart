@@ -24,10 +24,10 @@ class AlbumPanel extends StatelessComponent {
         Cover(title: album.title, src: album.smallCover ?? album.cover, isNamed: true, isLazy: true),
         div([
           h3(classes: 'heavy', [.text(album.title)]),
-          p(classes: 'by', [.text(album.artist)]),
+          p(classes: 'by', [.text('${album.artist}, ${album.year}')]),
           AlbumFacts(album),
           if (album.isPlaceholder) const PlaceholderNote(),
-          if (album.html.isNotEmpty) div(classes: 'write-up', [RawText(album.html)]),
+          AlbumWriteUp(album),
           if (album.tracks.isNotEmpty) TrackList(album.tracks, label: h4(classes: 'label', [.text('Favorite tracks')])),
           if (album.isPerfect) a(href: album.path, [.text('Read more')]),
           WrittenOn(album),

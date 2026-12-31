@@ -2,6 +2,7 @@
 title: "LUX"
 artists: [rosalia]
 year: 2025
+label: "Columbia"
 written: 2026-12-29 11:31
 tier: perfect
 genres: [Pop]

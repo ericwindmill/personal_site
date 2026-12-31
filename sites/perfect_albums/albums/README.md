@@ -13,6 +13,7 @@ up on that page by itself. All albums are on the wall, where the ones that aren'
 title: "London Calling"
 artists: [the-clash]           # from artists.yaml, more than one for a collaboration
 year: 1979
+label: CBS                     # optional, the record label. Use quotes if it has a colon
 written: 2026-12-30            # the day you wrote it, needed once it's Perfect. Add a time, like 2026-12-30 14:05,
                                # to order two from the same day
 tier: Masterpiece              # 10/10, Masterpiece or Perfect
@@ -24,7 +25,7 @@ links:                         # optional
 hidden: true                   # optional, takes the album off the site
 ---
 
-The write-up, in Markdown. A few sentences to a few paragraphs, or one to two sentences if it isn't Perfect.
+The write-up, in Markdown. A Perfect one starts with "London Calling is a perfect album." by itself, so leave that out. A few sentences to a few paragraphs, or one to two sentences if it isn't Perfect.
 It can stay blank until you get to it.
 ```
 

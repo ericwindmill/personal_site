@@ -29,17 +29,16 @@ class AlbumView extends StatelessComponent {
           ]),
       ]),
       article([
-        WrittenOn(album),
         if (isInList)
           h2(classes: 'title', [
             if (album.isPerfect) a(href: album.path, [.text(album.title)]) else .text(album.title),
           ])
         else
           h1(classes: 'title', [.text(album.title)]),
-        p(classes: 'artist medium', [.text(album.artist)]),
+        p(classes: 'artist medium', [.text('${album.artist}, ${album.year}')]),
         AlbumFacts(album),
         if (album.isPlaceholder) const PlaceholderNote(),
-        if (album.html.isNotEmpty) div(classes: 'write-up', [RawText(album.html)]),
+        AlbumWriteUp(album),
         if (album.tracks.isNotEmpty) TrackList(album.tracks, label: _label('Standout tracks')),
         if (album.links.isNotEmpty)
           div(classes: 'listen', [
@@ -51,6 +50,7 @@ class AlbumView extends StatelessComponent {
                 ]),
             ]),
           ]),
+        WrittenOn(album),
       ]),
     ]);
   }
@@ -78,9 +78,11 @@ class AlbumView extends StatelessComponent {
       css('&').styles(
         raw: {
           'display': 'grid',
-          'grid-template-columns': 'minmax(0, 5fr) minmax(0, 7fr)',
+          'grid-template-columns': 'minmax(0, 3fr) minmax(0, 7fr)',
           'align-items': 'start',
           'gap': '40px clamp(28px, 4vw, 64px)',
+          'max-width': contentWidth,
+          'margin': '0 auto',
         },
       ),
       css('.album-cover').styles(raw: {'position': 'sticky', 'top': '28px'}),
@@ -88,16 +90,16 @@ class AlbumView extends StatelessComponent {
       css('.title a').styles(raw: {'text-decoration': 'none'}),
       css('.title').styles(
         raw: {
-          'font-size': 'clamp(50px, 7.6vw, 124px)',
+          'font-size': 'clamp(48px, 6.6vw, 96px)',
           'line-height': '.92',
           'text-wrap': 'balance',
           'overflow-wrap': 'break-word',
         },
       ),
-      css('article > .written').styles(raw: {'margin-bottom': '12px'}),
-      css('.artist').styles(raw: {'margin-top': '.4em', 'font-size': 'clamp(30px, 4.2vw, 64px)'}),
-      css('article > .facts').styles(raw: {'margin-top': '28px'}),
-      css('article > .write-up').styles(raw: {'margin-top': '28px', 'font-size': 'clamp(20px, 1.8vw, 25px)'}),
+      css('article > .written').styles(raw: {'margin-top': '32px'}),
+      css('.artist').styles(raw: {'margin-top': '.4em', 'font-size': 'clamp(26px, 3vw, 44px)'}),
+      css('article > .facts').styles(raw: {'margin-top': '14px'}),
+      css('article > .write-up').styles(raw: {'margin-top': '28px', 'font-size': 'clamp(18px, 1.5vw, 16pt)'}),
       css('.label').styles(
         raw: {'margin': '40px 0 10px', 'font-size': '22px', 'letter-spacing': '-.03em'},
       ),

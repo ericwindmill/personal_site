@@ -10,8 +10,7 @@ import 'package:perfect_albums/components/back_link.dart'
     deferred as _back_link;
 import 'package:perfect_albums/components/random_link.dart'
     deferred as _random_link;
-import 'package:perfect_albums/components/review_tabs.dart'
-    deferred as _review_tabs;
+import 'package:perfect_albums/components/reviews.dart' deferred as _reviews;
 import 'package:perfect_albums/components/wall.dart' deferred as _wall;
 import 'package:perfect_albums/components/wordmark.dart' deferred as _wordmark;
 import 'package:perfect_albums/content/album.dart' as _album;
@@ -52,13 +51,17 @@ Map<String, ClientLoader> _$clients() => {
         ? 'package:perfect_albums/components/random_link.dart'
         : null,
   ),
-  'review_tabs': ClientLoader(
-    (p) => _review_tabs.ReviewTabs(
-      paths: p.get<List<Object?>>('paths').cast<String>(),
+  'reviews': ClientLoader(
+    (p) => _reviews.Reviews(
+      reviews: p
+          .get<List<Object?>>('reviews')
+          .cast<Map<String, dynamic>>()
+          .map((i) => _album.AlbumEntry.fromMap(i))
+          .toList(),
     ),
-    loader: _review_tabs.loadLibrary,
+    loader: _reviews.loadLibrary,
     libraryId: kDebugMode
-        ? 'package:perfect_albums/components/review_tabs.dart'
+        ? 'package:perfect_albums/components/reviews.dart'
         : null,
   ),
   'wall': ClientLoader(

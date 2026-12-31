@@ -32,7 +32,7 @@ class App extends StatelessComponent {
           path: '/wall',
           builder: (_, _) => _Page(
             path: '/wall',
-            title: 'The wall | $siteName',
+            title: 'All albums | $siteName',
             child: WallPage([for (final album in catalog.albums) catalog.entry(album)]),
           ),
         ),

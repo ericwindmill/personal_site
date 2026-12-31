@@ -29,6 +29,7 @@ class Album {
     required this.html,
     required this.isPlaceholder,
     this.isHidden = false,
+    this.recordLabel,
     this.found,
     this.written,
     this.cover,
@@ -82,6 +83,7 @@ class Album {
       html: markdownToHtml((match!.group(2) ?? '').trim(), extensionSet: ExtensionSet.gitHubWeb).trim(),
       isPlaceholder: flag('placeholder'),
       isHidden: flag('hidden'),
+      recordLabel: optional('label'),
       found: optional('found'),
       written: switch (optional('written')) {
         null => null,
@@ -112,6 +114,9 @@ class Album {
 
   /// Whether to leave it off the site, for when an opinion changes.
   final bool isHidden;
+
+  /// The record label that put it out.
+  final String? recordLabel;
 
   /// When Eric found it: a year, or something like "college".
   final String? found;
@@ -213,6 +218,7 @@ class Catalog {
     html: album.html,
     tracks: album.tracks,
     links: album.links,
+    recordLabel: album.recordLabel,
     found: album.found,
     cover: album.cover,
     smallCover: album.smallCover,

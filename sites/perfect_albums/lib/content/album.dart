@@ -45,6 +45,7 @@ class AlbumEntry {
     this.html = '',
     this.tracks = const [],
     this.links = const {},
+    this.recordLabel,
     this.found,
     this.cover,
     this.smallCover,
@@ -66,6 +67,9 @@ class AlbumEntry {
 
   /// Where to listen, by name.
   final Map<String, String> links;
+
+  /// The record label that put it out, if it's filled in.
+  final String? recordLabel;
 
   /// When Eric found it: a year, or something like "college".
   final String? found;
@@ -102,6 +106,7 @@ class AlbumEntry {
     html: map['html'] as String,
     tracks: [...(map['tracks'] as List).cast<String>()],
     links: {...(map['links'] as Map).cast<String, String>()},
+    recordLabel: map['recordLabel'] as String?,
     found: map['found'] as String?,
     cover: map['cover'] as String?,
     smallCover: map['smallCover'] as String?,
@@ -127,6 +132,7 @@ class AlbumEntry {
     'html': html,
     'tracks': tracks,
     'links': links,
+    'recordLabel': recordLabel,
     'found': found,
     'cover': cover,
     'smallCover': smallCover,

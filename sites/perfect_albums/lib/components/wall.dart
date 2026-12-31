@@ -9,13 +9,13 @@ import '../content/album.dart';
 import '../content/wall_filter.dart';
 import '../theme.dart';
 import 'album_panel.dart';
+import 'album_tile.dart';
 import 'album_view.dart';
 import 'back_link.dart';
-import 'cover.dart';
 import 'icons.dart';
 import 'scrubber.dart';
 import 'side_tabs.dart';
-import 'star.dart';
+import 'sort_button.dart';
 import 'swell.dart';
 import 'tier_venn.dart';
 
@@ -194,23 +194,6 @@ class Wall extends StatefulComponent {
         css('.sorts').styles(raw: {'grid-column': '1 / -1', 'gap': '24px'}),
       ]),
     ]),
-    css('.sorts', [
-      css('&').styles(raw: {'display': 'flex', 'gap': '24px'}),
-      css('button').styles(
-        raw: {
-          'display': 'flex',
-          'align-items': 'center',
-          'gap': '5px',
-          'min-height': '44px',
-          'transition': 'color .2s',
-        },
-      ),
-      css('button:hover, button[aria-pressed=true]').styles(raw: {'color': white}),
-      css('button[aria-pressed=true]').styles(raw: {'font-weight': '600'}),
-      css('path').styles(raw: {'transition': 'opacity .2s, stroke-width .2s'}),
-      css('.ascending .down, .descending .up').styles(raw: {'opacity': '.35', 'stroke-width': '1.5'}),
-      css('.ascending .up, .descending .down').styles(raw: {'stroke-width': '3.5'}),
-    ]),
     css('.layout-switch', [
       css('&').styles(raw: {'display': 'grid', 'place-items': 'center', 'min-height': '44px', 'font-size': '14px'}),
       css('.track').styles(
@@ -267,52 +250,6 @@ class Wall extends StatefulComponent {
       css('> section + section').styles(raw: {'margin-top': 'clamp(56px, 7vw, 104px)'}),
       // Jumping to the first album of a tier keeps its heading in view.
       css('.list > li:first-child').styles(raw: {'scroll-margin-top': 'calc(var(--heading) * 1.6)'}),
-    ]),
-    css('.wall', [
-      css('&').styles(
-        raw: {
-          'display': 'grid',
-          'grid-template-columns': 'repeat(auto-fill, minmax(clamp(150px, 17vw, 240px), 1fr))',
-          'gap': '12px',
-        },
-      ),
-      css('.tile').styles(
-        raw: {
-          'position': 'relative',
-          'display': 'block',
-          'width': '100%',
-          'overflow': 'hidden',
-          'text-align': 'left',
-          'text-decoration': 'none',
-        },
-      ),
-      css('.tile:focus-visible').styles(raw: {'outline-offset': '3px'}),
-      css('.tile .cover').styles(raw: {'transition': 'opacity .12s'}),
-      css('&.picking .tile:not(.lit) .cover').styles(raw: {'opacity': '.18'}),
-      css('.caption').styles(
-        raw: {
-          'position': 'absolute',
-          'inset': 'auto 0 0',
-          'display': 'grid',
-          'gap': '4px',
-          'padding': '12px 14px 14px',
-          'background': black,
-          'font-size': '16px',
-          'line-height': '1.25',
-          'transform': 'translateY(101%)',
-          'transition': 'transform .28s cubic-bezier(.2, .8, .3, 1)',
-        },
-      ),
-      css('.caption .heavy').styles(
-        raw: {'font-size': '22px', 'line-height': '1', 'font-weight': '200', 'transition': 'font-weight .45s'},
-      ),
-      css('.tile:hover .caption, .tile:focus-visible .caption, .tile.lit .caption').styles(raw: {'transform': 'none'}),
-      css('.tile:hover .heavy, .tile:focus-visible .heavy, .tile.lit .heavy').styles(raw: {'font-weight': '900'}),
-      css.media(touch, [
-        css('&').styles(raw: {'row-gap': '22px'}),
-        css('.caption').styles(raw: {'position': 'static', 'padding': '10px 0 0', 'transform': 'none'}),
-        css('.caption .heavy').styles(raw: {'font-size': '19px', 'font-weight': '900'}),
-      ]),
     ]),
     css('.nothing .medium').styles(raw: {'font-size': 'clamp(34px, 5vw, 72px)'}),
     css('.nothing .pill').styles(raw: {'margin-top': '24px'}),
@@ -527,20 +464,12 @@ class _WallState extends State<Wall> with ViewTransitionMixin {
   Component _sort(SortField field) {
     final current = _filter.sort;
     final isOn = current.field == field;
-    final next = isOn ? current.reversed : WallSort.by(field);
-    return button(
-      type: .button,
-      classes: !isOn ? null : (current.isReversed ? 'descending' : 'ascending'),
-      attributes: {
-        'aria-pressed': '$isOn',
-        'aria-label': isOn ? '${field.label}: ${current.label}' : field.label,
-        'title': isOn ? current.label : next.label,
-      },
-      onClick: () => _show(_filter.withSort(next)),
-      [
-        Icons.upDown,
-        span([.text(isOn && field == .title ? current.label : field.label)]),
-      ],
+    return SortButton(
+      isOn && field == .title ? current.label : field.label,
+      order: isOn ? current.label : null,
+      isDescending: current.isReversed,
+      nextOrder: isOn ? null : WallSort.by(field).label,
+      onClick: () => _show(_filter.withSort(isOn ? current.reversed : WallSort.by(field))),
     );
   }
 
@@ -618,24 +547,15 @@ class _WallState extends State<Wall> with ViewTransitionMixin {
 
   /// A cover. Perfect albums open their page, and the rest open a panel.
   Component _tile(AlbumEntry album) {
-    final classes = album == _lit ? 'tile lit' : 'tile';
-    final face = [
-      Cover(title: album.title, src: album.smallCover ?? album.cover, isNamed: true, isLazy: true),
-      span(classes: 'caption', [
-        span(classes: 'heavy', [.text(album.title)]),
-        span([.text(album.artist)]),
-        if (album.isPerfect) TierName(album.tier),
-      ]),
-    ];
     return li(
       key: ValueKey(album.slug),
       id: album.slug,
       styles: Styles(raw: {'view-transition-name': 'cover-${album.slug}'}),
       [
         if (album.isPerfect)
-          a(classes: classes, href: album.path, face)
+          AlbumTile(album, isLit: album == _lit, href: album.path)
         else ...[
-          button(type: .button, classes: classes, attributes: {'popovertarget': _panelId(album)}, face),
+          AlbumTile(album, isLit: album == _lit, panel: _panelId(album)),
           AlbumPanel(album, id: _panelId(album)),
         ],
       ],
