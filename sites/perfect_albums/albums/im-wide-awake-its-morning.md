@@ -8,7 +8,7 @@ tier: Perfect
 genres: [Rock, Country]
 ---
 
-In the [Talkhouse episode with Conor Oberst and Matt Berniger](TODO:), they talk about the best songs are like 3 minute novels. I think. It's been so long since I've listened. I know for sure I'm not thoughtful enough to have that thought on my own, so *someone* said it. 
+In the [Talkhouse episode with Conor Oberst and Matt Berniger](https://talkhouse.com/matt-berninger-national-talks-conor-oberst-bright-eyes-desaparecidos-talkhouse-music-podcast), they talk about the best songs are like 3 minute novels. I think. It's been so long since I've listened. I know for sure I'm not thoughtful enough to have that thought on my own, so *someone* said it. 
 
 I'm a big lyric person, and I think the idea is true enough. And if it is true, then Conor is the best lyricist that I know of. I don't think it's possible to choose just one Bright Eye's album that has the best lyrics, but if I *had* to choose, I'd choose *I'm Wide Awake*. Here's a selection of some crazy lines from the song *We are nowhere, and it's now*.
 
