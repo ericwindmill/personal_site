@@ -1,0 +1,98 @@
+# Every artist. The names before the colons are what albums use in `artists`.
+
+kendrick-lamar:
+  name: Kendrick Lamar
+prince:
+  name: Prince
+the-clash:
+  name: The Clash
+daft-punk:
+  name: Daft Punk
+songs-ohia:
+  name: "Songs: Ohia"
+monsters-of-folk:
+  name: Monsters of Folk
+the-notorious-big:
+  name: The Notorious B.I.G.
+spiritualized:
+  name: Spiritualized
+against-me:
+  name: "Against Me!"
+hurray-for-the-riff-raff:
+  name: Hurray for the Riff Raff
+taylor-swift:
+  name: Taylor Swift
+fleetwood-mac:
+  name: Fleetwood Mac
+portugal-the-man:
+  name: "Portugal. The Man"
+third-eye-blind:
+  name: Third Eye Blind
+this-is-hell:
+  name: This Is Hell
+instilled:
+  name: Instilled
+father-john-misty:
+  name: Father John Misty
+hiss-golden-messenger:
+  name: Hiss Golden Messenger
+fruit-bats:
+  name: Fruit Bats
+  hidden: true
+the-national:
+  name: The National
+lana-del-rey:
+  name: Lana Del Rey
+brand-new:
+  name: Brand New
+robyn:
+  name: Robyn
+rodriguez:
+  name: Rodriguez
+  hideen: true
+lucero:
+  name: Lucero
+jawbreaker:
+  name: Jawbreaker
+rosalia:
+  name: Rosalía
+lorde:
+  name: Lorde
+have-heart:
+  name: Have Heart
+blacklisted:
+  name: Blacklisted
+saves-the-day:
+  name: Saves the Day
+i-am-the-avalanche:
+  name: I Am the Avalanche
+marvin-gaye:
+  name: Marvin Gaye
+conor-oberst:
+  name: Conor Oberst
+bright-eyes:
+  name: Bright Eyes
+run-the-jewels:
+  name: Run the Jewels
+frank-ocean:
+  name: Frank Ocean
+my-morning-jacket:
+  name: My Morning Jacket
+wilco:
+  name: Wilco
+radiohead:
+  name: Radiohead
+polar-bear-club:
+  name: Polar Bear Club
+modern-life-is-war:
+  name: Modern Life Is War
+middle-brother:
+  name: Middle Brother
+jeff-buckley:
+  name: Jeff Buckley
+david-bowie:
+  name: David Bowie
+bill-withers:
+  name: Bill Withers
+the-band:
+  name: The Band

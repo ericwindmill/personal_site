@@ -1,0 +1,19 @@
+rules_version = '2';
+
+// Roasts can be sent by anyone and read by no one. Eric reads them in the Firebase console, which skips these rules.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // The id is the time it was sent, in units of ten seconds. An id can only be used once and has to be recent, so
+    // however hard someone tries, at most one roast every ten seconds gets in. That's under half of a day's free writes.
+    match /roasts/{slot} {
+      allow create: if slot.matches('^[0-9]{9,10}$')
+        && int(slot) * 10000 > request.time.toMillis() - 300000
+        && int(slot) * 10000 < request.time.toMillis() + 300000
+        && request.resource.data.keys().hasOnly(['text', 'at'])
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 2000
+        && request.resource.data.at == request.time;
+    }
+  }
+}
