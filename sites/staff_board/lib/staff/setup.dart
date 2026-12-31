@@ -25,6 +25,8 @@ class StaffSetup {
       lit = const {},
       litClefs = const {},
       litSigns = const {},
+      litKey = false,
+      showsSteps = false,
       names = const {},
       count = .off,
       countsHalves = false,
@@ -44,6 +46,8 @@ class StaffSetup {
     this.lit = const {},
     this.litClefs = const {},
     this.litSigns = const {},
+    this.litKey = false,
+    this.showsSteps = false,
     this.names = const {},
     this.count = .off,
     this.countsHalves = false,
@@ -86,6 +90,12 @@ class StaffSetup {
   /// The kinds of signs in front of notes that light up.
   final Set<Sign> litSigns;
 
+  /// Whether the key signature lights up.
+  final bool litKey;
+
+  /// Whether a letter between each two notes says if they are a whole or a half step apart.
+  final bool showsSteps;
+
   /// Whether any note has a sharp or a flat, which takes more room.
   bool get hasSigns => score.notes.any((note) => note.alter != 0);
 
@@ -115,6 +125,8 @@ class StaffSetup {
     lit: lit,
     litClefs: litClefs,
     litSigns: litSigns,
+    litKey: litKey,
+    showsSteps: showsSteps,
     names: names,
     count: count == .off ? .off : .shown,
     countsHalves: countsHalves,
@@ -132,6 +144,8 @@ class StaffSetup {
     lit: lit,
     litClefs: litClefs,
     litSigns: litSigns,
+    litKey: litKey,
+    showsSteps: showsSteps,
     names: names,
     count: count,
     countsHalves: countsHalves,

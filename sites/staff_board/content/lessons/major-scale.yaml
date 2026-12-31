@@ -1,0 +1,98 @@
+title: The major scale
+about: Its pattern of whole and half steps, from C to C
+
+parts:
+  - tell: Press Play. These notes are a major scale, and you may know them as do, re, mi, fa, so, la, ti, do.
+    piano: [C4, C5]
+    notes: &scale [C4, D4, E4, F4, G4, A4, B4, C5]
+
+  - tell: A scale goes up one letter at a time, until it’s back at the letter where it started. This one goes from C to C.
+    light: [C4, C5]
+    notes: *scale
+
+  - tell: "Not all of its steps are the same size. Look above the staff: W is a whole step, and H is a half step."
+    piano: [C4, C5]
+    steps: true
+    notes: *scale
+
+  - choose: There are two half steps in this scale. The first is from E to F. Where is the other one?
+    piano: [C4, C5]
+    notes: *scale
+    secret: none
+    choices: [G to A, A to B, B to C]
+    answer: B to C
+    hint: Not quite. On the piano, which two white keys have no black key between them?
+    praise: Yes! From B to C is a half step, just like from E to F.
+
+  - tell: "So this is the pattern: whole, whole, half, whole, whole, whole, half. Every major scale has it."
+    steps: true
+    notes: *scale
+
+  - choose: The pattern starts with two whole steps. What comes next?
+    steps: true
+    notes: [C4, D4, E4]
+    secret: none
+    choices: &steps [Half step, Whole step]
+    answer: Half step
+    hint: "Not quite. Say it from the start: whole, whole, half, whole, whole, whole, half."
+    praise: Yes! Whole, whole, half. That takes you from E to F.
+
+  - choose: And after that half step, how many whole steps are there in a row?
+    notes: [F4, G4, A4, B4]
+    secret: none
+    choices: ["2", "3", "4"]
+    answer: "3"
+    hint: Not quite. Count the steps from F to B, not the notes.
+    praise: Yes! Three whole steps, and then a half step to finish.
+
+  - press: Play the whole scale, one note at a time.
+    piano: [C4, C5]
+    notes: *scale
+    praise: Yes! You played a C major scale. It’s called that because it starts on C.
+
+  - choose: Listen to this. It stops too soon! Which note would finish the scale?
+    notes: [C4, D4, E4, F4, G4, A4, B4]
+    secret: none
+    choices: [A, C, D]
+    answer: C
+    hint: Not quite. A scale ends on the letter where it started.
+    praise: Yes! C is home in this scale. The music sounds finished when it gets back there.
+
+  - tell: On the way down, it has the same notes, so the pattern goes backward.
+    piano: [C4, C5]
+    steps: true
+    notes: [C5, B4, A4, G4, F4, E4, D4, C4]
+
+  - choose: Could this be the start of a major scale?
+    notes: [C4, D4, E4, F#4]
+    secret: none
+    choices: ["Yes", "No"]
+    answer: "No"
+    hint: Not quite. The third step should be a half step. How far is it from E to F sharp?
+    praise: You’re right! From E to F sharp is a whole step, and the pattern has a half step there.
+
+  - place: The last note is wrong. Drag it to the one that comes next in the C major scale, then press Check.
+    notes: [C4, D4, E4, B4]
+    goal: F4
+    praise: Yes! F is a half step above E.
+
+  - press: Last one. Play the C major scale from the top down, without any help from the staff.
+    staff: false
+    piano: [C4, C5]
+    keys: [C4, C5]
+    letters: false
+    notes: [C5, B4, A4, G4, F4, E4, D4, C4]
+    praise: Yes! You know your first scale.
+
+ending:
+  tell: You know the pattern of a major scale! Next, use it to start one on any note you like.
+  piano: [C4, C5]
+  notes:
+    - C4 eighth
+    - D4 eighth
+    - E4 eighth
+    - F4 eighth
+    - G4 eighth
+    - A4 eighth
+    - B4 eighth
+    - C5 half

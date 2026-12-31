@@ -1039,6 +1039,92 @@ void main() {
     semantics.dispose();
   });
 
+  test('a key signature goes for every note with its letters', () {
+    final d = KeySignature.ofMajor('D')!;
+    expect(d.letters, ['F', 'C']);
+    expect(d.placesOn(.treble), [8, 5]);
+    expect(d.placesOn(.bass), [6, 3]);
+    final flat = KeySignature.ofMajor('Bb')!;
+    expect((flat.letters.join(), flat.alterOf(4), flat.alterOf(-3), flat.alterOf(1)), ('BE', -1, -1, 0));
+    expect(KeySignature.ofMajor('H'), isNull);
+    // Each sign is on a line or space with its own letter, in both clefs.
+    for (var fifths = -7; fifths <= 7; fifths++) {
+      final key = KeySignature(fifths);
+      for (final clef in Clef.values) {
+        expect([for (final place in key.placesOn(clef)) letterOf(place + clef.bottom)], key.letters);
+      }
+    }
+  });
+
+  test('a major scale in its own key needs no signs, and the pattern fits', () {
+    for (final (index, name) in KeySignature.majorKeys.indexed) {
+      final key = KeySignature(index - 7);
+      final home = [for (var step = -2; step <= 4; step++) step].firstWhere((step) => letterOf(step) == name[0]);
+      final score = Music.lineUp(
+        [for (var step = home; step <= home + 7; step++) (.quarter, step)],
+        alters: {for (var i = 0; i <= 7; i++) i: key.alterOf(home + i)},
+        key: key,
+      );
+      expect(score.notes.first.letter, name);
+      expect([for (var i = 1; i < 8; i++) score.notes[i].midi - score.notes[i - 1].midi], [2, 2, 1, 2, 2, 2, 1]);
+      expect(Engraving(score, hasBars: false).signs, isEmpty, reason: name);
+    }
+  });
+
+  test('a natural cancels a key signature until the end of the bar', () {
+    // F sharp, F, F, and then F sharp in the next bar.
+    final score = Music.lineUp(
+      [(.half, 1), (.quarter, 1), (.quarter, 1), (.whole, 1)],
+      alters: {0: 1, 3: 1},
+      bars: 2,
+      key: .ofMajor('G')!,
+    );
+    expect(Engraving(score).signs, {1: Sign.natural});
+    expect(score.remove(0).withMeter(.threeFour).key.fifths, 1);
+  });
+
+  testWidgets('a note takes the sharps of the key signature on its way', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await goTo(tester, 'key-signatures', (part) => part is Explore);
+    Pitch pitch() => controller(tester).score.notes.single.pitch;
+    expect(find.bySemanticsLabel(RegExp('In the key signature: F sharp, C sharp')), findsOneWidget);
+    await dragTo(tester, 0, 1);
+    expect(pitch(), (step: 1, alter: 1));
+    expect(controller(tester).engraving.signs, isEmpty);
+    await dragTo(tester, 0, 2);
+    expect(pitch(), (step: 2, alter: 0));
+    // The white key next to it takes a natural.
+    await pressKey(tester, 1);
+    expect(pitch(), (step: 1, alter: 0));
+    expect(controller(tester).engraving.signs.values, [Sign.natural]);
+    await pressKey(tester, 1, isBlack: true);
+    expect(controller(tester).engraving.signs, isEmpty);
+    semantics.dispose();
+  });
+
+  testWidgets('a key signature doesn’t give an answer away, and directions follow it', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await goTo(tester, 'key-signatures', (part) => part is Choose);
+    expect(find.bySemanticsLabel('Note: in the first space'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await goTo(tester, 'key-signatures', (part) => part is Place);
+    await dragTo(tester, 0, 4);
+    await tap(tester, 'Check');
+    expect(find.text('That’s B. C# is one place higher.'), findsOneWidget);
+    await dragTo(tester, 0, 5);
+    await tap(tester, 'Check');
+    expect(find.textContaining('C is always C sharp'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('screen readers hear whole and half steps', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await goTo(tester, 'major-scale', (part) => part.music.showsSteps);
+    expect(find.bySemanticsLabel(RegExp(r'^Note: F, .*a half step from the last one$')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'^Note: G, .*a whole step from the last one$')), findsOneWidget);
+    semantics.dispose();
+  });
+
   testWidgets('keys without a name keep it to themselves', (tester) async {
     await goTo(tester, 'half-steps', (part) => part is Press && part.notes.length == 5);
     await pressKey(tester, -2);

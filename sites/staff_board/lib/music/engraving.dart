@@ -87,13 +87,15 @@ class Engraving {
     ];
   }
 
-  /// A sharp or a flat lasts until the end of its bar, for its own line or space. Without bars, nothing shows how long
-  /// that is, so every sharp and flat has a sign of its own.
+  /// Notes only need a sign when they differ from the key signature, or from the last sign before them. A sharp or a flat lasts until the end of its bar, for its own line or space. Without bars, nothing shows how long
+  /// that is, so every sharp and flat that isn't in the key signature has a sign of its own.
   void _addSigns() {
     final last = <(int bar, Clef, int step), int>{};
     for (final note in score.notes) {
       final spot = (hasBars ? note.start ~/ score.meter.ticks : 0, note.clef, note.step);
-      if (note.alter != (last[spot] ?? 0) || !hasBars && note.alter != 0) signs[note.id] = Sign.of(note.alter);
+      final inKey = score.key.alterOf(note.step);
+      final isOwn = !hasBars && note.alter != 0 && note.alter != inKey;
+      if (note.alter != (last[spot] ?? inKey) || isOwn) signs[note.id] = Sign.of(note.alter);
       last[spot] = note.alter;
     }
   }

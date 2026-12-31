@@ -148,6 +148,8 @@ class _StaffViewState extends State<StaffView> {
                         art,
                         hidesMeter: controller.setup.hidesMeter,
                         lit: controller.setup.litClefs,
+                        signature: controller.score.key,
+                        isKeyLit: controller.setup.litKey,
                       ),
                     ),
                   ),

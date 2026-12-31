@@ -117,7 +117,14 @@ void _paintShine(Canvas canvas, Art art, String edge, Offset at) {
 
 /// The lines, clefs, bar lines and time signature: everything that never moves.
 class EmptyStaffPainter extends CustomPainter {
-  const EmptyStaffPainter(this.layout, this.art, {this.hidesMeter = false, this.lit = const {}});
+  const EmptyStaffPainter(
+    this.layout,
+    this.art, {
+    this.hidesMeter = false,
+    this.lit = const {},
+    this.signature = .none,
+    this.isKeyLit = false,
+  });
 
   final StaffLayout layout;
   final Art art;
@@ -127,6 +134,11 @@ class EmptyStaffPainter extends CustomPainter {
 
   /// The clefs that light up, while the star talks about them.
   final Set<Clef> lit;
+
+  final KeySignature signature;
+
+  /// Whether the key signature lights up.
+  final bool isKeyLit;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -156,6 +168,10 @@ class EmptyStaffPainter extends CustomPainter {
           .bass => ('bassClef', Offset(1.7 * s, layout.y(6, row, clef))),
         };
         _paintInk(canvas, name, at, isLit: lit.contains(clef));
+        for (final (index, place) in signature.placesOn(clef).indexed) {
+          final at = Offset(layout.keyX(index), layout.y(place, row, clef));
+          _paintInk(canvas, signature.sign.name, at, isLit: isKeyLit);
+        }
       }
       if (layout.clefs.length > 1) {
         canvas.drawRect(Rect.fromLTRB(0, top, pixel, bottom), line);
@@ -168,13 +184,13 @@ class EmptyStaffPainter extends CustomPainter {
         _text(
           canvas,
           '?',
-          Offset(4.6 * s, layout.y(4, 0, clef)),
+          Offset(layout.meterX, layout.y(4, 0, clef)),
           TextStyle(fontFamily: 'Jersey 15', fontSize: 4 * s, height: 1, color: gold),
         );
         continue;
       }
-      _paintInk(canvas, 'digit${layout.meter.beats}', Offset(4.6 * s, layout.y(8, 0, clef)));
-      _paintInk(canvas, 'digit4', Offset(4.6 * s, layout.y(4, 0, clef)));
+      _paintInk(canvas, 'digit${layout.meter.beats}', Offset(layout.meterX, layout.y(8, 0, clef)));
+      _paintInk(canvas, 'digit4', Offset(layout.meterX, layout.y(4, 0, clef)));
     }
   }
 
@@ -202,7 +218,11 @@ class EmptyStaffPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(EmptyStaffPainter oldDelegate) =>
-      oldDelegate.layout != layout || oldDelegate.hidesMeter != hidesMeter || !setEquals(oldDelegate.lit, lit);
+      oldDelegate.layout != layout ||
+      oldDelegate.hidesMeter != hidesMeter ||
+      oldDelegate.signature != signature ||
+      oldDelegate.isKeyLit != isKeyLit ||
+      !setEquals(oldDelegate.lit, lit);
 }
 
 /// Everything on the staff that can move.
@@ -246,6 +266,7 @@ class MusicPainter extends CustomPainter {
       }
     }
     controller.setup.count == .shown ? _paintBeats(canvas) : _paintLetters(canvas);
+    if (controller.setup.showsSteps) _paintSteps(canvas);
     if (controller.drag case Drag(hasMoved: true, :final landing?, :final isRefused, :final note)) {
       final row = _layout.rowOf(min(landing.start, controller.score.capacity - 1));
       _paintLane(canvas, row, note.place, note.clef, _pitchColor(controller, note));
@@ -433,6 +454,22 @@ class MusicPainter extends CustomPainter {
         piece.note.letter,
         Offset(controller.sprite(piece).at.dx, _layout.lettersY(_layout.rowOf(piece.start), piece.note.clef)),
         TextStyle(fontFamily: 'Jersey 15', fontSize: 2 * s, height: 1, color: pitchColor(piece.note.step)),
+      );
+    }
+  }
+
+  /// Says between each two notes whether they are a whole step (W) or a half step (H) apart.
+  void _paintSteps(Canvas canvas) {
+    final s = _layout.space;
+    final notes = controller.score.notes;
+    for (var i = 1; i < notes.length; i++) {
+      final (from, to) = (notes[i - 1], notes[i]);
+      final isHalf = (to.midi - from.midi).abs() == 1;
+      _text(
+        canvas,
+        isHalf ? 'H' : 'W',
+        Offset((_layout.x(from.start) + _layout.x(to.start)) / 2, _layout.stepsY(_layout.rowOf(from.start))),
+        TextStyle(fontFamily: 'Jersey 15', fontSize: 1.8 * s, height: 1, color: isHalf ? gold : soft),
       );
     }
   }
