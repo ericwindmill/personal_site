@@ -81,7 +81,8 @@ class LinkList extends StatelessComponent {
       css('a:hover').styles(raw: {'text-decoration': 'underline'}),
       css('span').styles(raw: {'font': '17px/1.6 $sans'}),
       css('.pinned').styles(raw: {'grid-template-columns': 'auto minmax(0, 1fr) 15em', 'column-gap': '0'}),
-      css('.pinned + li:not(.pinned)').styles(raw: {'border-top-width': '6px'}),
+      css('li:not(.pinned)').styles(raw: {'padding-left': '22px'}),
+
       // Sized to the title, and moved so the needle lands on the top left of its first letter.
       css('.pin').styles(
         raw: {

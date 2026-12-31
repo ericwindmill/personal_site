@@ -21,6 +21,6 @@ Flutter, and more recently agentic dev tools. I wrote
 the first published book about Flutter, [*Flutter in Action*]($bookUrl). \n\n
 
 I live in San Francsico; I've rotated between here, Portland and New York 
-every ~2 years of my adult life (but no more!). I like to read novels about 
-the human condition and ever since I can remember, I've devoured music.
+every ~2 years of my adult life (but no more!) I like to read books that give me
+existential dread. Ever since I can remember, I've devoured music.
 ''';
