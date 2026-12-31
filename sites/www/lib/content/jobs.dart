@@ -41,7 +41,7 @@ const jobs = <Job>[
   ),
   (
     company: 'Google',
-    role: 'Senior Developer Relations Engineer, Dart and Flutter',
+    role: 'Senior Developer Relations Engineer',
     from: 2022,
     about:
         'Recently, I worked on [Flutter Bench](https://flutter.dev/flutterbench) and the '

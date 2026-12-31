@@ -17,13 +17,10 @@ const writingTitle = 'Writing and talks';
 const String bio =
     '''
 I'm a developer relations engineer at Google. I've primarily worked on Dart and 
-Flutter, and more recently agentic development tooling. I enjoy writing, and wrote 
-the first published book about Flutter, [*Flutter in Action*]($bookUrl). I’ve been 
-shipping Flutter since before its 1.0 release. These days I mostly work on evals 
-for coding agents that write Flutter apps. 
+Flutter, and more recently agentic dev tools. I wrote 
+the first published book about Flutter, [*Flutter in Action*]($bookUrl). \n\n
 
-Outside work, I read books that fill me with existential dread, 
-I've rotated between San Francisco, Portland and New York every ~2 years (but no more!), 
-and ever since I can remember, I've devoured music.
-    
+I live in San Francsico; I've rotated between here, Portland and New York 
+every ~2 years of my adult life (but no more!). I like to read novels about 
+the human condition and ever since I can remember, I've devoured music.
 ''';

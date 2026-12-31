@@ -88,7 +88,7 @@ const projects = <Project>[
   (
     title: 'Staff Board',
     url: 'https://staff-board.ericwindmill.com',
-    about: 'Write a tune with this cozy music staff',
+    about: 'A cozy music app',
   ),
   (
     title: 'Howdy CLI framework',
