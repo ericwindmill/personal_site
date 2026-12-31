@@ -7,6 +7,8 @@
 import 'package:jaspr/server.dart';
 import 'package:www/components/chrome.dart' as _chrome;
 import 'package:www/components/link_list.dart' as _link_list;
+import 'package:www/components/perfect_albums_link.dart'
+    as _perfect_albums_link;
 import 'package:www/components/timeline.dart' as _timeline;
 import 'package:www/components/windmill.dart' as _windmill;
 import 'package:www/components/writing_list.dart' as _writing_list;
@@ -34,6 +36,10 @@ import 'package:www/theme.dart' as _theme;
 ServerOptions get defaultServerOptions => ServerOptions(
   clientId: 'main.client.dart.js',
   clients: {
+    _perfect_albums_link.PerfectAlbumsLink:
+        ClientTarget<_perfect_albums_link.PerfectAlbumsLink>(
+          'perfect_albums_link',
+        ),
     _timeline.Timeline: ClientTarget<_timeline.Timeline>(
       'timeline',
       params: __timelineTimeline,
@@ -49,6 +55,7 @@ ServerOptions get defaultServerOptions => ServerOptions(
     ..._chrome.SiteFooter.styles,
     ..._chrome.SiteNav.styles,
     ..._link_list.LinkList.styles,
+    ..._perfect_albums_link.PerfectAlbumsLink.styles,
     ..._timeline.Timeline.styles,
     ..._windmill.SunsetScene.styles,
     ..._windmill.TulipRow.styles,
