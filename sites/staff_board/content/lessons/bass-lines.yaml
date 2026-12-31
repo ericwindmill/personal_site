@@ -1,0 +1,74 @@
+title: Bass clef lines
+about: The other five, and then all of them together
+clef: bass
+
+parts:
+  - tell: "From the bottom up, the lines are G, B, D, F, A. To remember them: Good Birds Do Fly Away."
+    notes: [G2, B2, D3, F3, A3]
+    light: lines
+
+  - tell: The clef helps here, too. The line between its two dots is F.
+    notes: [F3]
+    light: [clef, F3]
+
+  - choose: What is this note?
+    notes: [F3]
+    choices: [G, B, D, F, A]
+    answer: F
+    hint: &birds "Not quite. Start at the bottom line: Good Birds Do Fly Away."
+    praise: Yes! F is on the fourth line, between the dots of the clef.
+
+  - choose: And this one?
+    notes: [B2]
+    choices: [G, B, D, F, A]
+    answer: B
+    hint: *birds
+    praise: Yes! B is on the second line.
+
+  - place: Drag the note to D, then press Check.
+    notes: [A3]
+    goal: D
+    praise: Yes! D is on the middle line.
+
+  - tell: Now lines and spaces together. Listen to all of them, from G up to A.
+    notes: [G2, A2, B2, C3, D3, E3, F3, G3, A3]
+
+  - tell: Keep going up from A on the top line. B is just above the staff, and then comes middle C, on a ledger line.
+    piano: [C3, E4]
+    notes: [A3, B3, C4]
+
+  - choose: What is this note?
+    notes: [A3]
+    choices: [A, B, C, D, E, F, G]
+    answer: A
+    hint: &both Not quite. For a space, All Cows Eat Grass. For a line, Good Birds Do Fly Away.
+    praise: Yes! A is on the top line.
+
+  - choose: And this one?
+    notes: [C3]
+    choices: [A, B, C, D, E, F, G]
+    answer: C
+    hint: *both
+    praise: Yes! C is in the second space.
+
+  - press: Press the key for this note.
+    piano: [C3, E4]
+    keys: [C4]
+    notes: [D3]
+    praise: Yes! D is right between two black keys, like every D.
+
+  - place: Drag the note to G.
+    notes: [D3]
+    goal: G
+    praise: Yes! That’s a G.
+
+  - choose: Last one. Which word is this?
+    notes: [F3, A2, C3, A3, D3, E3]
+    choices: [Facade, Decade]
+    answer: Facade
+    hint: Not quite. The first note is on the line between the dots of the clef.
+    praise: Yes! And you read two different A’s on the way.
+
+ending:
+  tell: You can read the bass clef! Next, put both clefs together.
+  notes: [G2, A2, B2, C3, D3, E3, F3, G3, A3]

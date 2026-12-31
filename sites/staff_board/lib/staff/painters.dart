@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../look/art.dart';
@@ -29,7 +30,7 @@ void _text(Canvas canvas, String text, Offset center, TextStyle style) {
 
 /// Where the parts of a note go, on whole pixels.
 class _NoteShape {
-  _NoteShape(this.value, Offset at, {required this.space, required double tip, this.step = 1})
+  _NoteShape(this.value, Offset at, {required this.space, required double tip, this.place = 1})
     : center = Offset((at.dx / pixel).floor() * pixel + 1, at.dy.roundToDouble()),
       isUp = tip < 0 {
     final width = space >= 18 ? 2 * pixel : pixel;
@@ -44,7 +45,7 @@ class _NoteShape {
 
   final NoteValue value;
   final double space;
-  final int step;
+  final int place;
   final Offset center;
   final bool isUp;
   late final Rect stem;
@@ -77,18 +78,67 @@ class _NoteShape {
     if (value == .dottedHalf || value == .dottedQuarter) {
       // Dots sit in a space, never on a line.
       final size = space >= 14 ? 3 * pixel : 2 * pixel;
-      final at = center + Offset(1.3 * space, step.isEven ? -.5 * space : 0);
+      final at = center + Offset(1.3 * space, place.isEven ? -.5 * space : 0);
       canvas.drawRect(Rect.fromLTWH(snap(at.dx - size / 2), snap(at.dy - size / 2), size, size), flat(color));
+    }
+  }
+}
+
+/// Draws the sign in front of a note, to the left of its head.
+void _paintSign(
+  Canvas canvas,
+  Art art,
+  Sign sign,
+  Offset head,
+  double space, {
+  required int place,
+  required Color color,
+  bool isLit = false,
+}) {
+  // Clear of the line through or under notes that are off the staff.
+  final hasLedger = place <= -2 || place >= 10;
+  final at = Offset(head.dx - (hasLedger ? 1.75 : 1.4) * space, head.dy);
+  final edge = '${sign.name}.edge.${_size(space)}';
+  if (isLit) _paintShine(canvas, art, edge, at);
+  art
+    ..draw(canvas, edge, at, tint: sky)
+    ..draw(canvas, '${sign.name}.${_size(space)}', at, tint: color);
+}
+
+/// Lights up a shape all around, which fades on the way out.
+void _paintShine(Canvas canvas, Art art, String edge, Offset at) {
+  for (final reach in [4, 3, 2]) {
+    for (var i = 0; i < 8; i++) {
+      final way = Offset.fromDirection(i * pi / 4, reach * pixel);
+      art.draw(canvas, edge, at + Offset(snap(way.dx), snap(way.dy)), tint: gold, opacity: .09);
     }
   }
 }
 
 /// The lines, clefs, bar lines and time signature: everything that never moves.
 class EmptyStaffPainter extends CustomPainter {
-  const EmptyStaffPainter(this.layout, this.art);
+  const EmptyStaffPainter(
+    this.layout,
+    this.art, {
+    this.hidesMeter = false,
+    this.lit = const {},
+    this.signature = .none,
+    this.isKeyLit = false,
+  });
 
   final StaffLayout layout;
   final Art art;
+
+  /// Whether there is a question mark in place of the time signature.
+  final bool hidesMeter;
+
+  /// The clefs that light up, while the star talks about them.
+  final Set<Clef> lit;
+
+  final KeySignature signature;
+
+  /// Whether the key signature lights up.
+  final bool isKeyLit;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -96,32 +146,83 @@ class EmptyStaffPainter extends CustomPainter {
     final line = flat(staffLine);
     for (var row = 0; row < layout.rows; row++) {
       final right = snap(layout.isPlain ? layout.plainEnd : layout.lead + layout.barsIn(row) * layout.barWidth);
-      for (var step = 0; step <= 8; step += 2) {
-        canvas.drawRect(Rect.fromLTRB(0, layout.y(step, row) - 1, right, layout.y(step, row) + 1), line);
+      for (final clef in layout.clefs) {
+        for (var place = 0; place <= 8; place += 2) {
+          final y = layout.y(place, row, clef);
+          canvas.drawRect(Rect.fromLTRB(0, y - 1, right, y + 1), line);
+        }
       }
+      final (top, bottom) = (layout.y(8, row) - 1, layout.y(0, row, layout.clefs.last) + 1);
       for (var bar = layout.isPlain ? layout.bars : 1; bar <= layout.barsIn(row); bar++) {
         final x = layout.isPlain ? right : snap(layout.lead + bar * layout.barWidth);
         final isEnd = !layout.isPlain && row == layout.rows - 1 && bar == layout.barsIn(row);
         canvas.drawRect(
-          Rect.fromLTRB(x - (isEnd ? 3 : 1) * pixel, layout.y(8, row) - 1, x, layout.y(0, row) + 1),
+          Rect.fromLTRB(x - (isEnd ? 3 : 1) * pixel, top, x, bottom),
           line,
         );
       }
-      _paintInk(canvas, 'clef', Offset(1.8 * s, layout.y(2, row)));
+      for (final clef in layout.clefs) {
+        // Each is drawn from the line that it is named after: G or F.
+        final (name, at) = switch (clef) {
+          .treble => ('clef', Offset(1.8 * s, layout.y(2, row, clef))),
+          .bass => ('bassClef', Offset(1.7 * s, layout.y(6, row, clef))),
+        };
+        _paintInk(canvas, name, at, isLit: lit.contains(clef));
+        for (final (index, place) in signature.placesOn(clef).indexed) {
+          final at = Offset(layout.keyX(index), layout.y(place, row, clef));
+          _paintInk(canvas, signature.sign.name, at, isLit: isKeyLit);
+        }
+      }
+      if (layout.clefs.length > 1) {
+        canvas.drawRect(Rect.fromLTRB(0, top, pixel, bottom), line);
+        _paintBrace(canvas, top, bottom);
+      }
     }
     if (!layout.hasSignature) return;
-    _paintInk(canvas, 'digit${layout.meter.beats}', Offset(4.6 * s, layout.y(8, 0)));
-    _paintInk(canvas, 'digit4', Offset(4.6 * s, layout.y(4, 0)));
+    for (final clef in layout.clefs) {
+      if (hidesMeter) {
+        _text(
+          canvas,
+          '?',
+          Offset(layout.meterX, layout.y(4, 0, clef)),
+          TextStyle(fontFamily: 'Jersey 15', fontSize: 4 * s, height: 1, color: gold),
+        );
+        continue;
+      }
+      _paintInk(canvas, 'digit${layout.meter.beats}', Offset(layout.meterX, layout.y(8, 0, clef)));
+      _paintInk(canvas, 'digit4', Offset(layout.meterX, layout.y(4, 0, clef)));
+    }
   }
 
-  void _paintInk(Canvas canvas, String name, Offset at) {
+  /// Joins the two staves of a piano, to the left of their lines.
+  void _paintBrace(Canvas canvas, double top, double bottom) {
+    final s = layout.space;
+    final middle = snap((top + bottom) / 2);
+    final paint = flat(cream);
+    for (var y = snap(top); y < bottom; y += pixel) {
+      // From 0 at the point in the middle to 1 at both ends.
+      final along = ((y - middle).abs() / (bottom - middle)).clamp(0.0, 1.0);
+      final curl = along < .5 ? 1 - .5 * pow(sin(along * pi), .6) : .5 * pow(sin(along * pi), .6);
+      final thick = max(1, (.34 * s * sin(along * pi) / pixel).round()) * pixel;
+      canvas.drawRect(Rect.fromLTWH(snap(-(.15 + .8 * curl) * s - thick / 2), y, thick, pixel), paint);
+    }
+  }
+
+  void _paintInk(Canvas canvas, String name, Offset at, {bool isLit = false}) {
+    final edge = '$name.edge.${_size(layout.space)}';
+    if (isLit) _paintShine(canvas, art, edge, at);
     art
-      ..draw(canvas, '$name.edge.${_size(layout.space)}', at, tint: sky)
-      ..draw(canvas, '$name.${_size(layout.space)}', at, tint: cream);
+      ..draw(canvas, edge, at, tint: sky)
+      ..draw(canvas, '$name.${_size(layout.space)}', at, tint: isLit ? gold : cream);
   }
 
   @override
-  bool shouldRepaint(EmptyStaffPainter oldDelegate) => oldDelegate.layout != layout;
+  bool shouldRepaint(EmptyStaffPainter oldDelegate) =>
+      oldDelegate.layout != layout ||
+      oldDelegate.hidesMeter != hidesMeter ||
+      oldDelegate.signature != signature ||
+      oldDelegate.isKeyLit != isKeyLit ||
+      !setEquals(oldDelegate.lit, lit);
 }
 
 /// Everything on the staff that can move.
@@ -155,7 +256,8 @@ class MusicPainter extends CustomPainter {
 
     if (_layout.isPlain) {
       for (final step in controller.setup.lit) {
-        _paintLane(canvas, 0, step, pitchColor(step));
+        final (:place, :clef) = _on(step);
+        _paintLane(canvas, 0, place, clef, pitchColor(step));
       }
       _paintNames(canvas);
     } else {
@@ -164,9 +266,10 @@ class MusicPainter extends CustomPainter {
       }
     }
     controller.setup.count == .shown ? _paintBeats(canvas) : _paintLetters(canvas);
+    if (controller.setup.showsSteps) _paintSteps(canvas);
     if (controller.drag case Drag(hasMoved: true, :final landing?, :final isRefused, :final note)) {
       final row = _layout.rowOf(min(landing.start, controller.score.capacity - 1));
-      _paintLane(canvas, row, note.step, _pitchColor(controller, note));
+      _paintLane(canvas, row, note.place, note.clef, _pitchColor(controller, note));
       _paintLanding(canvas, landing, note, isRefused ? bad : gold);
     }
     if (controller.isPlaying) _paintConstellation(canvas);
@@ -178,7 +281,7 @@ class MusicPainter extends CustomPainter {
           controller.sprite(piece).at,
           space: s,
           tip: controller.sprite(piece).tip,
-          step: piece.note.step,
+          place: piece.note.place,
         ),
     };
     for (final MapEntry(key: piece, value: shape) in shapes.entries) {
@@ -196,19 +299,19 @@ class MusicPainter extends CustomPainter {
       final next = engraving.pieces[i + 1];
       _paintTie(canvas, controller.sprite(piece), controller.sprite(next), _colors(piece).$2);
     }
-    if (controller.showsSelection) {
-      final id = controller.selected?.id;
-      final chosen = shapes.entries.where((entry) => entry.key.note.id == id);
+    if (controller.showsSelection || controller.asked.isNotEmpty) {
+      final ids = controller.asked.isNotEmpty ? controller.asked : {controller.selected?.id};
+      final chosen = shapes.entries.where((entry) => ids.contains(entry.key.note.id));
       for (final MapEntry(value: shape) in chosen) {
         _paintCorners(canvas, shape.bounds.inflate(.6 * s));
       }
     }
     for (final MapEntry(key: piece, value: shape) in shapes.entries) {
       final (color, stemColor) = _colors(piece);
-      final step = piece.note.step;
+      final place = piece.note.place;
       // Ledger lines, measured from the head.
-      for (final line in [for (var l = -2; l >= step; l -= 2) l, for (var l = 10; l <= step; l += 2) l]) {
-        final y = snap(shape.center.dy + (step - line) / 2 * s - 1);
+      for (final line in [for (var l = -2; l >= place; l -= 2) l, for (var l = 10; l <= place; l += 2) l]) {
+        final y = snap(shape.center.dy + (place - line) / 2 * s - 1);
         final reach = snap(1.05 * s);
         canvas.drawRect(
           Rect.fromLTRB(shape.center.dx - 1 - reach, y, shape.center.dx + 1 + reach, y + pixel),
@@ -216,6 +319,11 @@ class MusicPainter extends CustomPainter {
         );
       }
       shape.paint(canvas, art, color: color, stemColor: stemColor, flag: !beamed.contains(piece));
+      if (piece.index > 0) continue;
+      if (engraving.signs[piece.note.id] case final sign?) {
+        final isLit = controller.setup.litSigns.contains(sign);
+        _paintSign(canvas, art, sign, shape.center, s, place: place, color: isLit ? gold : color, isLit: isLit);
+      }
     }
   }
 
@@ -251,10 +359,19 @@ class MusicPainter extends CustomPainter {
       );
     }
     final dots = flat(const Color(0xFFFFF3C0));
-    for (var i = 1; i < lit.length; i++) {
-      final (from, to) = (controller.sprite(lit[i - 1]).at, controller.sprite(lit[i]).at);
+    // Both hands have their own, when they play together.
+    final lines = controller.score.isTogether
+        ? [
+            for (final clef in _layout.clefs) [...lit.where((piece) => piece.note.clef == clef)],
+          ]
+        : [lit];
+    for (final (one, other) in [
+      for (final line in lines)
+        for (var i = 1; i < line.length; i++) (line[i - 1], line[i]),
+    ]) {
+      final (from, to) = (controller.sprite(one).at, controller.sprite(other).at);
       final way = to - from;
-      if (_layout.rowOf(lit[i - 1].start) != _layout.rowOf(lit[i].start) || way.distance < 5 * s) continue;
+      if (_layout.rowOf(one.start) != _layout.rowOf(other.start) || way.distance < 5 * s) continue;
       for (var along = 1.7 * s; along < way.distance - 1.5 * s; along += 4 * pixel) {
         final at = from + way * (along / way.distance);
         canvas.drawRect(Rect.fromLTWH(snap(at.dx), snap(at.dy), 2 * pixel, pixel), dots);
@@ -263,7 +380,7 @@ class MusicPainter extends CustomPainter {
     if (playhead >= controller.score.capacity) return;
     final row = _layout.rowOf(playhead.floor());
     final x = snap(_layout.xAt(playhead));
-    for (var y = snap(_layout.y(9, row)); y < _layout.y(-2, row); y += 2 * pixel) {
+    for (var y = snap(_layout.y(9, row)); y < _layout.y(-2, row, _layout.clefs.last); y += 2 * pixel) {
       canvas.drawRect(Rect.fromLTWH(x, y, pixel, pixel), flat(gold));
     }
   }
@@ -274,13 +391,13 @@ class MusicPainter extends CustomPainter {
         ? _layout.barLeft(rest.start ~/ _layout.meter.ticks) + _layout.barWidth / 2
         : _layout.x(rest.start);
     final row = _layout.rowOf(rest.start);
-    final y = _layout.y(4, row);
+    final y = _layout.y(4, row, rest.clef);
     final fade = controller.restFade(rest);
     if (rest.value == .whole || rest.value == .half) {
       final height = (.5 * s / pixel).round() * pixel;
       final left = snap(x - .65 * s);
       // A whole rest hangs from its line, and a half rest sits on one.
-      final top = rest.value == .whole ? _layout.y(6, row) + 1 : y - 1 - height;
+      final top = rest.value == .whole ? _layout.y(6, row, rest.clef) + 1 : y - 1 - height;
       canvas.drawRect(
         Rect.fromLTRB(left, top, left + snap(1.3 * s), top + height),
         flat(restColor.withValues(alpha: fade)),
@@ -294,24 +411,32 @@ class MusicPainter extends CustomPainter {
   }
 
   /// A number below the staff for every beat, in the color of the note that lasts through it. They count through the
-  /// bar, or through each note where there are no bars. While the music plays, the beat it is at stands out.
+  /// bar, or through each note where there are no bars. The "and" halfway through a beat is a sign. While the music
+  /// plays, the beat it is at stands out.
   void _paintBeats(Canvas canvas) {
     final s = _layout.space;
     final score = controller.shown;
     final playhead = controller.playhead;
-    for (var tick = 0; tick < score.capacity; tick += ticksPerBeat) {
+    final step = controller.setup.countsHalves ? 1 : ticksPerBeat;
+    for (var tick = 0; tick < score.capacity; tick += step) {
       final note = score.notes.where((note) => note.start <= tick && tick < note.end).firstOrNull;
       if (note == null && _layout.isPlain) continue;
       final from = _layout.isPlain ? note!.start : tick ~/ score.meter.ticks * score.meter.ticks;
-      final isNow = playhead == null || playhead >= tick && playhead < tick + ticksPerBeat;
-      final color = note == null ? restColor : _pitchColor(controller, note);
+      final isNow = playhead == null || playhead >= tick && playhead < tick + step;
+      final isHalf = (tick - from).isOdd;
+      final color = note == null
+          ? restColor
+          // The beats belong to both hands.
+          : score.isTogether
+          ? cream
+          : _pitchColor(controller, note);
       _text(
         canvas,
-        '${(tick - from) ~/ ticksPerBeat + 1}',
-        Offset(_layout.x(tick), _layout.y(0, _layout.rowOf(tick)) + 2.7 * s),
+        isHalf ? '&' : '${(tick - from) ~/ ticksPerBeat + 1}',
+        Offset(_layout.x(tick), _layout.belowY(_layout.rowOf(tick))),
         TextStyle(
           fontFamily: 'Jersey 15',
-          fontSize: 2 * s,
+          fontSize: isHalf ? 1.5 * s : 2 * s,
           height: 1,
           color: isNow ? color : Color.lerp(sky, color, .4),
         ),
@@ -319,7 +444,7 @@ class MusicPainter extends CustomPainter {
     }
   }
 
-  /// The letters of notes, below the staff.
+  /// The letters of notes, below their staff.
   void _paintLetters(Canvas canvas) {
     final s = _layout.space;
     for (final piece in controller.engraving.pieces) {
@@ -327,32 +452,55 @@ class MusicPainter extends CustomPainter {
       _text(
         canvas,
         piece.note.letter,
-        Offset(controller.sprite(piece).at.dx, _layout.y(0, _layout.rowOf(piece.start)) + 2.7 * s),
+        Offset(controller.sprite(piece).at.dx, _layout.lettersY(_layout.rowOf(piece.start), piece.note.clef)),
         TextStyle(fontFamily: 'Jersey 15', fontSize: 2 * s, height: 1, color: pitchColor(piece.note.step)),
       );
     }
+  }
+
+  /// Says between each two notes whether they are a whole step (W) or a half step (H) apart.
+  void _paintSteps(Canvas canvas) {
+    final s = _layout.space;
+    final notes = controller.score.notes;
+    for (var i = 1; i < notes.length; i++) {
+      final (from, to) = (notes[i - 1], notes[i]);
+      final isHalf = (to.midi - from.midi).abs() == 1;
+      _text(
+        canvas,
+        isHalf ? 'H' : 'W',
+        Offset((_layout.x(from.start) + _layout.x(to.start)) / 2, _layout.stepsY(_layout.rowOf(from.start))),
+        TextStyle(fontFamily: 'Jersey 15', fontSize: 1.8 * s, height: 1, color: isHalf ? gold : soft),
+      );
+    }
+  }
+
+  /// The line or space for a pitch. With two staves, middle C goes with the top one.
+  ({int place, Clef clef}) _on(int step) {
+    final clef = step < middleC ? _layout.clefs.last : _layout.clefs.first;
+    return (place: step - clef.bottom, clef: clef);
   }
 
   /// The letters of lines and spaces, after the end of the staff.
   void _paintNames(Canvas canvas) {
     final s = _layout.space;
     for (final step in controller.setup.names) {
+      final (:place, :clef) = _on(step);
       _text(
         canvas,
         pitchName(step)[0],
-        Offset(_layout.nameX(step), _layout.y(step, 0) - 1),
+        Offset(_layout.nameX(place), _layout.y(place, 0, clef) - 1),
         TextStyle(fontFamily: 'Jersey 15', fontSize: 1.6 * s, height: 1, color: pitchColor(step)),
       );
     }
   }
 
   /// Lights up a line or a space all the way across. For the note in the hand, that shows on both sides of a finger.
-  void _paintLane(Canvas canvas, int row, int step, Color color) {
-    final y = _layout.y(step, row);
+  void _paintLane(Canvas canvas, int row, int place, Clef clef, Color color) {
+    final y = _layout.y(place, row, clef);
     final right = snap(_layout.isPlain ? _layout.plainEnd : _layout.lead + _layout.barsIn(row) * _layout.barWidth);
-    final reach = step.isEven ? 2 * pixel + 1 : _layout.space / 2 - 1;
+    final reach = place.isEven ? 2 * pixel + 1 : _layout.space / 2 - 1;
     canvas.drawRect(Rect.fromLTRB(0, y - reach, right, y + reach), flat(color.withValues(alpha: .32)));
-    if (step.isEven) canvas.drawRect(Rect.fromLTRB(0, y - 1, right, y + 1), flat(color));
+    if (place.isEven) canvas.drawRect(Rect.fromLTRB(0, y - 1, right, y + 1), flat(color));
   }
 
   /// A dashed line for an insert, and a tint over what gets filled or replaced.
@@ -465,10 +613,12 @@ class AbovePainter extends _PagePainter {
   }
 
   /// The letter of a note on a tag above it, clear of a finger.
-  void _paintName(Canvas canvas, Size size, ({int step, Offset at, double opacity}) named) {
+  void _paintName(Canvas canvas, Size size, ({Pitch pitch, Offset at, double opacity}) named) {
     final s = controller.layout.space;
-    final color = pitchColor(named.step);
-    final tag = s < 18 ? const Size(36, 40) : const Size(44, 48);
+    final letter = letterOf(named.pitch.step, named.pitch.alter);
+    final color = pitchColor(named.pitch.step);
+    final more = letter.length > 1 ? 12.0 : 0.0;
+    final tag = s < 18 ? Size(36 + more, 40) : Size(44 + more, 48);
     final origin = staffOffset();
     var at = named.at - Offset(0, 3.5 * s + tag.height / 2 + 8);
     // Where there is no room above, it makes way to the side.
@@ -485,7 +635,7 @@ class AbovePainter extends _PagePainter {
     PixelBox((fill: color, edge: Color.lerp(color, sky, .45)!, line: null)).paint(canvas, tag);
     _text(
       canvas,
-      'CDEFGAB'[(named.step + 2) % 7],
+      letter,
       Offset(tag.width / 2, tag.height / 2 - 2),
       TextStyle(fontFamily: 'Jersey 15', fontSize: tag.height * .85, height: 1, color: darkInk),
     );
@@ -495,7 +645,7 @@ class AbovePainter extends _PagePainter {
   void _paintHeld(Canvas canvas, Drag drag) {
     final s = controller.layout.space;
     final isOff = drag.landing == null;
-    final shape = _NoteShape(drag.note.value, drag.at, space: s, tip: drag.note.step < 4 ? -3.5 * s : 3.5 * s);
+    final shape = _NoteShape(drag.note.value, drag.at, space: s, tip: drag.note.place < 4 ? -3.5 * s : 3.5 * s);
     shape
       ..paintEdge(canvas, art, sky)
       ..paint(
@@ -504,6 +654,17 @@ class AbovePainter extends _PagePainter {
         color: isOff ? restColor : _pitchColor(controller, drag.note),
         stemColor: isOff ? restColor : cream,
       );
+    if (controller.engraving.signs[drag.note.id] case final sign?) {
+      _paintSign(
+        canvas,
+        art,
+        sign,
+        shape.center,
+        s,
+        place: drag.note.place,
+        color: isOff ? restColor : _pitchColor(controller, drag.note),
+      );
+    }
 
     // A ring of pixels that fills up until the hold is long enough to replace. It waits a moment, so passing by
     // doesn't flash it.

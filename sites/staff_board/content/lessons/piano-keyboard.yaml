@@ -1,0 +1,78 @@
+title: The piano keyboard
+about: Where to find each note on a piano
+
+parts:
+  - tell: The white keys use the same letters as the staff. After G comes A again.
+    staff: false
+    piano: [C4, B5]
+    notes: [A4, B4, C5, D5, E5, F5, G5]
+
+  - tell: The black keys come in groups of two and three. The white key just left of two black ones is always C.
+    staff: false
+    piano: [C4, B5]
+    notes: [C4, C5]
+
+  - press: Now you try. Press the C on this piano.
+    staff: false
+    piano: [F4, E5]
+    notes: [C5]
+    praise: Yes! It’s just left of the two black keys.
+
+  - tell: One place up on the staff is one white key to the right, so you can always count from a key you know.
+    piano: [C4, C5]
+    notes: [E4, F4, G4, A4, B4]
+
+  - press: This note is on the line for G. Press its key.
+    piano: [C4, C5]
+    keys: [C4, C5]
+    notes: [G4]
+    praise: Yes! G is the fifth key when you start at C.
+
+  - press: Which key is this note?
+    piano: [C4, C5]
+    keys: [C4, C5]
+    notes: [A4]
+    praise: Yes! A is one place up from G, so its key is right next to it.
+
+  - choose: What is the name of this key?
+    staff: false
+    piano: [C4, C5]
+    notes: [D4]
+    choices: [C, D, E]
+    answer: D
+    hint: &group Not quite. The white key just left of two black ones is C. Go up from there.
+    praise: Yes! D is right between the two black keys.
+
+  - choose: And this one?
+    staff: false
+    piano: [C4, C5]
+    notes: [F4]
+    choices: [E, F, G]
+    answer: F
+    hint: *group
+    praise: Yes! F is just left of the three black keys.
+
+  - tell: After seven white keys, the letters start over. From one E to the next is an octave. Hear how alike they sound?
+    piano: [C4, B5]
+    notes: [E4, E5]
+
+  - press: These two are an octave apart. Press the key of the first note, and then the second.
+    piano: [C4, B5]
+    notes: [F4, F5]
+    praise: Yes! They’re both F. The higher one is seven white keys to the right.
+
+  - place: Now the other way around. Drag the note to where this key is on the staff, then press Check.
+    piano: [C4, C5]
+    notes: [E4]
+    goal: B4
+    praise: Yes! This key is B, on the middle line.
+
+  - press: Last one. Play these four notes in order.
+    piano: [C4, C5]
+    notes: [B4, A4, G4, A4]
+    praise: Yes! That’s how Mary Had a Little Lamb starts.
+
+ending:
+  tell: You can find notes on a piano! Next, meet the most famous key of them all.
+  piano: [C4, C5]
+  notes: [B4, A4, G4, A4, B4, B4, B4 half]

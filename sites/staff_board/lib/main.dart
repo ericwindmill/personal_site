@@ -57,13 +57,13 @@ class _MusicTheoryAppState extends State<MusicTheoryApp> {
     return MenuPage(
       art: art,
       title: content.title,
-      next: 0,
       items: [
-        for (final (:id, :title, :about) in content.menu)
+        for (final (index, (:id, :title, :about)) in content.menu.indexed)
           (
             title: title,
             about: about,
             mark: null,
+            isNext: index == 0,
             note: _tools.containsKey(id) ? null : content.app('soon'),
             onPressed: _tools.containsKey(id) ? () => Navigator.of(context).pushNamed('/$id') : null,
           ),
@@ -77,20 +77,31 @@ class _MusicTheoryAppState extends State<MusicTheoryApp> {
       valueListenable: _done,
       builder: (_, done, _) {
         // The first lesson that is left stands out.
-        final next = content.lessons.indexWhere((lesson) => !done.contains(lesson.id));
+        final lessons = content.lessons;
+        final next = lessons.where((lesson) => !done.contains(lesson.id)).firstOrNull;
         return MenuPage(
           art: art,
           title: content.entry('learn').title,
           back: BackArrow(content.app('back')),
-          next: next < 0 ? null : next,
-          items: [
-            for (final (index, lesson) in content.lessons.indexed)
+          chapters: [
+            for (final chapter in content.chapters)
               (
-                title: lesson.title,
-                about: lesson.about,
-                mark: '${index + 1}',
-                note: done.contains(lesson.id) ? content.learn('done') : null,
-                onPressed: () => Navigator.of(context).pushNamed(lesson.route),
+                title: chapter.title,
+                note: switch (chapter.lessons.where((lesson) => done.contains(lesson.id)).length) {
+                  final number when number == chapter.lessons.length => content.learn('done'),
+                  final number => content.learn('chapter', {'number': number, 'count': chapter.lessons.length}),
+                },
+                items: [
+                  for (final lesson in chapter.lessons)
+                    (
+                      title: lesson.title,
+                      about: lesson.about,
+                      mark: '${lessons.indexOf(lesson) + 1}',
+                      isNext: lesson == next,
+                      note: done.contains(lesson.id) ? content.learn('done') : null,
+                      onPressed: () => Navigator.of(context).pushNamed(lesson.route),
+                    ),
+                ],
               ),
           ],
         );

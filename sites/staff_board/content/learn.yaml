@@ -1,17 +1,54 @@
-# The list of lessons, and the words that every lesson shares. The lessons themselves are in lessons/.
+# The chapters with their lessons, and the words that every lesson shares. The lessons themselves are in lessons/.
 
-# In this order. Each is the name of a file in lessons/, and its address.
-lessons:
-  - up-and-down
-  - spaces
-  - lines
-  - note-lengths
-  - bars
-  - rests-to-notes
+# In this order. Each lesson is the name of a file in lessons/, and its address.
+chapters:
+  - title: The staff
+    lessons:
+      - up-and-down
+      - spaces
+      - lines
+
+  - title: Note lengths and bars
+    lessons:
+      - note-lengths
+      - bars
+      - rests-to-notes
+      - eighth-notes
+      - dotted-notes
+      - ties
+      - three-or-two
+
+  - title: The piano
+    lessons:
+      - why-piano
+      - piano-keyboard
+      - middle-c
+      - left-and-right
+
+  - title: Bass clef and both staves
+    lessons:
+      - bass-spaces
+      - bass-lines
+      - grand-staff
+      - two-staves
+
+  - title: Sharps and flats
+    lessons:
+      - half-steps
+      - sharps-and-flats
+      - two-names
+      - naturals
+
+  - title: Major scales and keys
+    lessons:
+      - major-scale
+      - any-major-scale
+      - key-signatures
 
 # Words in {braces} get filled in by the app.
 words:
   done: Done
+  chapter: "{number} of {count} done"
 
   # Buttons
   back: Back
@@ -32,7 +69,25 @@ words:
   places higher: That’s {letter}. {goal} is {count} places higher.
   places lower: That’s {letter}. {goal} is {count} places lower.
 
+  # When it is the right letter, but too high or too low.
+  other one higher: That’s another {letter}. The one to find is {count} places higher.
+  other one lower: That’s another {letter}. The one to find is {count} places lower.
+
+  # What the star says about a piano key.
+  one key right: That’s {letter}. Go one white key to the right.
+  one key left: That’s {letter}. Go one white key to the left.
+  keys right: That’s {letter}. Go {count} white keys to the right.
+  keys left: That’s {letter}. Go {count} white keys to the left.
+  black key: That’s a black key. This one is white.
+  half step right: Not quite. Go one half step to the right.
+  half step left: Not quite. Go one half step to the left.
+  half steps right: Not quite. Go {count} half steps to the right. Every key counts, also the black ones.
+  half steps left: Not quite. Go {count} half steps to the left. Every key counts, also the black ones.
+  right key: Yes, that’s {letter}! Now note {number} of {count}.
+  right key without a name: Yes! Now note {number} of {count}.
+
   # What the star says while there are rests left to swap for notes.
+  half a beat of rest: Bar {bar} still has half a beat of rest.
   one beat of rest: Bar {bar} still has 1 beat of rest.
   beats of rest: Bar {bar} still has {count} beats of rest.
   other number of notes: That lasts just as long, but you used {number}. Try it with exactly {goal}.
@@ -42,4 +97,8 @@ words:
   lesson done: Lesson done
   staff: Staff
   staff to move on: Staff. Up and down move the note, and Space plays.
+  staff meter: The time signature is {meter}.
+  staff bass: It has a bass clef.
+  staff both: There are two, with a treble clef above and a bass clef below.
+  staff key: "In the key signature: {names}."
   staff names: The lines and spaces are labeled {names}.

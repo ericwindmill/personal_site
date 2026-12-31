@@ -12,21 +12,26 @@ Sound createSound() => WebSound();
 /// Sound through the browser's own audio system, which keeps the time away from the page. SoLoud also runs in browsers,
 /// but it prepares its sound on the page's thread there, which left small clicks in the music.
 class WebSound implements Sound {
-  /// Middle of the staff's range, so no note is stretched far from the original.
-  static const _recordedMidi = 72;
+  /// One for the treble staff and one for the bass staff, so no note is stretched far from its original.
+  static const _highMidi = 72;
+  static const _lowMidi = 48;
   static const _volume = .4;
   static const _release = .06;
 
   AudioContext? _context;
-  late final AudioBuffer _pluck;
+  late final AudioBuffer _high;
+  late final AudioBuffer _low;
   _Line? _line;
 
   @override
   Future<void> start() async {
     if (_context != null) return;
     final context = _context = AudioContext();
-    _pluck = context.createBuffer(1, (context.sampleRate * 3.2).round(), context.sampleRate)
-      ..copyToChannel(_drawPluck(context.sampleRate).toJS, 0);
+    AudioBuffer record(Float32List samples) =>
+        context.createBuffer(1, samples.length, context.sampleRate)..copyToChannel(samples.toJS, 0);
+    _high = record(_drawPluck(context.sampleRate, midi: _highMidi, overtones: 6, falloff: 1.4, fade: 1));
+    // Small speakers leave out the lowest part of a low note, so it needs more of the higher parts to be heard.
+    _low = record(_drawPluck(context.sampleRate, midi: _lowMidi, overtones: 14, falloff: 1.1, fade: .5));
 
     final keepAudible = _ignoreSilentMode();
 
@@ -96,7 +101,7 @@ class WebSound implements Sound {
   }
 
   @override
-  void playNote(int midi) => _play([(midi: midi, at: .zero, length: const Duration(milliseconds: 700))], delay: 0);
+  void playNote(int midi) => _play([(midi: midi, at: .zero, length: Sound.noteLength)], delay: 0);
 
   @override
   // A moment to get everything queued before the first note is due.
@@ -110,6 +115,8 @@ class WebSound implements Sound {
     final output = context.createGain()..connect(context.destination);
     final sources = <AudioBufferSourceNode>[];
     for (final tone in tones) {
+      // Middle C and up are for the treble staff.
+      final (recording, recordedMidi) = tone.midi >= 60 ? (_high, _highMidi) : (_low, _lowMidi);
       final from = start + _seconds(tone.at);
       final to = from + _seconds(tone.length);
       // Fades out at the end, because a sudden stop clicks.
@@ -120,8 +127,8 @@ class WebSound implements Sound {
         ..linearRampToValueAtTime(0, to);
       sources.add(
         context.createBufferSource()
-          ..buffer = _pluck
-          ..playbackRate.value = pow(2, (tone.midi - _recordedMidi) / 12).toDouble()
+          ..buffer = recording
+          ..playbackRate.value = pow(2, (tone.midi - recordedMidi) / 12).toDouble()
           ..connect(fade)
           ..start(from)
           ..stop(to),
@@ -154,15 +161,21 @@ class WebSound implements Sound {
   static double _seconds(Duration duration) => duration.inMicroseconds / Duration.microsecondsPerSecond;
 
   /// A plucked string of sorts: a stack of overtones, where the higher ones fade sooner.
-  static Float32List _drawPluck(double sampleRate) {
+  static Float32List _drawPluck(
+    double sampleRate, {
+    required int midi,
+    required int overtones,
+    required double falloff,
+    required double fade,
+  }) {
     final samples = Float32List((sampleRate * 3.2).round());
-    final pitch = 440 * pow(2, (_recordedMidi - 69) / 12);
-    for (var overtone = 1; overtone <= 6; overtone++) {
+    final pitch = 440 * pow(2, (midi - 69) / 12);
+    for (var overtone = 1; overtone <= overtones; overtone++) {
       final turn = 2 * pi * pitch * overtone / sampleRate;
-      final level = .55 / pow(overtone, 1.4);
+      final level = .55 / pow(overtone, falloff);
       for (var i = 0; i < samples.length; i++) {
         final seconds = i / sampleRate;
-        samples[i] += level * sin(turn * i) * exp(-seconds * (1.1 + overtone * .9));
+        samples[i] += level * sin(turn * i) * exp(-seconds * fade * (1.1 + overtone * .9));
       }
     }
     // Eases in over a few milliseconds, because starting at full strength clicks.

@@ -1,0 +1,77 @@
+title: Dotted notes
+about: What a dot after a note does
+
+signature: true
+
+parts:
+  - tell: A dot after a note adds half of its length. A half note lasts 2 beats, so with a dot it lasts 3.
+    notes: [G4 half, G4 dotted half]
+    count: true
+
+  - tell: So a dotted half note and a quarter note fill a bar. Press Play and count along!
+    bars: 1
+    notes: [B4 dotted half, G4]
+    count: true
+
+  - tell: Quarter notes can have a dot too. Half of 1 beat is half a beat, so this lasts 1 and a half beats.
+    notes: [A4 dotted quarter]
+    count: halves
+
+  - tell: An eighth note often comes right after it. Together they last 2 beats.
+    bars: 1
+    notes: [A4 dotted quarter, B4 eighth, G4 half]
+    count: halves
+
+  - choose: How many beats does this note last?
+    notes: [D5 dotted half]
+    count: true
+    choices: [2, 3, 4]
+    answer: 3
+    hint: Not quite. A half note lasts 2 beats, and the dot adds half of that.
+    praise: Yes! 2 beats, and 1 more for the dot.
+
+  - choose: And this one?
+    notes: [F4 dotted quarter]
+    count: halves
+    choices: [1, 1.5, 2]
+    answer: 1.5
+    hint: Not quite. A quarter note lasts 1 beat, and the dot adds half of that.
+    praise: Yes! 1 beat, and half a beat more for the dot.
+
+  - choose: Which of these three lasts the longest?
+    notes: [E4 half, A4 dotted half, D5 dotted quarter]
+    secret: none
+    choices: [A, D, E]
+    answer: A
+    hint: Not that one. Work out how long each note lasts without its dot first.
+    praise: Yes! A lasts 3 beats. E lasts 2, and D lasts 1 and a half.
+
+  - choose: How many eighth notes last as long as this one note?
+    notes: [G4 dotted quarter]
+    count: halves
+    choices: [2, 3, 4]
+    answer: 3
+    hint: Not quite. A quarter note lasts as long as two eighth notes. How many does the dot add?
+    praise: Yes! Two for the quarter note, and one for the dot.
+
+  - swap: The rests in this bar last 3 beats. Swap them for just one note.
+    bars: 1
+    notes: [G4]
+    count: true
+    boxes: [dotted half, half, dotted quarter, quarter]
+    use: 1
+    praise: Yes! A dotted half note lasts 3 beats.
+
+  - swap: Last one. These rests last 1 and a half beats. Swap them for just one note.
+    bars: 1
+    notes: [D5 half, rest dotted quarter, B4 eighth]
+    count: halves
+    boxes: [dotted half, half, dotted quarter, quarter]
+    use: 1
+    praise: Yes! A dotted quarter note lasts 1 and a half beats.
+
+ending:
+  tell: You know what a dot does! There’s one in this bit of Ode to Joy. Next, join two notes into one.
+  bars: 2
+  notes: [G4, G4, A4, B4, B4 dotted quarter, A4 eighth, A4 half]
+  count: halves

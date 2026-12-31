@@ -1,0 +1,64 @@
+title: Middle C and ledger lines
+about: Notes above and below the staff
+
+parts:
+  - tell: This is middle C. It’s too low for the staff, so it gets a short line of its own. That’s a ledger line.
+    notes: [C4]
+
+  - tell: On a piano, middle C is the C closest to the middle. It’s a good place to count from, on the piano and on the staff.
+    piano: [C3, B4]
+    notes: [C4]
+
+  - tell: "From middle C, go up one place at a time: D is just below the staff, and E is on the bottom line."
+    piano: [C4, C5]
+    notes: [C4, D4, E4, F4, G4]
+
+  - choose: What is this note?
+    ledger: true
+    notes: [D4]
+    choices: [C, D, E]
+    answer: D
+    hint: Not quite. Middle C has a line through it, and E is on the bottom line.
+    praise: Yes! D is between middle C and the staff, and it needs no ledger line.
+
+  - press: Press the key for this note.
+    piano: [F3, E4]
+    notes: [C4]
+    praise: Yes! That’s middle C, just left of two black keys.
+
+  - place: Drag the note to middle C, then press Check.
+    notes: [G4]
+    goal: C4
+    praise: Yes! Middle C is on the first ledger line below the staff.
+
+  - tell: There are ledger lines above the staff, too. After F on the top line come G, A, B and C.
+    piano: [C5, C6]
+    notes: [F5, G5, A5, B5, C6]
+
+  - choose: What is this note?
+    notes: [A5]
+    choices: [G, A, B, C]
+    answer: A
+    hint: &above Not quite. The top line is F. Count up from there, one letter for each line and space.
+    praise: Yes! A is on the first ledger line above the staff.
+
+  - choose: And this one?
+    notes: [C6]
+    choices: [G, A, B, C]
+    answer: C
+    hint: *above
+    praise: Yes! C is on the second ledger line. It’s two octaves above middle C.
+
+  - place: Drag this note to the A above the staff.
+    notes: [D5]
+    goal: A5
+    praise: Yes! That’s the high A, on the first ledger line.
+
+  - press: Last one. Play these notes in order.
+    piano: [C4, C5]
+    notes: [C4, E4, G4, C5]
+    praise: Yes! You went from middle C up to the next C, a whole octave.
+
+ending:
+  tell: You can read notes above and below the staff! Next, see how music for the piano is written.
+  notes: [C4, E4, G4, C5, E5, G5, C6]

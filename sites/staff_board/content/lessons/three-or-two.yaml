@@ -1,0 +1,99 @@
+title: Three beats or two
+about: Bars that aren’t in 4/4
+
+parts:
+  - tell: The top number says how many beats go in every bar. Here it’s 3, so count to 3. Press Play!
+    meter: 3/4
+    bars: 2
+    notes: [E4, C5, C5, G4, E5, E5]
+    count: true
+
+  - tell: Beat 1 feels the strongest. In 3/4 that sounds like a waltz, with one low note and then two higher ones.
+    meter: 3/4
+    bars: 2
+    notes: [F4, C5, C5, E4, C5, C5]
+    count: true
+
+  - tell: And here there are just 2 beats in a bar. It feels like marching. Left, right, left, right!
+    meter: 2/4
+    bars: 2
+    notes: [G4, D5, G4, D5]
+    count: true
+
+  - tell: The bottom number is still 4, so a quarter note still lasts 1 beat. A dotted half note fills a bar of 3/4.
+    meter: 3/4
+    bars: 2
+    notes: [G4 half, B4, D5 dotted half]
+    count: true
+
+  - tell: A bar without any notes gets a whole rest, in every time signature. In 3/4, it lasts 3 beats.
+    meter: 3/4
+    bars: 2
+    notes: [C5, B4, A4]
+    count: true
+
+  - choose: How many beats go in each bar here?
+    meter: 2/4
+    bars: 2
+    notes: [A4, C5, E5 half]
+    count: true
+    choices: [2, 3, 4]
+    answer: 2
+    hint: Not quite. Look at the top number at the start of the staff.
+    praise: Yes! The top number is 2. The half note at the end fills a whole bar.
+
+  - choose: The time signature is missing! Which one fits these bars?
+    meter: 3/4
+    bars: 2
+    notes: [G4 half, A4, B4 dotted half]
+    count: true
+    secret: meter
+    choices: [2/4, 3/4, 4/4]
+    answer: 3/4
+    hint: &missing Not quite. Add up the beats of the notes in one bar.
+    praise: Yes! 2 beats and 1 beat make 3. The dotted half note lasts 3 beats, too.
+
+  - choose: And which one fits these?
+    meter: 2/4
+    bars: 2
+    notes: [C5 eighth, D5 eighth, E5, D5, C5]
+    count: halves
+    secret: meter
+    choices: [2/4, 3/4, 4/4]
+    answer: 2/4
+    hint: *missing
+    praise: Yes! The two eighth notes share 1 beat, and the quarter note after them lasts 1 more.
+
+  - choose: This bar is one long rest. Which note lasts just as long?
+    meter: 3/4
+    bars: 1
+    notes: []
+    count: true
+    choices: [Half, Dotted half, Whole]
+    answer: Dotted half
+    hint: Not quite. The rest fills the whole bar. How many beats is that in 3/4?
+    praise: Yes! They both last 3 beats. A whole note wouldn’t fit in this bar.
+
+  - swap: The rests in this bar last 2 beats. Swap them for just one note.
+    meter: 3/4
+    bars: 1
+    notes: [D5]
+    count: true
+    boxes: [dotted half, half, quarter]
+    use: 1
+    praise: Yes! A half note lasts 2 beats, and the bar still has 3.
+
+  - swap: Last one. Swap all the rests in both bars for notes.
+    meter: 2/4
+    bars: 2
+    notes: [G4, rest, rest, B4]
+    count: true
+    boxes: [half, quarter, eighth]
+    praise: Yes! Not a rest left. Press Play to hear your march.
+
+ending:
+  tell: You can count bars of 2, 3 and 4 beats! Next, see what a piano has to do with all this.
+  meter: 3/4
+  bars: 2
+  notes: [E5, D5, C5, G4 dotted half]
+  count: true

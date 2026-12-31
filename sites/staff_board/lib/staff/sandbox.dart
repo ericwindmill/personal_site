@@ -363,7 +363,7 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
       if (note == null) {
         return _controller.hasButtons ? _words('empty with buttons') : _words('empty with keys');
       }
-      return '${_words('note', {'letter': note.letter, 'place': placeName(note.step)})} ${_sentence(_controller.score.timeName(note.start))}';
+      return '${_words('note', {'letter': note.letter, 'place': placeName(note.place)})} ${_sentence(_controller.score.timeName(note.start))}';
     }
     final landing = drag.landing;
     if (landing == null) return drag.isNew ? _words('put back') : _words('throw away');
@@ -375,7 +375,7 @@ class _SandboxState extends State<Sandbox> with SingleTickerProviderStateMixin {
       .insert when landing.over != null => _words('hold to replace', {'letter': over}),
       _ => _sentence(_controller.score.timeName(landed.start)),
     };
-    return '${_words('note', {'letter': landed.letter, 'place': placeName(landed.step)})} $more';
+    return '${_words('note', {'letter': landed.letter, 'place': placeName(landed.place)})} $more';
   }
 
   static String _sentence(String text) => '${text[0].toUpperCase()}${text.substring(1)}.';

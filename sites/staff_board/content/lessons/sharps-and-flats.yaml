@@ -1,0 +1,95 @@
+title: Sharps and flats
+about: The names of the black keys
+
+parts:
+  - tell: This sign is a sharp. It makes a note a half step higher. The second note is F sharp, or F# for short.
+    piano: [C4, C5]
+    light: sharp
+    notes: [F4, F#4]
+
+  - tell: And this sign is a flat. It makes a note a half step lower. The second note is B flat, or Bb for short.
+    piano: [C4, C5]
+    light: flat
+    notes: [B4, Bb4]
+
+  - choose: What is the name of this note?
+    notes: [C#5]
+    choices: [C, C#, Cb]
+    answer: C#
+    hint: &sign Not quite. Look at the sign in front of the note. A sharp looks like a #, and a flat like a b.
+    praise: Yes! The sign is a sharp, so this is C sharp.
+
+  - choose: And this one?
+    notes: [Eb5]
+    choices: [E, E#, Eb]
+    answer: Eb
+    hint: *sign
+    praise: Yes! The sign is a flat, so this is E flat.
+
+  - press: Press the key for this note. Start at F, and go up a half step.
+    piano: [C4, C5]
+    keys: [F4]
+    notes: [F#4]
+    praise: Yes! F sharp is the black key right after F.
+
+  - press: And the key for this one?
+    piano: [C4, C5]
+    keys: [B4]
+    notes: [Bb4]
+    praise: Yes! B flat is the black key right before B.
+
+  - tell: You say “G sharp”, but on the staff the sign goes first, on the same line or space as its note.
+    light: [sharp, flat]
+    notes: [G#4, Ab4, D#5, Eb5]
+
+  - explore: Try them all. Drag the note, or press any key, also the black ones. Here, they’re written with sharps.
+    piano: [D4, G5]
+    notes: [F#4]
+
+  - choose: This key is a half step above G. What is it called?
+    staff: false
+    piano: [C4, C5]
+    keys: [G4]
+    notes: [G#4]
+    choices: [G#, Gb]
+    answer: G#
+    hint: Not quite. A half step higher is a sharp, and a half step lower is a flat.
+    praise: Yes! A half step above G is G sharp.
+
+  - choose: This key is a half step below E. What is it called?
+    staff: false
+    piano: [C4, C5]
+    keys: [E4]
+    notes: [Eb4]
+    choices: [E#, Eb]
+    answer: Eb
+    hint: Not quite. A half step lower is a flat, and a half step higher is a sharp.
+    praise: Yes! A half step below E is E flat.
+
+  - place: This note has a sharp. Drag it to where the marked key is, then press Check.
+    piano: [C4, C5]
+    keys: [C4, C5]
+    notes: [D#4]
+    goal: G#4
+    praise: Yes! The key is a half step above G, so it’s G sharp.
+
+  - press: Last one. Play these notes in order.
+    piano: [A4, G5]
+    keys: [A4]
+    notes: [E5, D#5, E5, D#5, E5]
+    praise: Yes! That’s how Beethoven’s Für Elise starts.
+
+ending:
+  tell: You know the names of the black keys! But each of them has another name, too. That’s next.
+  staff: false
+  piano: [A4, G5]
+  notes:
+    - E5 eighth
+    - D#5 eighth
+    - E5 eighth
+    - D#5 eighth
+    - E5 eighth
+    - B4 eighth
+    - D5 eighth
+    - C5 eighth
+    - A4 half

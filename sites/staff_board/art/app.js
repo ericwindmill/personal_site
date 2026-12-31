@@ -6,6 +6,7 @@ const mask=(w,h,draw,grow)=>{const c=new OffscreenCanvas(w,h),g=c.getContext('2d
 // Trims the empty sides. x and y are where the middle of the thing is, from the corner of what is left.
 const trim=(p,cx,cy)=>{let a=p.w,b=p.h,c=0,e=0;for(let y=0;y<p.h;y++)for(let x=0;x<p.w;x++)if(p.d[(y*p.w+x)*4+3]){a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x+1);e=Math.max(e,y+1)}const w=c-a,h=e-b,d=new Uint8ClampedArray(w*h*4);for(let y=0;y<h;y++)d.set(p.d.subarray(((y+b)*p.w+a)*4,((y+b)*p.w+a+w)*4),y*w*4);return{w,h,d,x:cx-a,y:cy-b}};
 const EIGHTH='M-.3 -.33C.1 -.2 .3 -.35 .42 -.55L0 1L.16 1L.68 -.85L.56 -.85C.4 -.6 .1 -.4 -.12 -.55z',QUARTER='M-.3 -1.5L.4 -.6C.05 -.2 .05 0 .5 .65C-.1 .4 -.35 .75 .1 1.4C-.75 .95 -.65 .2 0 .3L-.45 -.35C0 -.7 0 -1 -.3 -1.5z';
+const BASS='M-1.13 -.05C-1.1 -.75 -.6 -1.06 0 -1.06C.75 -1.06 1.1 -.55 1.1 .1C1.1 1.3 .1 2.15 -1.15 2.62L-1.22 2.46C-.15 1.9 .52 1.15 .52 .1C.52 -.52 .32 -.87 -.12 -.87C-.52 -.87 -.85 -.66 -.86 -.25z';
 const DIGIT={4:['fill','M.15 .08L.6 .08L.6 1.15L.95 1.15L.95 1.5L.6 1.5L.6 1.92L.2 1.92L.2 1.5L-.95 1.5L-.95 1.15zM.2 .62L-.38 1.15L.2 1.15z'],3:['stroke','M-.7 .5C-.55 .15 .62 .1 .58 .55C.55 .92 .1 .95 -.2 .95C.2 .95 .72 1 .7 1.42C.66 1.9 -.6 1.88 -.75 1.45'],2:['stroke','M-.7 .6C-.65 .12 .68 .1 .62 .62C.55 1.1 -.45 1.25 -.7 1.72L.82 1.72']};
 function sheet(){const out={},N=80,at=(s,cx,cy,f)=>g=>{g.translate(cx,cy);g.scale(s,s);f(g)};
  for(const s of[5,6,7,9]){
@@ -15,7 +16,14 @@ function sheet(){const out={},N=80,at=(s,cx,cy,f)=>g=>{g.translate(cx,cy);g.scal
    add('full.'+where,cy,g=>{e(g,.68,.5,-.35)});add('half.'+where,cy,g=>{e(g,.68,.5,-.35);hole(g);e(g,.52,.24,-.47)});add('whole.'+where,cy,g=>{e(g,.84,.54,0);hole(g);e(g,.26,.4,-.6)})}
   add('flagUp',40,g=>{g.scale(1.05,1);g.fill(new Path2D(FLAG))},false);add('flagDown',40,g=>{g.scale(1.05,-1);g.fill(new Path2D(FLAG))},false);
   add('clef',40.5,g=>{g.lineWidth=.23;g.lineCap='round';g.stroke(new Path2D(CLEF));g.beginPath();g.arc(-.27,1.95,.24,0,7);g.fill()});
+  // Its middle is the line for F, between the dots.
+  add('bassClef',40.5,g=>{g.fill(new Path2D(BASS));g.beginPath();g.arc(-.78,-.02,.36,0,7);g.fill();const q=s<9?2:3,gap=.5+Math.round((s-1-q)/2),x=Math.round(1.4*s)-.5;for(const y of[-gap-q,gap])g.fillRect(x/s,y/s,q/s,q/s)});
   add('quarterRest',40.5,g=>g.fill(new Path2D(QUARTER)));add('eighthRest',40.5,g=>{g.fill(new Path2D(EIGHTH));g.beginPath();g.arc(-.3,-.6,.3,0,7);g.fill()});
+  // The signs in front of a note. Their middle is the line or space of the note. All on whole pixels, because they are so thin.
+  const box=(g,x,y,w,h)=>g.fillRect((x-.5)/s,(y-.5)/s,w/s,h/s),q=v=>Math.round(v*s),thin=1,bar=s<7?1:2;
+  add('sharp',40.5,g=>{const a=Math.max(1,q(.22)),w=q(.5),h=q(1.3);box(g,-a,-h+1,thin,2*h);box(g,a,-h,thin,2*h);for(const y of[-q(.42),q(.42)])for(let x=-w;x<=w;x++)box(g,x,y-(x>0?1:0)-(bar>1?1:0)+(y>0?1:0),1,bar+(s>5?1:0))});
+  add('natural',40.5,g=>{const a=Math.max(2,q(.3)),h=q(1.35),t=q(.45);box(g,-a,-h,thin,h+t+1);box(g,a,-t,thin,h+t+1);for(const y of[-t,t])for(let x=-a;x<=a;x++)box(g,x,y-(x>0?1:0)+(y>0?0:0),1,bar+(s>5?1:0)-(s>8?1:0))});
+  add('flat',40.5,g=>{const x=-q(.4);box(g,x,-q(1.75),s<9?1:2,q(1.75)+q(.55)+1);g.lineWidth=.24;g.beginPath();g.moveTo(-.38,-.18);g.bezierCurveTo(.1,-.62,.52,-.4,.42,-.02);g.bezierCurveTo(.34,.24,0,.42,-.38,.6);g.stroke()});
   for(const n of[2,3,4])add('digit'+n,40,g=>{g.lineWidth=.4;DIGIT[n][0]=='fill'?g.fill(new Path2D(DIGIT[n][1]),'evenodd'):g.stroke(new Path2D(DIGIT[n][1]))});
   const r=Math.round(s*2.6),w=r*2+1,d=new Uint8ClampedArray(w*w*4);for(let y=0;y<w;y++)for(let x=0;x<w;x++){const q=Math.hypot(x-r,y-r)/r;if(q<1){const a=Math.max(0,Math.round((1-q)**2*7+bay(x,y)*.9)/7)*.75;d.set([255,255,255,a*255],(y*w+x)*4)}}out[`glow.${s}`]={w,h:w,d,x:r+.5,y:r+.5}}
  const star=(name,r,pose,rot)=>out[name]=trim(cutScene(r*6,r*6,sc=>buddy(sc,r*3,r*3,r,{pose,glow:0,rot,out:'#1a0c24'})),r*3,r*3);
