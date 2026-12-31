@@ -4,6 +4,7 @@ import 'package:www/content/highlight.dart';
 import 'package:www/content/jobs.dart';
 import 'package:www/content/links.dart';
 import 'package:www/content/posts.dart';
+import 'package:www/content/writing_item.dart';
 
 const _source = '''
 ---
@@ -63,6 +64,13 @@ void main() {
   test('jobs are in order and links are dated', () {
     final starts = [for (final job in jobs) job.from];
     expect(starts, [...starts]..sort());
-    expect(publishedElsewhere.every((item) => DateTime.tryParse(item.date) != null), isTrue);
+    expect(publishedElsewhere.every((item) => DateTime.tryParse(item.date ?? '') != null), isTrue);
+  });
+
+  test('pinned items survive the trip to the client, with or without a date', () {
+    expect(pinnedWriting.every((item) => item.pinned), isTrue);
+    final sent = [for (final item in pinnedWriting) WritingItem.fromMap(item.toMap())];
+    expect(sent.map((item) => item.pinned), everyElement(isTrue));
+    expect(sent.map((item) => item.note), ['Blog about my favorite albums', 'Book, 2020']);
   });
 }

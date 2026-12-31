@@ -18,8 +18,9 @@ class App extends StatelessComponent {
   @override
   Component build(BuildContext context) {
     final posts = loadPosts();
-    final writing = [for (final post in posts) post.item, ...publishedElsewhere]
-      ..sort((left, right) => right.date.compareTo(left.date));
+    final dated = [for (final post in posts) post.item, ...publishedElsewhere]
+      ..sort((left, right) => right.date!.compareTo(left.date!));
+    final writing = [...pinnedWriting, ...dated];
 
     return Router(
       routes: [

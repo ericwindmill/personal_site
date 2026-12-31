@@ -14,16 +14,15 @@ import '../theme.dart';
 class HomePage extends StatelessComponent {
   const HomePage({required this.writing, super.key});
 
-  /// Everything published, newest first.
+  /// Everything published: pinned items, then the rest newest first.
   final List<WritingItem> writing;
 
   @override
   Component build(BuildContext context) {
     final now = DateTime.now();
-    // The latest few, and always the book.
     final highlights = [
-      ...writing.where((item) => item.kind != .book).take(4),
-      ...writing.where((item) => item.kind == .book),
+      ...writing.where((item) => item.pinned),
+      ...writing.where((item) => !item.pinned).take(3),
     ];
 
     return .fragment([
@@ -63,7 +62,7 @@ class HomePage extends StatelessComponent {
             h2(id: 'projects', classes: 'section-title', [.text('Projects')]),
             LinkList([
               for (final project in projects)
-                (title: project.title, url: project.url, note: project.about, isBook: false),
+                (title: project.title, url: project.url, note: project.about, isBook: false, pinned: false),
             ]),
           ],
         ),

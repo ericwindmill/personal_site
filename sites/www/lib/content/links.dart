@@ -1,6 +1,28 @@
 import 'site.dart';
 import 'writing_item.dart';
 
+const perfectAlbumsUrl = 'https://perfect-albums.ericwindmill.com';
+
+/// Always at the top of the writing lists, in this order.
+const pinnedWriting = <WritingItem>[
+  WritingItem(
+    kind: .post,
+    title: 'Perfect Albums',
+    url: perfectAlbumsUrl,
+    label: 'Blog about my favorite albums',
+    date: null,
+    pinned: true,
+  ),
+  WritingItem(
+    kind: .book,
+    title: 'Flutter in Action',
+    url: bookUrl,
+    label: 'Book',
+    date: '2020-01-01',
+    pinned: true,
+  ),
+];
+
 /// Things published somewhere other than this site. Order doesn't matter,
 /// lists are sorted by date. Blog posts are added from the `posts` folder.
 const publishedElsewhere = <WritingItem>[
@@ -53,25 +75,11 @@ const publishedElsewhere = <WritingItem>[
     label: 'Video on YouTube',
     date: '2024-06-18',
   ),
-  WritingItem(
-    kind: .book,
-    title: 'Flutter in Action',
-    url: bookUrl,
-    label: 'Book',
-    date: '2020-01-01',
-  ),
 ];
 
 typedef Project = ({String title, String url, String about});
 
-const perfectAlbumsUrl = 'https://perfect-albums.ericwindmill.com';
-
 const projects = <Project>[
-  (
-    title: 'Perfect Albums',
-    url: perfectAlbumsUrl,
-    about: 'My favorite albums of all time',
-  ),
   (
     title: 'Flutter Bench',
     url: 'https://flutter.dev/flutterbench',
